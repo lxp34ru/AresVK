@@ -42,6 +42,16 @@ void TestVideoPolicy(void){
     NSURL *mp4=AresDirectVideoURL(@"https://example.test/clip.MP4?token=sample");
     NSURL *mov=AresDirectVideoURL(@"https://example.test/clip.mov");
     assert(mp4 && mov);
+    assert(AresVideoReceivedLengthAllowed(1,-1));
+    assert(AresVideoReceivedLengthAllowed(1024,1024));
+    assert(AresVideoReceivedLengthAllowed(1073741824,1073741824));
+    assert(!AresVideoReceivedLengthAllowed(0,-1));
+    assert(!AresVideoReceivedLengthAllowed(-1,-1));
+    assert(!AresVideoReceivedLengthAllowed(1073741825,-1));
+    assert(!AresVideoReceivedLengthAllowed(1023,1024));
+    assert(!AresVideoReceivedLengthAllowed(1025,1024));
+    assert(!AresVideoReceivedLengthAllowed(1024,-2));
+    assert(!AresVideoReceivedLengthAllowed(1024,0));
     for(NSString *s in @[@"http://example.test/a.mp4",@"https://example.test/a.m3u8",@"https://example.test/a.mpd",@"https://example.test/a.m4s",@"https://user@example.test/a.mp4",@"https://example.test:444/a.mp4",@"https://example.test/a.mp4#x",@"file:///tmp/a.mp4"])
         assert(!AresDirectVideoURL(s));
     for(NSURL *source in @[mp4,mov]){
@@ -50,6 +60,12 @@ void TestVideoPolicy(void){
             NSHTTPURLResponse *r=[[NSHTTPURLResponse alloc] initWithURL:source statusCode:status.integerValue HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":mime,@"Content-Length":@"1024"}];
             assert(AresVideoResponseAllowed(r,source)==(status.integerValue==200));
             assert(!AresVideoResponseAllowed(r,[source isEqual:mp4]?mov:mp4));
+        }
+        for(NSDictionary *extra in @[@{@"Content-Encoding":@"gzip"},@{@"Content-Range":@"bytes 0-1023/2048"}]){
+            NSMutableDictionary *headers=[@{@"Content-Type":mime,@"Content-Length":@"1024"} mutableCopy];
+            [headers addEntriesFromDictionary:extra];
+            NSHTTPURLResponse *r=[[NSHTTPURLResponse alloc] initWithURL:source statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:headers];
+            assert(!AresVideoResponseAllowed(r,source));
         }
         for(NSString *bad in @[@"text/html",@"application/octet-stream",@"application/vnd.apple.mpegurl",@"video/webm"]){
             NSHTTPURLResponse *r=[[NSHTTPURLResponse alloc] initWithURL:source statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":bad,@"Content-Length":@"1024"}];

@@ -72,6 +72,8 @@ static void RunGuards(void){
     __block BOOL invoked=NO;
     assert(!AresStartAuthorizedVideoPhotosExport([UIViewController new],[NSURL fileURLWithPath:@"/fixture.mp4"],^BOOL{invoked=YES;return YES;},^(BOOL saved,NSString *error){invoked=YES;}));
     assert(!invoked);
+    assert(!AresStartAuthorizedVideoDownload([UIViewController new],[NSURL URLWithString:@"https://example.test/fixture.mp4"],^BOOL{invoked=YES;return YES;},^(BOOL saved,NSString *error){invoked=YES;}));
+    assert(!invoked);
     AresCancelAuthorizedVideoPhotosExport();
     Method before=class_getInstanceMethod(VKMMainController.class,@selector(isTabBarRedesignEnabled));
     IMP original=method_getImplementation(before);Method out=NULL;

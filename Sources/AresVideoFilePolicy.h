@@ -6,6 +6,8 @@ BOOL AresVideoExportEligible(BOOL verifiedContext,BOOL canDownloadToDevice,BOOL 
 NSURL * _Nullable AresDirectVideoURL(id _Nullable value);
 BOOL AresVideoResponseAllowed(NSHTTPURLResponse * _Nullable response,NSURL * _Nullable source);
 unsigned long long AresVideoFileLimit(void);
+// Completed identity-encoded transfer must match any declared byte count.
+BOOL AresVideoReceivedLengthAllowed(int64_t received,int64_t declared);
 // Bounded container validation of a staged regular file, not playback validation.
 BOOL AresVideoFileStructureAllowed(NSURL * _Nullable url);
 // Asynchronous local AVFoundation metadata probe. Completion runs on a
