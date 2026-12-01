@@ -89,6 +89,16 @@ int main(void){@autoreleasepool{
     assert([AresProfilePlatformText(YES,NO,NO) isEqual:@"Точная платформа не указана"]);
     puts("PASS: profile original URL, identifier and visible platform policy");
     extern void TestRuntimePolicy(void);TestRuntimePolicy();
+    extern NSString *AresTabIdentifier(id value);
+    extern NSString *AresBadgeText(id value);
+    extern BOOL AresStartupMaySwitch(BOOL,BOOL,BOOL,BOOL,BOOL);
+    assert([AresTabIdentifier(@"feed.home") isEqual:@"feed.home"]);
+    for(id value in @[@"",@42,@"feed home",@"feed/home",@"вкладка"])assert(!AresTabIdentifier(value));
+    assert([AresBadgeText(@"") isEqual:@""]);assert([AresBadgeText(@" ") isEqual:@" "]);
+    assert([AresBadgeText(@"99+") isEqual:@"99+"]);assert([AresBadgeText(@"⭐") isEqual:@"⭐"]);
+    for(id value in @[@"  ",@"\n",@42,@"12345678901234567"])assert(!AresBadgeText(value));
+    for(unsigned b=0;b<32;b++)assert(AresStartupMaySwitch(!!(b&1),!!(b&2),!!(b&4),!!(b&8),!!(b&16))==(b==31));
+    puts("PASS: native tab identity, badge reset/hide text, startup selection guards");
     TestAudioExport();
     for(NSString *s in @[@"https://example.test/a.mp3",@"https://example.test/a.M4A?x=1",@"https://example.test:443/music/a.flac"])assert(AresDirectAudioURL(s));
     for(NSString *s in @[@"http://example.test/a.mp3",@"https://example.test/a.m3u8",@"https://example.test/audio",@"https://user@example.test/a.mp3",@"https://example.test:444/a.mp3",@"https://example.test/a.mp3#fragment",@"file:///tmp/a.mp3",@"https://example.test/a.mp3\\x"])assert(!AresDirectAudioURL(s));

@@ -1,11 +1,11 @@
 # Development checkpoint
-Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 49 partial, 58 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
+Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 51 partial, 56 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
 
-Latest source work: scoped plain-post copy, main-tab redesign getter, Services assistant icon update; fix ARC init-family trampoline, stale profile-menu identity, runtime method lookup and wrong-host startup guard. Added isolated iOS simulator fixture and CI stage. No real host device test has been performed. Do not claim a green build until checking the workflow for the actual current HEAD.
+Latest source work: scoped plain-post copy, main-tab redesign getter, Services assistant icon update; fix ARC init-family trampoline, stale profile-menu identity, runtime method lookup and wrong-host startup guard. Added isolated iOS simulator fixture and CI stage, plus persisted initial tab and message badge prototypes. Portable C tests ran locally with ASan/UBSan on eight exact Git-blob-verified files; all passed. No real host device test has been performed. Do not claim a green build until checking the workflow for the actual current HEAD.
 
 Next work:
 - Inspect the final CI log and fix any compile, test or simulator failures before promoting readiness. The runner must have a compatible installed runtime for simulator execution.
-- Audit main-tab item/root identity, native tab customization route and startup selection without overriding deep links. Implement only proven routes for ActiveTabs, InactiveTabs, StartupTab and MsgBadge.
+- Audit main-tab item/root identity, native tab customization route and startup selection without overriding deep links. StartupTab and MsgBadge have partial guarded adapters; verify their real runtime mapping. ActiveTabs and InactiveTabs still require the native customization contract.
 - Separate text/repost/translation context actions based on actual host menu contracts. FeedCopy currently covers a single plain-text route.
 - Implement remaining lawful media export routes using existing authorized native content, bounded transfers and Files picker, no standalone library.
 - Investigate precise activity kinds and privacy routes on authorized test fixtures. Do not infer enum values or modify unrelated activity. Preserve the four required planned entries; document actual behavior and technical/access constraints, never simulate completion.

@@ -52,3 +52,6 @@ Original ProfilePic description specifies long press on avatar or banner; Profil
 
 ## Post copy, main tab design and Services assistant
 Rechecked original FeedCopyDesc (copy post description by long press), RedesignedTabsDesc (force new icon-only tab design), and DisableMarusyaDesc (prevent microphone activation in Services). Partial implementations are respectively a contextual action on one read-only PostTextView, the exact main-controller design flag and the exact Services assistant icon update. A complete microphone activation block, native configuration of hidden tabs and all alternate post/repost layouts are not established. Do not equate an icon with a permission or a getter with a rebuilt tab bar.
+
+## StartupTab / MsgBadge
+Original StartupTab is a tab choice; original BadgeTip explicitly says one space hides the badge. AresVK now provides a persisted native choice and a badge text field (empty resets, one space hides). Stable native statName and actual current controller identity are required; unknown layouts are left untouched. No new tabs, navigation or unread-count modifications. ActiveTabs and InactiveTabs remain planned until the native customization contract is verified.
