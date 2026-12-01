@@ -2,6 +2,7 @@
 #import "AresMethodPolicy.h"
 #import "AresTextPolicy.h"
 #include <assert.h>
+#include <stdio.h>
 
 @interface AresFixtureBase:NSObject
 - (BOOL)flag;

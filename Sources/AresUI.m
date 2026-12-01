@@ -304,7 +304,7 @@ static void AresOpenPanel(UIViewController *p) {
 @implementation AresEntryPoint
 - (void)attach {
     if(![NSThread isMainThread]) {dispatch_async(dispatch_get_main_queue(),^{[self attach];}); return;}
-    if(![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.hvosty.app"]) return;
+    if(!AresVerifiedHost()) return;
     for(UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
         if(![scene isKindOfClass:UIWindowScene.class] || scene.activationState!=UISceneActivationStateForegroundActive) continue;
         for(UIWindow *w in ((UIWindowScene *)scene).windows) {
@@ -325,6 +325,7 @@ static void AresOpenPanel(UIViewController *p) {
 @end
 __attribute__((constructor)) static void AresStart(void) {
     dispatch_async(dispatch_get_main_queue(),^{
+        if(!AresVerifiedHost())return;
         static AresEntryPoint *entry; entry=[AresEntryPoint new];
         [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){[entry attach];}];
         [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeKeyNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){[entry attach];}];

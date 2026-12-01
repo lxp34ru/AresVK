@@ -73,7 +73,7 @@ static BOOL VisibleTextView(UITextView *view){
             if(AresHostExtrasEnabled(@"FeedCopy") && VisibleTextView(current) &&
                AresPostTextStillMatches(snapshot,current.text,current.editable,YES))UIPasteboard.generalPasteboard.string=snapshot;
         }];
-        return [UIMenu menuWithTitle:@"" children:[suggested arrayByAddingObject:copy]];
+        return [UIMenu menuWithTitle:@"" children:[(suggested?:@[]) arrayByAddingObject:copy]];
     }];
 }
 @end

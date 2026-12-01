@@ -1,5 +1,6 @@
 #import "AresHost.h"
 #import "AresRuntime.h"
+#import "AresHostProbe.h"
 #import <objc/runtime.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -22,24 +23,8 @@ static char settingsButtonKey,settingsTargetKey;
 @end
 typedef void (*SettingsOriginal)(id,SEL,BOOL);
 
-static Method OwnMethod(Class c,SEL s) {
-    if(!c || !s)return NULL;
-    unsigned count=0; Method *list=class_copyMethodList(c,&count); Method result=NULL;
-    for(unsigned i=0;i<count;i++)if(method_getName(list[i])==s){result=list[i];break;}
-    free(list); return result;
-}
 static AresStatus Probe(NSString *name,NSString *selector,NSString *abi,Method *out) {
-    if(!NSThread.isMainThread)return ARES_INIT_FAILED;
-    if(!AresVerifiedHost())return ARES_HOST_CHANGED;
-    Class c=objc_lookUpClass(name.UTF8String);
-    if(!c)return ARES_CLASS_MISSING;
-    if(![c isSubclassOfClass:UIViewController.class])return ARES_ABI_CHANGED;
-    Method m=OwnMethod(c,NSSelectorFromString(selector));
-    if(!m)return ARES_METHOD_MISSING;
-    const char *encoding=method_getTypeEncoding(m);
-    if(!encoding || strcmp(encoding,abi.UTF8String))return ARES_ABI_CHANGED;
-    if(out)*out=m;
-    return ARES_READY;
+    return AresOwnMethod(name,selector,abi,UIViewController.class,out);
 }
 AresStatus AresSettingsEntryStatus(void) {
     Method m=NULL; AresStatus s=Probe(SettingsClass,@"viewDidAppear:",@"v20@0:8B16",&m);
@@ -73,6 +58,6 @@ AresStatus AresInstallSettingsEntry(void (^openPanel)(UIViewController *)) {
     });
     if(!replacement){settingsLast=ARES_INIT_FAILED;return settingsLast;}
     // Main-thread installation; do not overwrite a method that changed during preparation.
-    if(method_getImplementation(m)!=(IMP)original){imp_removeBlock(replacement);settingsLast=ARES_QUARANTINED;return settingsLast;}
-    method_setImplementation(m,replacement);settingsReplacement=replacement;return settingsLast;
+    if(!AresInstallIMP(m,(IMP)original,replacement)){imp_removeBlock(replacement);settingsLast=ARES_QUARANTINED;return settingsLast;}
+    settingsReplacement=replacement;return settingsLast;
 }

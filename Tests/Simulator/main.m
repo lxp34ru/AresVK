@@ -1,0 +1,121 @@
+#import <UIKit/UIKit.h>
+#import "AresCore.h"
+#import "AresRuntime.h"
+#import "AresHost.h"
+#import "AresHostProbe.h"
+#import "AresCategories.h"
+#import "AresTextPolicy.h"
+#import "AresFeedPolicy.h"
+#import "AresVisibilityPolicy.h"
+#include <assert.h>
+
+void TestRuntimePolicy(void);
+// Deliberately similar class name inside a DIFFERENT bundle. The production guard
+// must reject it even with an otherwise matching method signature.
+@interface VKMMainController:UIViewController
+- (BOOL)isTabBarRedesignEnabled;
+@end
+@implementation VKMMainController
+- (BOOL)isTabBarRedesignEnabled{return NO;}
+@end
+
+static void RequireInactive(AresState s){assert(!s.enabled && s.status!=ARES_READY);}
+static void RunGuards(void){
+    assert(!AresVerifiedHost());
+    Method before=class_getInstanceMethod(VKMMainController.class,@selector(isTabBarRedesignEnabled));
+    IMP original=method_getImplementation(before);Method out=NULL;
+    assert(AresOwnMethod(@"VKMMainController",@"isTabBarRedesignEnabled",[NSString stringWithUTF8String:method_getTypeEncoding(before)],UIViewController.class,&out)==ARES_HOST_CHANGED);
+    assert(out==NULL);
+    RequireInactive(AresRequestHostExtras(@"RedesignedTabs",YES));
+    RequireInactive(AresRequestHostExtras(@"FeedCopy",YES));
+    RequireInactive(AresRequestHostExtras(@"DisableMarusya",YES));
+    RequireInactive(AresRequestCall(NO,YES));RequireInactive(AresRequestCall(YES,YES));
+    RequireInactive(AresRequestCallButton(NO,YES));RequireInactive(AresRequestCallButton(YES,YES));
+    RequireInactive(AresRequestVisibility(@"HideChatBanner",YES));
+    RequireInactive(AresRequestVisibility(@"NoDiscoverStories",YES));
+    RequireInactive(AresRequestPlayerGesture(YES));
+    RequireInactive(AresRequestStoryVisibility(@"FeedNoStoryBanner",YES));
+    RequireInactive(AresRequestStoryVisibility(@"NoCreateStory",YES));
+    RequireInactive(AresRequestMusicDownload(YES));RequireInactive(AresRequestMusicButton(YES));
+    RequireInactive(AresRequestHostLinks(@"AddCbAction",YES));
+    RequireInactive(AresRequestHostLinks(@"SafariRedirect",YES));
+    RequireInactive(AresRequestHostLinks(@"AutoCheckCb",YES));
+    RequireInactive(AresRequestHostControls(@"NoTyping",YES));
+    RequireInactive(AresRequestHostControls(@"DisableSwipeToCam",YES));
+    RequireInactive(AresRequestHostControls(@"HidePeerBanner",YES));
+    RequireInactive(AresRequestScreenshotPrivacy(YES));
+    RequireInactive(AresRequestBackgroundSupport(YES));RequireInactive(AresRequestAutoCache(YES));
+    assert(!AresClearHostResponseCache(nil));
+    for(NSString *key in [AresVisibilityKeys(YES) arrayByAddingObjectsFromArray:AresVisibilityKeys(NO)])
+        RequireInactive(AresRequestHostLists(key,YES));
+    for(NSString *key in @[@"FeedNoFriends",@"FeedNoMiniApps",@"FeedNoClips",@"FeedNoVKVids",@"NoAds"])
+        RequireInactive(AresRequestHostFeed(key,YES));
+    for(NSString *key in @[@"ProfilePic",@"ProfileInfo",@"ShowPlatform"])
+        RequireInactive(AresRequestHostProfile(key,YES));
+    assert(AresSettingsEntryStatus()!=ARES_READY);
+    assert(method_getImplementation(before)==original);
+    assert(![[VKMMainController new] isTabBarRedesignEnabled]);
+    AresResetHostFeatures();
+    assert(method_getImplementation(before)==original);
+}
+static void RunUIKit(UIViewController *controller){
+    assert(controller.viewIfLoaded.window);
+    assert(AresVisiblePresenter()==controller);
+    assert(AresCategories().count==5);
+    // Actual UIKit objects, not a re-signed or simulated copy of the VK client.
+    UITextView *text=[[UITextView alloc] initWithFrame:CGRectMake(12,40,300,100)];
+    text.editable=NO;text.text=@"Проверка текста";
+    [controller.view addSubview:text];
+    NSString *snapshot=AresCopyablePostText(text.text,text.editable,YES);
+    assert(snapshot.length && AresPostTextStillMatches(snapshot,text.text,text.editable,YES));
+    text.text=@"Новый текст";
+    assert(!AresPostTextStillMatches(snapshot,text.text,text.editable,YES));
+    [text removeFromSuperview];
+    UIAction *first=[UIAction actionWithTitle:@"Native" image:nil identifier:@"fixture.native" handler:^(UIAction *action){}];
+    UIAction *second=[UIAction actionWithTitle:@"Ares" image:nil identifier:@"fixture.ares" handler:^(UIAction *action){}];
+    UIMenu *menu=[UIMenu menuWithTitle:@"" children:@[first]];
+    UIMenu *extended=[menu menuByReplacingChildren:[menu.children arrayByAddingObject:second]];
+    assert(menu.children.count==1 && extended.children.count==2);
+    assert([extended.children[0] isKindOfClass:UIAction.class]);
+    assert([((UIAction *)extended.children[0]).identifier isEqualToString:first.identifier]);
+    assert(AresMayHideSearchTab(4,1,2,true,false));
+    assert(!AresMayHideSearchTab(4,1,1,true,false));
+    assert(AresFeedCanFilter(4,1,true));assert(!AresFeedCanFilter(4,4,true));
+}
+@interface AresFixtureSceneDelegate:UIResponder<UIWindowSceneDelegate>
+@property(nonatomic,strong) UIWindow *window;
+@property(nonatomic) BOOL ran;
+@end
+@implementation AresFixtureSceneDelegate
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options{
+    assert([scene isKindOfClass:UIWindowScene.class]);
+    self.window=[[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+    UIViewController *root=[UIViewController new];root.title=@"AresVK isolated test";
+    root.view.backgroundColor=UIColor.systemBackgroundColor;
+    self.window.rootViewController=[[UINavigationController alloc] initWithRootViewController:root];
+    [self.window makeKeyAndVisible];
+}
+- (void)sceneDidBecomeActive:(UIScene *)scene{
+    if(self.ran)return;self.ran=YES;
+    dispatch_async(dispatch_get_main_queue(),^{
+        TestRuntimePolicy();RunGuards();
+        UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
+        RunUIKit(root);
+        NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",
+          @"tests":@[@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants"]};
+        NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
+        NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+        assert(data && documents);
+        assert([data writeToURL:[documents URLByAppendingPathComponent:@"ares-test-result.json"] options:NSDataWritingAtomic error:nil]);
+    });
+}
+@end
+@interface AresFixtureAppDelegate:UIResponder<UIApplicationDelegate>
+@end
+@implementation AresFixtureAppDelegate
+- (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options{
+    UISceneConfiguration *configuration=[[UISceneConfiguration alloc] initWithName:@"Fixture" sessionRole:session.role];
+    configuration.delegateClass=AresFixtureSceneDelegate.class;return configuration;
+}
+@end
+int main(int argc,char **argv){@autoreleasepool{return UIApplicationMain(argc,argv,nil,NSStringFromClass(AresFixtureAppDelegate.class));}}
