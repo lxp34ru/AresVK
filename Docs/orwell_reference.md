@@ -46,3 +46,6 @@ The supplied OrwellVK RU/EN localization identifies ten search-result categories
 
 ## Feed recommendation model batch
 Original Russian strings explicitly distinguish recommended users, clips, videos and services from all content of those kinds. New partial adapter recognizes exact model classes and successful outputs of dedicated native parsers; it never uses arbitrary post titles. It does not claim complete ad removal. The dedicated mini-app parser also accepts isGames at initialization, so games-vs-services coverage remains unverified. FeedNoCreators is still planned because the exact recommendation-only model was not identified.
+
+## Profile actions
+Original ProfilePic description specifies long press on avatar or banner; ProfileInfo specifies an (i) button in profile description; ShowPlatform shows platform. Partial adaptation uses avatar context actions in the exact profile header (existing native menu preserved); only a visible, already-provided VKPhoto original variant is opened. ProfileInfo currently shows loaded name/ID, not an inline (i) button. ShowPlatform displays only the native visible mobile/VK Messenger indicators, not a guessed OS. Banner and UserPlatform chat icon remain planned. Mini-app parser additionally verified with initWithIsGames:session:; only explicitly observed non-game parser instances are tagged.

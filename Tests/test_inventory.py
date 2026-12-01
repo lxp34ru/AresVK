@@ -23,9 +23,9 @@ assert all(next(r for r in rows if r['id']==i)['state'] in {'planned','host_part
 print('PASS: contextual actions remain in inventory without duplicate settings switches')
 
 partial={r['id'] for r in rows if r['state']=='host_partial'}
-assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','NoDiscoverStories','PauseGesture','NoCallButton','NoVideoCallButton','FeedNoStoryBanner','NoCreateStory','MusicDownload','DownloadAudio','AddCbAction','OpenFromLink','SafariRedirect','NoTyping','DisableSwipeToCam','HidePeerBanner','AutoCheckCb','DownloadViaChips','BackgroundSupport','ClearCache','AutoClearCache','DiscNoMain','DiscNoAudios','DiscNoClips','DiscNoGames','DiscNoGoods','DiscNoGroups','DiscNoMiniApps','DiscNoNews','DiscNoPeople','DiscNoVideos','RemoveDocs','RemoveFaves','RemoveQrScan','RemoveSupport','RemoveSecurity','RemoveVKPay','FeedNoFriends','FeedNoMiniApps','FeedNoClips','FeedNoVKVids','NoAds'}
-assert sum(r['state']=='planned' for r in rows)==64
-print('PASS: forty-three partial entries, 64 planned entries; no premature promotion to ready')
+assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','NoDiscoverStories','PauseGesture','NoCallButton','NoVideoCallButton','FeedNoStoryBanner','NoCreateStory','MusicDownload','DownloadAudio','AddCbAction','OpenFromLink','SafariRedirect','NoTyping','DisableSwipeToCam','HidePeerBanner','AutoCheckCb','DownloadViaChips','BackgroundSupport','ClearCache','AutoClearCache','DiscNoMain','DiscNoAudios','DiscNoClips','DiscNoGames','DiscNoGoods','DiscNoGroups','DiscNoMiniApps','DiscNoNews','DiscNoPeople','DiscNoVideos','RemoveDocs','RemoveFaves','RemoveQrScan','RemoveSupport','RemoveSecurity','RemoveVKPay','FeedNoFriends','FeedNoMiniApps','FeedNoClips','FeedNoVKVids','NoAds','ProfilePic','ProfileInfo','ShowPlatform'}
+assert sum(r['state']=='planned' for r in rows)==61
+print('PASS: forty-six partial entries, 61 planned entries; no premature promotion to ready')
 
 assert {r['id'] for r in rows if r['state']=='local_source'}=={'ExportPreferences','ImportPreferences','OpenInAppSafari','ResetSettings','LocalDiagnostics'}
 assert {'ImportedAudios','LocalAudioExport','AudioDeleteConfirmation'}<={r['id'] for r in rows if r['state']=='excluded'}

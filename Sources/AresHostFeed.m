@@ -14,7 +14,8 @@ static Route routes[]={
     {@"GAwXjI7NTU0JkDNUZhVbsxODxKHnonZ2",@"feedItemsWithData:startIndex:context:",@"@40@0:8@16q24@32",0,NULL},
     {@"q1bDrEOwlV2ELWoa75dZD2wu3E1TA1IT",@"feedItemsWithData:startIndex:context:",@"@40@0:8@16q24@32",0,NULL},
     {@"_TtC8JPQuartz31FeedRecommendedUsersBlockParser",@"itemFor:",@"@24@0:8@16",ARES_FEED_FRIENDS,NULL},
-    {@"_TtC14VZMistralFrost34FeedRecommendedMiniAppsBlockParser",@"itemFor:",@"@24@0:8@16",ARES_FEED_MINIAPPS,NULL}
+    {@"_TtC14VZMistralFrost34FeedRecommendedMiniAppsBlockParser",@"itemFor:",@"@24@0:8@16",ARES_FEED_MINIAPPS,NULL},
+    {@"_TtC14VZMistralFrost34FeedRecommendedMiniAppsBlockParser",@"initWithIsGames:session:",@"@28@0:8B16@20",ARES_FEED_MINIAPPS,NULL}
 };
 static const NSUInteger count=sizeof(routes)/sizeof(routes[0]);
 static atomic_uint enabled;
@@ -24,7 +25,7 @@ static IMP feedGetter,contentGetter;
 static Class itemClass,legacyClass,mainClass;
 static Class typedClasses[4];
 static uint32_t typedMasks[4];
-static char ParsedMarker;
+static char ParsedMarker,ServicesParserMarker;
 static NSString *const Framework=@"KUCedar.framework/KUCedar";
 static NSString *const UUID=@"f98257a747f335d584bf1b90c447cb59";
 static uint32_t Mask(NSString *key){
@@ -110,13 +111,21 @@ static AresStatus Install(Route *r){
         id result=((id(*)(id,SEL,id,NSInteger,id))original)(model,selector,data,start,context);
         return Filter(model,result);
     });
-    else{
+    else if([r->selector isEqualToString:@"initWithIsGames:session:"]){
+        Class exact=objc_lookUpClass(r->cls.UTF8String);
+        hook=imp_implementationWithBlock(^id(id parser,BOOL isGames,id session){
+            id result=((id(*)(id,SEL,BOOL,id))original)(parser,selector,isGames,session);
+            if(result && object_getClass(result)==exact)objc_setAssociatedObject(result,&ServicesParserMarker,@(!isGames),OBJC_ASSOCIATION_RETAIN);
+            return result;
+        });
+    }else{
         uint32_t mask=r->mask;Class exact=objc_lookUpClass(r->cls.UTF8String);
         hook=imp_implementationWithBlock(^id(id parser,id data){
             id result=((id(*)(id,SEL,id))original)(parser,selector,data);
             // Mark only successful outputs of the exact native parser. Do not return nil
             // or mutate a Swift object, its contents, availability, or access flags.
-            if(result && object_getClass(parser)==exact && (atomic_load(&enabled)&mask))
+            if(result && object_getClass(parser)==exact && (atomic_load(&enabled)&mask) &&
+               (mask!=ARES_FEED_MINIAPPS || [objc_getAssociatedObject(parser,&ServicesParserMarker) boolValue]))
                 objc_setAssociatedObject(result,&ParsedMarker,@(mask),OBJC_ASSOCIATION_RETAIN);
             return result;
         });

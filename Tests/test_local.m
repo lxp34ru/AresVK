@@ -5,6 +5,7 @@
 #import "AresDirectAudioPolicy.h"
 #import "AresCache.h"
 #import "AresVisibilityPolicy.h"
+#import "AresProfilePolicy.h"
 #include <assert.h>
 void TestAudioExport(void);
 static NSData *J(NSString *s){return [s dataUsingEncoding:NSUTF8StringEncoding];}
@@ -78,6 +79,15 @@ int main(void){@autoreleasepool{
     assert(!AresVisibilityMatchLabels(@[@"Файлы",@"Поддержка"],NO));
     assert([AresVisibilityMatchLabels(@[@"Music",@"Музыка",@"12"],YES) isEqual:@"DiscNoAudios"]);
     puts("PASS: exact localized search/menu mappings and ambiguous labels");
+    assert(AresProfileImageURL(@"https://example.test/photo.jpg?size=original"));
+    for(NSString *s in @[@"http://example.test/a.jpg",@"https://user@example.test/a.jpg",@"https://example.test:444/a.jpg",@"file:///a.jpg",@"https://example.test/a.jpg#fragment",@"https://example.test\\a.jpg"])assert(!AresProfileImageURL(s));
+    assert([AresProfileIdentifier(@123) isEqual:@"123"]);assert([AresProfileIdentifier(@"123") isEqual:@"123"]);
+    for(id v in @[@0,@(-1),@1.2,@"01",@"12a",@"",@"12345678901234567890"])assert(!AresProfileIdentifier(v));
+    assert(!AresProfilePlatformText(NO,YES,YES));
+    assert([AresProfilePlatformText(YES,YES,NO) isEqual:@"Мобильное устройство"]);
+    assert([AresProfilePlatformText(YES,NO,YES) isEqual:@"VK Мессенджер"]);
+    assert([AresProfilePlatformText(YES,NO,NO) isEqual:@"Точная платформа не указана"]);
+    puts("PASS: profile original URL, identifier and visible platform policy");
     TestAudioExport();
     for(NSString *s in @[@"https://example.test/a.mp3",@"https://example.test/a.M4A?x=1",@"https://example.test:443/music/a.flac"])assert(AresDirectAudioURL(s));
     for(NSString *s in @[@"http://example.test/a.mp3",@"https://example.test/a.m3u8",@"https://example.test/audio",@"https://user@example.test/a.mp3",@"https://example.test:444/a.mp3",@"https://example.test/a.mp3#fragment",@"file:///tmp/a.mp3",@"https://example.test/a.mp3\\x"])assert(!AresDirectAudioURL(s));

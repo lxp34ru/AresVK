@@ -467,7 +467,7 @@
     "state": "host_partial",
     "source_key": "FeedNoMiniApps",
     "description_key": "FeedNoMiniAppsDesc",
-    "note": "Маркировка успешного результата точного FeedRecommendedMiniAppsBlockParser; парсер также может обслуживать игры, требуется проверка формата. Фильтрация только массива точных FeedItem в модели основной ленты; исходный массив не меняется, неизвестный формат и полностью скрываемая страница сохраняются. Новые загрузки; пагинация и iPhone не проверены."
+    "note": "Маркировка успешного результата точного FeedRecommendedMiniAppsBlockParser только если его проверенный initWithIsGames:session: вызван с isGames=false. Не затрагивает существующие неизвестные экземпляры или игры. Фильтрация точных FeedItem в модели основной ленты; пагинация и iPhone не проверены."
   },
   {
     "index": 47,
@@ -944,20 +944,20 @@
     "id": "ProfileInfo",
     "group": "Профили",
     "title": "Доступная информация о пользователе",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "ProfileInfo",
     "description_key": "ProfileInfoDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Контекстное действие на аватаре открывает нативный диалог с доступными именем и ID; при ShowPlatform также платформой. Не добавлена отдельная кнопка (i) в описание, дополнительные данные не запрашиваются. iPhone не проверен."
   },
   {
     "index": 95,
     "id": "ProfilePic",
     "group": "Профили",
     "title": "Полноразмерные доступные аватарки",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "ProfilePic",
     "description_key": "ProfilePicDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Долгое нажатие штатной кнопки аватара в точном заголовке профиля. Открывает предоставленную моделью оригинальную HTTPS-версию видимой фотографии в SFSafariViewController. Баннер, группы и отдельный полноэкранный нативный просмотрщик пока не реализованы. iPhone не проверен."
   },
   {
     "index": 96,
@@ -1104,10 +1104,10 @@
     "id": "ShowPlatform",
     "group": "Профили",
     "title": "Отображать платформу",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "ShowPlatform",
     "description_key": "ShowPlatformDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "В контекстном меню профиля или в диалоге ProfileInfo показывает нативные предоставленные VKOnlineInfo.visible/isOnlineMobile/isOnlineVKMe. Не угадывает iOS/Android, не меняет иконку и не показывает скрытую активность. iPhone не проверен."
   },
   {
     "index": 111,
