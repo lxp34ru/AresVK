@@ -43,16 +43,24 @@ echo "Simulator target: $(sed -n '4p' "$OUT/selection"), iOS $(sed -n '3p' "$OUT
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
 ARCH=$(uname -m)
 APP="$OUT/AresVKFixture.app"
-mkdir -p "$APP"
+mkdir -p "$APP/Frameworks"
 cp Tests/Simulator/Info.plist "$APP/Info.plist"
 # Build every production translation unit, without modifying the exact host guard.
 # Sources are controlled repository paths with no spaces.
 SOURCES=$(find Sources -maxdepth 1 \( -name '*.m' -o -name '*.c' \) -type f | LC_ALL=C sort)
 xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios17.6-simulator" -isysroot "$SDK" \
+    -dynamiclib -install_name @rpath/AresVK.dylib \
     -fobjc-arc -Wall -Wextra -Wno-unused-parameter -ISources \
     -framework Foundation -framework UIKit -framework CoreGraphics -framework UniformTypeIdentifiers \
     -framework SafariServices -framework AVFoundation -framework Photos \
-    $SOURCES Tests/test_runtime_policy.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
+    $SOURCES -o "$APP/Frameworks/AresVK.dylib"
+xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios17.6-simulator" -isysroot "$SDK" \
+    -fobjc-arc -Wall -Wextra -Wno-unused-parameter -ISources \
+    -framework Foundation -framework UIKit -framework CoreGraphics \
+    "$APP/Frameworks/AresVK.dylib" -Wl,-rpath,@executable_path/Frameworks \
+    Tests/test_runtime_policy.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
+xcrun otool -L "$APP/AresVKFixture"
+codesign --force --sign - "$APP/Frameworks/AresVK.dylib"
 codesign --force --sign - "$APP"
 DEVICE=$(xcrun simctl create "AresVK disposable test" "$TYPE" "$RUNTIME")
 xcrun simctl boot "$DEVICE"
@@ -74,6 +82,6 @@ fi
 python3 - "$RESULT" <<'PY'
 import json,sys
 r=json.load(open(sys.argv[1]))
-assert r["result"]=="PASS" and len(r["tests"])==6
+assert r["result"]=="PASS" and len(r["tests"])==7
 print(json.dumps(r,ensure_ascii=False,indent=2))
 PY

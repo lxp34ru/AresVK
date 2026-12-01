@@ -8,6 +8,7 @@
 #import "AresFeedPolicy.h"
 #import "AresVisibilityPolicy.h"
 #include <assert.h>
+#include <dlfcn.h>
 
 void TestRuntimePolicy(void);
 // Deliberately similar class name inside a DIFFERENT bundle. The production guard
@@ -21,6 +22,9 @@ void TestRuntimePolicy(void);
 
 static void RequireInactive(AresState s){assert(!s.enabled && s.status!=ARES_READY);}
 static void RunGuards(void){
+    Dl_info image={0};
+    assert(dladdr((const void *)&AresVerifiedHost,&image) && image.dli_fname);
+    assert([[[NSString stringWithUTF8String:image.dli_fname] lastPathComponent] isEqualToString:@"AresVK.dylib"]);
     assert(!AresVerifiedHost());
     Method before=class_getInstanceMethod(VKMMainController.class,@selector(isTabBarRedesignEnabled));
     IMP original=method_getImplementation(before);Method out=NULL;
@@ -106,7 +110,7 @@ static void RunUIKit(UIViewController *controller){
         UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
         RunUIKit(root);
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",
-          @"tests":@[@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants"]};
+          @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants"]};
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
         NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
         assert(data && documents);

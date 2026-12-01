@@ -20,3 +20,5 @@ Visual preference schema 2 persists 30 explicitly selected UI switches and accep
 CI 46743536892 failed in Objective-C test compilation (assert macro and array literal commas); fixed in db133af. Added the bounded visible-cell FeedPostAsImage action with shared post layout hook and add-only Photos export. Actual whole-post composition and host UI remain unverified. Recheck new HEAD CI.
 
 CI 46744534349 at 9a152b7 completed successfully, including isolated simulator. Added experimental HideWidgets exact scoped native cell adapter. This does not establish full Services widget coverage or real host behavior.
+
+User added mandatory full assembled application simulator acceptance. Read-only inspection of actual supplied IPA: 85 Mach-O images, 83 platform 2, two unspecified, none verified platform 7 on ARM64. Full-app simulation BLOCKED by device-only host/dependencies; no legitimate simulator-target build supplied. Added Tools/ipa_preflight.py, synthetic unit tests, and separately built dynamic-library fixture. Do not mark full-app stage complete; keep it distinct from fixture PASS.

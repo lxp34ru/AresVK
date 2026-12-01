@@ -6,6 +6,7 @@ on:
     paths:
       - 'Sources/**'
       - 'Tests/**'
+      - 'Tools/**'
       - 'build-ios.sh'
       - 'test-core.sh'
       - 'test-local.sh'
@@ -43,6 +44,8 @@ jobs:
         run: sh test-local.sh
       - name: Inventory consistency
         run: python3 Tests/test_inventory.py
+      - name: Full-app package platform preflight unit tests
+        run: python3 Tests/test_ipa_preflight.py
       - name: Build ARM64 iOS dylib
         run: sh build-ios.sh
       - name: Verify architecture and record build metadata
