@@ -147,7 +147,46 @@ int main(void){@autoreleasepool{
     assert(!AresOrderedVisibleTabIDs(tabs,ordered,[NSSet setWithObject:@"messages"],@"messages"));
     assert(!AresOrderedVisibleTabIDs(tabs,ordered,[NSSet setWithObject:@"unknown"],@"messages"));
     assert(!AresOrderedVisibleTabIDs(tabs,nil,[NSSet set],@"messages"));
-    puts("PASS: native tab identity, badge reset/hide text, startup and visible-tab selection guards");
+    // The local layout stores only stable identifiers and is independent of host defaults.
+    NSString *layoutSuite=[@"AresVK.TabLayout.Test." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *layoutDefaults=[[NSUserDefaults alloc] initWithSuiteName:layoutSuite];
+    [layoutDefaults setObject:@"host-data" forKey:@"host.test"];
+    assert(!AresReadTabLayout(layoutDefaults));
+    NSSet *layoutHidden=[NSSet setWithObject:@"music"];
+    assert(AresStoreTabLayout(layoutDefaults,tabs,ordered,layoutHidden,@"messages"));
+    NSDictionary *saved=AresReadTabLayout(layoutDefaults);
+    assert([saved[@"order"] isEqual:ordered]);
+    assert(([saved[@"hidden"] isEqual:@[@"music"]]));
+    assert(saved.count==3);
+    NSUserDefaults *reopenedLayout=[[NSUserDefaults alloc] initWithSuiteName:layoutSuite];
+    assert([AresReadTabLayout(reopenedLayout) isEqual:saved]);
+    assert([AresTabLayoutForSource(saved,tabs,@"messages") isEqual:saved]);
+    assert([AresTabLayoutForSource(saved,ordered,@"messages") isEqual:saved]);
+    assert(!AresTabLayoutForSource(saved,tabs,@"music"));
+    assert(!AresTabLayoutForSource(saved,@[@"feed",@"messages",@"music",@"new"],@"messages"));
+    assert(!AresTabLayoutForSource(saved,@[@"feed",@"messages",@"music"],@"messages"));
+    assert(!AresStoreTabLayout(layoutDefaults,tabs,ordered,layoutHidden,@"music"));
+    assert([AresReadTabLayout(layoutDefaults) isEqual:saved]);
+    for(id invalid in @[
+      @{},@[],@{@"schema":@YES,@"order":ordered,@"hidden":@[]},
+      @{@"schema":@2,@"order":ordered,@"hidden":@[]},
+      @{@"schema":@1,@"order":ordered,@"hidden":@[],@"account":@"no"},
+      @{@"schema":@1,@"order":@[@"feed",@"feed"],@"hidden":@[]},
+      @{@"schema":@1,@"order":@[@"feed",@3],@"hidden":@[]},
+      @{@"schema":@1,@"order":ordered,@"hidden":@[@"unknown"]},
+      @{@"schema":@1,@"order":ordered,@"hidden":@[@"music",@"music"]},
+      @{@"schema":@1,@"order":ordered,@"hidden":ordered}]){
+        [layoutDefaults setObject:invalid forKey:@"AresVK.TabLayout.v1"];
+        assert(!AresReadTabLayout(layoutDefaults));
+    }
+    assert(AresStoreTabLayout(layoutDefaults,tabs,ordered,layoutHidden,@"messages"));
+    assert(AresStoreTabLayout(layoutDefaults,tabs,tabs,[NSSet set],@"messages"));
+    assert(!AresReadTabLayout(layoutDefaults));
+    assert(AresStoreTabLayout(layoutDefaults,tabs,ordered,layoutHidden,@"messages"));
+    AresResetTabLayout(layoutDefaults);assert(!AresReadTabLayout(layoutDefaults));
+    assert([[layoutDefaults objectForKey:@"host.test"] isEqual:@"host-data"]);
+    [layoutDefaults removePersistentDomainForName:layoutSuite];
+    puts("PASS: native tab identity, badge reset/hide text, startup, visible-tab selection and local layout persistence guards");
     extern void TestPhotoPolicy(void);TestPhotoPolicy();
     TestAudioExport();
     for(NSString *s in @[@"https://example.test/a.mp3",@"https://example.test/a.M4A?x=1",@"https://example.test:443/music/a.flac"])assert(AresDirectAudioURL(s));
