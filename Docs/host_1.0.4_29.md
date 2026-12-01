@@ -33,3 +33,6 @@ The new adapters are experimental and opt-in per session. A call action is not e
 
 ## Media browser gesture
 Main executable metadata: _TtC8EDFalcon26MediaBrowserPlayerControls declares layoutSubviews and handlePlayPauseButton with ABI v16@0:8. The runtime verifies both and the UIView superclass. The adapter installs a two-finger tap recognizer only in this media browser, calls the existing player action, and removes its recognizers when switched off. It does not implement the gesture in the separate music player. Device behavior remains unverified.
+
+## Native call button visibility
+The guarded `ChatController navigationItemDidUpdate` route is used after the original host method. Only standard UIBarButtonItem instances with known exact call target classes and selectors are eligible; custom views, primary actions, and menus remain untouched. The two toggles are independent and session-only. Buttons already hidden by the host are not claimed. A refresh of the chat navigation may be required. This is a partial, device-unverified adapter; no guarantee that the host constructs its call controls with standard bar items. Call confirmation remains separate.

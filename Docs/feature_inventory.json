@@ -674,10 +674,10 @@
     "id": "NoCallButton",
     "group": "Сообщения",
     "title": "Скрыть кнопку «Аудиозвонок»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "NoCallButton",
     "description_key": "NoCallButtonDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Частично: только штатные UIBarButtonItem с точным target/action известных классов звонков после navigationItemDidUpdate. Без вмешательства в customView или меню; iPhone не проверен."
   },
   {
     "index": 68,
@@ -824,10 +824,10 @@
     "id": "NoVideoCallButton",
     "group": "Сообщения",
     "title": "Скрыть кнопку «Видеозвонок»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "NoVideoCallButton",
     "description_key": "NoVideoCallButtonDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Частично: только штатные UIBarButtonItem с точным target/action известных классов звонков после navigationItemDidUpdate. Без вмешательства в customView или меню; iPhone не проверен."
   },
   {
     "index": 83,

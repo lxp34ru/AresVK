@@ -21,3 +21,8 @@ assert len(context_ids)==len(set(context_ids))==20
 assert set(context_ids)<=set(visible)
 assert all(next(r for r in rows if r['id']==i)['state']=='planned' for i in context_ids)
 print('PASS: contextual actions remain in inventory without duplicate settings switches')
+
+partial={r['id'] for r in rows if r['state']=='host_partial'}
+assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','NoDiscoverStories','PauseGesture','NoCallButton','NoVideoCallButton'}
+assert sum(r['state']=='planned' for r in rows)==98
+print('PASS: seven partial adapters, 98 planned entries; no premature promotion to ready')

@@ -19,7 +19,10 @@ static CallRoute routes[]={
 };
 static const NSUInteger routeCount=sizeof(routes)/sizeof(routes[0]);
 static atomic_bool enabled[2],quarantine[2];
-static BOOL pending;
+static BOOL pending,confirmed;
+static __weak UIAlertController *pendingAlert;
+static NSUInteger requestGeneration;
+static void CancelPending(void){pending=NO;confirmed=NO;pendingAlert=nil;requestGeneration++;}
 static unsigned bypassDepth;
 static AresStatus Check(CallRoute *r,Method *out){
     Method m=NULL;AresStatus s=AresOwnMethod(r->name,r->selector,r->abi,r->mode==2?UIViewController.class:UINavigationItem.class,&m);
@@ -54,27 +57,37 @@ static void Failure(BOOL video){
     [a addAction:[UIAlertAction actionWithTitle:@"Понятно" style:UIAlertActionStyleCancel handler:nil]];
     [p presentViewController:a animated:YES completion:nil];
 }
-static void RunAfterDismiss(BOOL video,__weak UIViewController *p,BOOL (^valid)(void),void (^invoke)(void),unsigned attempts){
+static void RunAfterDismiss(BOOL video,__weak UIViewController *p,BOOL (^valid)(void),void (^invoke)(void),unsigned attempts,NSUInteger generation){
+    if(!pending || requestGeneration!=generation)return;
     UIViewController *vc=p;
     if(!vc || !vc.viewIfLoaded.window || vc.isBeingDismissed || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive || !AresCallEnabled(video)){
-        pending=NO;return;
+        CancelPending();return;
     }
     if(vc.presentedViewController){
-        if(!attempts){pending=NO;Failure(video);return;}
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{RunAfterDismiss(video,p,valid,invoke,attempts-1);});return;
+        if(!attempts){CancelPending();Failure(video);return;}
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{RunAfterDismiss(video,p,valid,invoke,attempts-1,generation);});return;
     }
-    pending=NO;
+    CancelPending();
     if(!valid()){Failure(video);return;}
     bypassDepth++;invoke();bypassDepth--;
 }
 static void Confirm(BOOL video,UIViewController *p,BOOL (^valid)(void),void (^invoke)(void)){
-    if(pending)return;
+    if(pending){
+        if(confirmed || pendingAlert.presentingViewController || pendingAlert.isBeingPresented)return;
+        CancelPending();
+    }
     if(!p || !p.viewIfLoaded.window || p.presentedViewController || p.isBeingDismissed || [p isKindOfClass:UIAlertController.class] || !valid()){Failure(video);return;}
-    pending=YES;
+    pending=YES;confirmed=NO;NSUInteger generation=++requestGeneration;
     UIAlertController *a=[UIAlertController alertControllerWithTitle:video?@"Начать видеозвонок?":@"Начать аудиозвонок?" message:nil preferredStyle:UIAlertControllerStyleAlert];
-    [a addAction:[UIAlertAction actionWithTitle:@"Отмена" style:UIAlertActionStyleCancel handler:^(UIAlertAction *act){pending=NO;}]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Отмена" style:UIAlertActionStyleCancel handler:^(UIAlertAction *act){if(requestGeneration==generation)CancelPending();}]];
     __weak UIViewController *weak=p;
-    [a addAction:[UIAlertAction actionWithTitle:@"Позвонить" style:UIAlertActionStyleDefault handler:^(UIAlertAction *act){RunAfterDismiss(video,weak,valid,invoke,20);}]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Позвонить" style:UIAlertActionStyleDefault handler:^(UIAlertAction *act){if(pending && requestGeneration==generation){confirmed=YES;RunAfterDismiss(video,weak,valid,invoke,20,generation);}}]];
+    pendingAlert=a;
+    static dispatch_once_t once;dispatch_once(&once,^{
+        [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){
+            UIAlertController *alert=pendingAlert;CancelPending();if(alert.presentingViewController)[alert dismissViewControllerAnimated:NO completion:nil];
+        }];
+    });
     [p presentViewController:a animated:YES completion:nil];
 }
 static BOOL ShouldIntercept(BOOL video){
@@ -118,7 +131,7 @@ static AresStatus Install(CallRoute *r){
 }
 AresState AresRequestCall(BOOL video,BOOL enable){
     int f=video?1:0;
-    if(!enable){atomic_store(&enabled[f],false);return AresRequest(AresCallStatusForVideo(video),false);}
+    if(!enable){atomic_store(&enabled[f],false);if(NSThread.isMainThread && pending){UIAlertController *alert=pendingAlert;CancelPending();if(alert.presentingViewController)[alert dismissViewControllerAnimated:NO completion:nil];}return AresRequest(AresCallStatusForVideo(video),false);}
     AresStatus s=AresCallStatusForVideo(video);if(s!=ARES_READY)return AresRequest(s,true);
     for(NSUInteger i=0;i<routeCount;i++)if(routes[i].mode==f || routes[i].mode==2){
         s=Install(&routes[i]);if(s!=ARES_READY){Quarantine(video);return AresRequest(s,true);}

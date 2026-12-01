@@ -57,7 +57,7 @@ static void RestoreAll(int f){
     for(UIView *v in changed[f].allObjects)Restore(f,v);
 }
 static void Apply(int f,UIView *v){
-    if(!NSThread.isMainThread){if(atomic_load(&enabled[f])){atomic_store(&enabled[f],false);atomic_store(&quarantined[f],true);}return;}
+    if(!NSThread.isMainThread){if(atomic_exchange(&enabled[f],false)){atomic_store(&quarantined[f],true);dispatch_async(dispatch_get_main_queue(),^{RestoreAll(f);});}return;}
     NSString *key=f==0?@"HideChatBanner":@"NoDiscoverStories";
     if(!atomic_load(&enabled[f]))return;
     if(AresVisibilityStatus(key)!=ARES_READY){atomic_store(&enabled[f],false);atomic_store(&quarantined[f],true);RestoreAll(f);return;}
@@ -95,7 +95,88 @@ AresState AresRequestVisibility(NSString *feature,BOOL enable){
     for(NSUInteger i=0;i<n;i++){s=Install(f,&r[i],i);if(s!=ARES_READY){atomic_store(&enabled[f],false);atomic_store(&quarantined[f],true);RestoreAll(f);return AresRequest(s,true);}}
     atomic_store(&enabled[f],true);return AresRequest(ARES_READY,true);
 }
+// Only native bar buttons whose exact target and action match known call methods.
+// Custom views, primary actions, menus and unrelated navigation items are left untouched.
+static BOOL buttonEnabled[2],buttonQuarantined;
+static IMP buttonUpdateReplacement;
+static NSHashTable<UIBarButtonItem *> *hiddenButtons[2];
+static NSString *const buttonController=@"ChatController";
+static int CallButtonKind(UIBarButtonItem *item){
+    if(!item || item.customView || item.primaryAction || item.menu || !item.target || !item.action)return -1;
+    NSString *name=NSStringFromClass(object_getClass(item.target));
+    NSString *action=NSStringFromSelector(item.action);
+    BOOL audio=[action isEqualToString:@"audioCall"],video=[action isEqualToString:@"videoCall"];
+    if(!audio && !video)return -1;
+    BOOL user=[name isEqualToString:@"_TtC8EDFalcon30UserConversationNavigationItem"];
+    BOOL contact=[name isEqualToString:@"_TtC8EDFalcon33ContactConversationNavigationItem"];
+    BOOL chat=[name isEqualToString:@"_TtC8EDFalcon30ChatConversationNavigationItem"];
+    if(!(user || contact || (chat && audio)))return -1;
+    if(AresOwnMethod(name,action,@"v16@0:8",UINavigationItem.class,NULL)!=ARES_READY)return -1;
+    return video?1:0;
+}
+static void RestoreCallButton(int kind,UIBarButtonItem *item){
+    if(![hiddenButtons[kind] containsObject:item])return;
+    [hiddenButtons[kind] removeObject:item];
+    if(CallButtonKind(item)==kind && item.hidden)item.hidden=NO;
+}
+static void RestoreCallButtons(int kind){
+    if(!NSThread.isMainThread)return;
+    for(UIBarButtonItem *item in hiddenButtons[kind].allObjects)RestoreCallButton(kind,item);
+}
+static NSArray<UIBarButtonItem *> *CallButtons(UIViewController *vc){
+    return [(vc.navigationItem.leftBarButtonItems?:@[]) arrayByAddingObjectsFromArray:(vc.navigationItem.rightBarButtonItems?:@[])];
+}
+AresStatus AresCallButtonStatus(BOOL video){
+    if(buttonQuarantined)return ARES_QUARANTINED;
+    if(![UIBarButtonItem instancesRespondToSelector:@selector(setHidden:)] ||
+       ![UIBarButtonItem instancesRespondToSelector:@selector(isHidden)])return ARES_METHOD_MISSING;
+    Method m=NULL;AresStatus s=AresOwnMethod(buttonController,@"navigationItemDidUpdate",@"v16@0:8",UIViewController.class,&m);
+    if(s!=ARES_READY)return s;
+    if(buttonUpdateReplacement && method_getImplementation(m)!=buttonUpdateReplacement)return ARES_QUARANTINED;
+    return ARES_READY;
+}
+BOOL AresCallButtonEnabled(BOOL video){return buttonEnabled[video?1:0] && AresCallButtonStatus(video)==ARES_READY;}
+static void ApplyCallButtons(UIViewController *vc){
+    if(!NSThread.isMainThread)return;
+    if(!buttonEnabled[0] && !buttonEnabled[1])return;
+    if(AresCallButtonStatus(NO)!=ARES_READY){
+        buttonEnabled[0]=buttonEnabled[1]=NO;buttonQuarantined=YES;
+        RestoreCallButtons(0);RestoreCallButtons(1);return;
+    }
+    for(UIBarButtonItem *item in CallButtons(vc)){
+        int k=CallButtonKind(item);
+        if(k<0 || !buttonEnabled[k] || item.hidden)continue;
+        if(!hiddenButtons[k])hiddenButtons[k]=[NSHashTable weakObjectsHashTable];
+        [hiddenButtons[k] addObject:item];item.hidden=YES;
+    }
+}
+AresState AresRequestCallButton(BOOL video,BOOL on){
+    int k=video?1:0;
+    if(!NSThread.isMainThread)return AresRequest(ARES_INIT_FAILED,false);
+    if(!on){buttonEnabled[k]=NO;RestoreCallButtons(k);return AresRequest(AresCallButtonStatus(video),false);}
+    AresStatus s=AresCallButtonStatus(video);if(s!=ARES_READY)return AresRequest(s,true);
+    if(!buttonUpdateReplacement){
+        Method m=NULL;s=AresOwnMethod(buttonController,@"navigationItemDidUpdate",@"v16@0:8",UIViewController.class,&m);
+        if(s!=ARES_READY)return AresRequest(s,true);
+        IMP original=method_getImplementation(m);SEL selector=method_getName(m);
+        if(!original)return AresRequest(ARES_INIT_FAILED,true);
+        IMP replacement=imp_implementationWithBlock(^void(UIViewController *vc){
+            if(NSThread.isMainThread)for(UIBarButtonItem *item in CallButtons(vc)){
+                RestoreCallButton(0,item);RestoreCallButton(1,item);
+            }
+            ((void(*)(id,SEL))original)(vc,selector);
+            ApplyCallButtons(vc);
+        });
+        if(!replacement)return AresRequest(ARES_INIT_FAILED,true);
+        if(!AresInstallIMP(m,original,replacement)){imp_removeBlock(replacement);buttonQuarantined=YES;return AresRequest(ARES_QUARANTINED,true);}
+        buttonUpdateReplacement=replacement;
+    }
+    buttonEnabled[k]=YES;
+    UIViewController *p=AresVisiblePresenter();
+    if([NSStringFromClass(object_getClass(p)) isEqualToString:buttonController])ApplyCallButtons(p);
+    return AresRequest(ARES_READY,true);
+}
 void AresResetHostFeatures(void){
-    AresRequestCall(NO,NO);AresRequestCall(YES,NO);
+    AresRequestCall(NO,NO);AresRequestCall(YES,NO);AresRequestCallButton(NO,NO);AresRequestCallButton(YES,NO);
     AresRequestVisibility(@"HideChatBanner",NO);AresRequestVisibility(@"NoDiscoverStories",NO);AresRequestPlayerGesture(NO);
 }

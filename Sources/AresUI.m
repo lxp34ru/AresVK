@@ -6,6 +6,7 @@
 #import "AresPreferences.h"
 #import "AresLinks.h"
 #import "AresHost.h"
+#import "AresHostProbe.h"
 #import "AresCategories.h"
 #import <SafariServices/SafariServices.h>
 
@@ -19,10 +20,13 @@ static BOOL IsCall(NSUInteger i){return [catalog[i].key isEqualToString:@"AudCal
 static BOOL VideoCall(NSUInteger i){return [catalog[i].key isEqualToString:@"VidCallConfirmation"];}
 static BOOL IsVisibility(NSUInteger i){return [catalog[i].key isEqualToString:@"HideChatBanner"] || [catalog[i].key isEqualToString:@"NoDiscoverStories"];}
 static BOOL IsPlayerGesture(NSUInteger i){return [catalog[i].key isEqualToString:@"PauseGesture"];}
-static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i);}
+static BOOL IsCallButton(NSUInteger i){return [catalog[i].key isEqualToString:@"NoCallButton"] || [catalog[i].key isEqualToString:@"NoVideoCallButton"];}
+static BOOL VideoButton(NSUInteger i){return [catalog[i].key isEqualToString:@"NoVideoCallButton"];}
+static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i)||IsCallButton(i);}
 static NSString *PartialScope(NSUInteger i){
     if(IsCall(i))return @"Диалоги и приглашения · тест";
     if(IsPlayerGesture(i))return @"Медиабраузер · тест";
+    if(IsCallButton(i))return @"Штатные кнопки чата · тест";
     if([catalog[i].key isEqualToString:@"HideChatBanner"])return @"Только промопредложения · тест";
     if([catalog[i].key isEqualToString:@"NoDiscoverStories"])return @"Видимость блока · тест";
     return nil;
@@ -33,9 +37,9 @@ static BOOL IsContextEntry(NSUInteger i){
 #include "AresContextEntries.inc"
     ]];});return [keys containsObject:catalog[i].key];
 }
-static AresStatus Status(NSUInteger i){return IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureStatus():catalog[i].status;}
-static BOOL Enabled(NSUInteger i){return IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureEnabled():NO;}
-static AresState Request(NSUInteger i,BOOL on){return IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):IsPlayerGesture(i)?AresRequestPlayerGesture(on):AresRequest(Status(i),on);}
+static AresStatus Status(NSUInteger i){return IsCallButton(i)?AresCallButtonStatus(VideoButton(i)):IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureStatus():catalog[i].status;}
+static BOOL Enabled(NSUInteger i){return IsCallButton(i)?AresCallButtonEnabled(VideoButton(i)):IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureEnabled():NO;}
+static AresState Request(NSUInteger i,BOOL on){return IsCallButton(i)?AresRequestCallButton(VideoButton(i),on):IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):IsPlayerGesture(i)?AresRequestPlayerGesture(on):AresRequest(Status(i),on);}
 @interface AresPanel : UITableViewController <UIDocumentPickerDelegate>
 @property(nonatomic,strong) NSArray<NSString *> *groups;
 @property(nonatomic,strong) NSArray<NSArray<NSNumber *> *> *rows;
@@ -144,7 +148,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsCall(i)?AresRequestCall(
     }
     if(Status(i)!=ARES_READY){ [self alert:@"Не удалось включить" text:Reason(Status(i))]; return; }
     if([catalog[i].key isEqualToString:@"LocalDiagnostics"]) {
-        [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.4\nВК: %@ (%@)\nЦелевая сборка: %@\nUUID: %@\nВход: %@\nАудиозвонки: %@\nВидеозвонки: %@\nПромобаннер: %@\nИстории «Интересное»: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",AresHostUUID(),Reason(AresSettingsEntryStatus()),Reason(AresCallStatusForVideo(NO)),Reason(AresCallStatusForVideo(YES)),Reason(AresVisibilityStatus(@"HideChatBanner")),Reason(AresVisibilityStatus(@"NoDiscoverStories"))]];
+        [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.4\nВК: %@ (%@)\nЦелевая сборка: %@\nUUID: %@\nВход: %@\nАудиозвонки: %@\nВидеозвонки: %@\nПромобаннер: %@\nИстории «Интересное»: %@\nПауза двумя пальцами: %@\nСкрытие аудиокнопки: %@\nСкрытие видеокнопки: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",AresHostUUID(),Reason(AresSettingsEntryStatus()),Reason(AresCallStatusForVideo(NO)),Reason(AresCallStatusForVideo(YES)),Reason(AresVisibilityStatus(@"HideChatBanner")),Reason(AresVisibilityStatus(@"NoDiscoverStories")),Reason(AresPlayerGestureStatus()),Reason(AresCallButtonStatus(NO)),Reason(AresCallButtonStatus(YES))]];
     } else if([catalog[i].key isEqualToString:@"LocalAudioExport"]) [self chooseLocalAudio];
     else if([catalog[i].key isEqualToString:@"ExportPreferences"]) [self exportPreferences];
     else if([catalog[i].key isEqualToString:@"ImportPreferences"]) [self importPreferences];
@@ -257,7 +261,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsCall(i)?AresRequestCall(
 @end
 
 static void AresOpenPanel(UIViewController *p) {
-    if(!p || p.presentedViewController || !p.viewIfLoaded.window)return;
+    if(!p || p.presentedViewController || !p.viewIfLoaded.window || p.isBeingDismissed || [p isKindOfClass:UIAlertController.class] || p.transitionCoordinator)return;
     if([p isKindOfClass:AresPanel.class])return;
     UINavigationController *host=p.navigationController;
     if([p isKindOfClass:UINavigationController.class]){host=(UINavigationController *)p;p=host.topViewController;}
@@ -290,8 +294,9 @@ static void AresOpenPanel(UIViewController *p) {
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)a shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)b {return YES;}
 - (void)open:(UILongPressGestureRecognizer *)g {
     if(g.state!=UIGestureRecognizerStateBegan) return;
-    UIWindow *w=(UIWindow *)g.view; UIViewController *p=w.rootViewController;
-    if(!p || p.presentedViewController || !w.isKeyWindow) return;
+    if(![g.view isKindOfClass:UIWindow.class])return;
+    UIWindow *w=(UIWindow *)g.view; UIViewController *p=AresVisiblePresenter();
+    if(!p || p.viewIfLoaded.window!=w || !w.isKeyWindow) return;
     AresOpenPanel(p);
 }
 @end
