@@ -24,13 +24,15 @@ static BOOL IsCallButton(NSUInteger i){return [catalog[i].key isEqualToString:@"
 static BOOL VideoButton(NSUInteger i){return [catalog[i].key isEqualToString:@"NoVideoCallButton"];}
 static BOOL IsStoryVisibility(NSUInteger i){return [catalog[i].key isEqualToString:@"FeedNoStoryBanner"] || [catalog[i].key isEqualToString:@"NoCreateStory"];}
 static BOOL IsMusicDownload(NSUInteger i){return [catalog[i].key isEqualToString:@"MusicDownload"];}
-static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i)||IsCallButton(i)||IsStoryVisibility(i)||IsMusicDownload(i);}
+static BOOL IsHostLinks(NSUInteger i){return [catalog[i].key isEqualToString:@"AddCbAction"] || [catalog[i].key isEqualToString:@"SafariRedirect"];}
+static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i)||IsCallButton(i)||IsStoryVisibility(i)||IsMusicDownload(i)||IsHostLinks(i);}
 static NSString *PartialScope(NSUInteger i){
     if(IsCall(i))return @"Диалоги и приглашения · тест";
     if(IsPlayerGesture(i))return @"Медиабраузер · тест";
     if(IsCallButton(i))return @"Штатные кнопки чата · тест";
     if(IsStoryVisibility(i))return @"Видимость штатного элемента · тест";
     if(IsMusicDownload(i))return @"Прямые аудиофайлы · тест";
+    if(IsHostLinks(i))return [catalog[i].key isEqualToString:@"AddCbAction"]?@"Контекстное меню вкладок · тест":@"Системный браузер · тест";
     if([catalog[i].key isEqualToString:@"HideChatBanner"])return @"Только промопредложения · тест";
     if([catalog[i].key isEqualToString:@"NoDiscoverStories"])return @"Видимость блока · тест";
     return nil;
@@ -41,9 +43,9 @@ static BOOL IsContextEntry(NSUInteger i){
 #include "AresContextEntries.inc"
     ]];});return [keys containsObject:catalog[i].key];
 }
-static AresStatus Status(NSUInteger i){return IsMusicDownload(i)?AresMusicDownloadStatus():IsStoryVisibility(i)?AresStoryVisibilityStatus(catalog[i].key):IsCallButton(i)?AresCallButtonStatus(VideoButton(i)):IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureStatus():catalog[i].status;}
-static BOOL Enabled(NSUInteger i){return IsMusicDownload(i)?AresMusicDownloadEnabled():IsStoryVisibility(i)?AresStoryVisibilityEnabled(catalog[i].key):IsCallButton(i)?AresCallButtonEnabled(VideoButton(i)):IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureEnabled():NO;}
-static AresState Request(NSUInteger i,BOOL on){return IsMusicDownload(i)?AresRequestMusicDownload(on):IsStoryVisibility(i)?AresRequestStoryVisibility(catalog[i].key,on):IsCallButton(i)?AresRequestCallButton(VideoButton(i),on):IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):IsPlayerGesture(i)?AresRequestPlayerGesture(on):AresRequest(Status(i),on);}
+static AresStatus Status(NSUInteger i){return IsHostLinks(i)?AresHostLinksStatus(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadStatus():IsStoryVisibility(i)?AresStoryVisibilityStatus(catalog[i].key):IsCallButton(i)?AresCallButtonStatus(VideoButton(i)):IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureStatus():catalog[i].status;}
+static BOOL Enabled(NSUInteger i){return IsHostLinks(i)?AresHostLinksEnabled(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadEnabled():IsStoryVisibility(i)?AresStoryVisibilityEnabled(catalog[i].key):IsCallButton(i)?AresCallButtonEnabled(VideoButton(i)):IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureEnabled():NO;}
+static AresState Request(NSUInteger i,BOOL on){return IsHostLinks(i)?AresRequestHostLinks(catalog[i].key,on):IsMusicDownload(i)?AresRequestMusicDownload(on):IsStoryVisibility(i)?AresRequestStoryVisibility(catalog[i].key,on):IsCallButton(i)?AresRequestCallButton(VideoButton(i),on):IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):IsPlayerGesture(i)?AresRequestPlayerGesture(on):AresRequest(Status(i),on);}
 @interface AresPanel : UITableViewController <UIDocumentPickerDelegate>
 @property(nonatomic,strong) NSArray<NSString *> *groups;
 @property(nonatomic,strong) NSArray<NSArray<NSNumber *> *> *rows;

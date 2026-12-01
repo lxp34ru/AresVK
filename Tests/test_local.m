@@ -31,6 +31,9 @@ int main(void){@autoreleasepool{
     puts("PASS: five categories, ten unique subgroups, no orphan group");
     [ud removePersistentDomainForName:suite];
     puts("PASS: preferences schema, rejection, roundtrip, reset isolation, URL validation");
+    for(NSString *s in @[@"https://example.test/a",@"http://example.test/a?q=1",@"https://notvk.com/"])assert(AresExternalWebURL(s));
+    for(NSString *s in @[@"https://vk.com/id1",@"https://m.vk.ru/x",@"https://vk.com./x",@"https://oauth.vk.com/x",@"https://vk.cc/x",@"https://user@example.test/x",@"https://example.test:444/x",@"file:///tmp/x",@"javascript:alert(1)",@"https://example.test\\@vk.com"])assert(!AresExternalWebURL(s));
+    puts("PASS: external links exclude VK domains, credentials and non-web schemes");
     TestAudioExport();
     for(NSString *s in @[@"https://example.test/a.mp3",@"https://example.test/a.M4A?x=1",@"https://example.test:443/music/a.flac"])assert(AresDirectAudioURL(s));
     for(NSString *s in @[@"http://example.test/a.mp3",@"https://example.test/a.m3u8",@"https://example.test/audio",@"https://user@example.test/a.mp3",@"https://example.test:444/a.mp3",@"https://example.test/a.mp3#fragment",@"file:///tmp/a.mp3",@"https://example.test/a.mp3\\x"])assert(!AresDirectAudioURL(s));

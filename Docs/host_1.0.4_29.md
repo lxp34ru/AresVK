@@ -51,3 +51,6 @@ Main executable SHA-256 ac7be5ccca37347695620d69c035333455bb28b3566a76968162ceae
 | StoryFeedCreateStoryItem | kind | q16@0:8 |
 
 Only the exact top-level flag and exact create-story model are used; no enum guess, changes to data-source counts or removal of model objects. Visual space may remain. Runtime semantics and cell model type require device tests.
+
+## Native link interactions
+Rechecked own selectors: VKMMainController tabBarController:menuForItemAt:viewController: and tabBarController:contextMenuForItemAt:viewController: (@40@0:8@16q24@32); VKTextLinkHandler handleURL: (B24@0:8@16). Only actual UIMenu returns are augmented. Existing menu children are preserved. System browser choice is respected. No clipboard access during menu construction. Universal link resolution for this re-signed bundle and runtime behavior require device verification.

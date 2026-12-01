@@ -1,6 +1,6 @@
 index,id,group,title,state,source_key,description_key,note
 0,ActiveTabs,Интерфейс,Отображаемые вкладки,planned,ActiveTabs,,Не реализовано; требуется отдельный адаптер и тест
-1,AddCbAction,Общие,Через меню вкладок,planned,AddCbAction,AddCbActionDesc,Не реализовано; требуется отдельный адаптер и тест
+1,AddCbAction,Общие,Через меню вкладок,host_partial,AddCbAction,AddCbActionDesc,"Экспериментально: действие в существующем UIMenu вкладок VKMMainController, чтение буфера только после нажатия; открытие проверенной VK-ссылки через Universal Links. iPhone не проверен."
 2,AudCallConfirmation,Сообщения,Подтверждать аудиозвонок,host_partial,AudCallConfirmation,,"Экспериментально: прямые действия аудиозвонков в диалоге, контакте и групповом чате плюс приглашение участников. Только точный UUID, подпись метода и проверенный presenter; сеанс до перезапуска, iPhone не проверен."
 3,AudioDeleteConfirmation,Музыка,Подтверждать удаление аудиозаписи,excluded,AudioDeleteConfirmation,,"Ресурс OrwellVK содержит текст диалога подтверждения удаления, а не самостоятельный переключатель. Отдельная локальная медиатека исключена пользователем."
 4,AutoCheckCb,Общие,Проверять при запуске,planned,AutoCheckCb,AutoCheckCbDesc,Не реализовано; требуется отдельный адаптер и тест
@@ -73,10 +73,10 @@ index,id,group,title,state,source_key,description_key,note
 71,NoDmReceipt,Приватность,Анонимное чтение сообщений,planned,NoDmReceipt,NoDmReceiptDesc,Не реализовано; требуется отдельный адаптер и тест
 72,NoDocument,Приватность,Скрыть отправку документов,planned,NoDocument,NoDocumentDesc,Не реализовано; требуется отдельный адаптер и тест
 73,NoDonationReminder,Прочее,Не напоминать о донате,excluded,NoDonationReminder,NoDonationReminderDesc,Исключено по запросу
-74,NoMusicRestricts,Музыка,Снять ограничения,restricted,NoMusicRestricts,NoMusicRestrictsDesc,Не переносится в виде обхода ограничений или уведомлений о приватности
+74,NoMusicRestricts,Музыка,Снять ограничения,restricted,NoMusicRestricts,NoMusicRestrictsDesc,"OrwellVK 1.2: снятие музыкальных ограничений кроме региональных. Обход подписки, DRM и серверного доступа не реализован."
 75,NoPicture,Приватность,Скрыть отправку фото,planned,NoPicture,NoPictureDesc,Не реализовано; требуется отдельный адаптер и тест
 76,NoRecording,Приватность,Скрыть запись видео,planned,NoRecording,NoRecordingDesc,Не реализовано; требуется отдельный адаптер и тест
-77,NoSsDetection,Приватность,Не оповещать о скриншоте,restricted,NoSsDetection,NoSsDetectionDesc,Не переносится в виде обхода ограничений или уведомлений о приватности
+77,NoSsDetection,Приватность,Не оповещать о скриншоте,restricted,NoSsDetection,NoSsDetectionDesc,OrwellVK 1.2: подавление уведомления собеседнику о снимке экрана в чате. Не реализовано.
 78,NoStoriesEye,Интерфейс,Скрыть «Глаз»,planned,NoStoriesEye,NoStoriesEyeDesc,Не реализовано; требуется отдельный адаптер и тест
 79,NoStoriesReceipt,Приватность,Анонимный просмотр историй,planned,NoStoriesReceipt,NoStoriesReceiptDesc,Не реализовано; требуется отдельный адаптер и тест
 80,NoTyping,Приватность,Скрыть «Печатает...»,planned,NoTyping,NoTypingDesc,Не реализовано; требуется отдельный адаптер и тест
@@ -90,7 +90,7 @@ index,id,group,title,state,source_key,description_key,note
 88,OledKeyboard,Прочее,Oled клавиатура,excluded,OledKeyboard,OledKeyboardDesc,Исключено по запросу
 89,OledTheme,Прочее,Oled режим,excluded,OledTheme,OledThemeDesc,Исключено по запросу
 90,OpenArticle,Лента,Открыть статью,planned,OpenArticle,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: FeedCopy.
-91,OpenFromLink,Общие,Перейти по ссылке,planned,OpenFromLink,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: AddCbAction.
+91,OpenFromLink,Общие,Перейти по ссылке,host_partial,OpenFromLink,,"Контекстное действие открытия ссылки из буфера через Universal Links, без браузерного fallback. Нужна проверка ассоциации домена с Hvosty."
 92,OpenInAppSafari,Общие,Открыть в Safari,local_source,OpenInAppSafari,,"Ручной ввод HTTPS-ссылки VK, системный SafariViewController; без перехвата ссылок ВК."
 93,PauseGesture,Медиа,Пауза двумя пальцами,host_partial,PauseGesture,PauseGestureDesc,"Экспериментально: касание двумя пальцами только в штатном медиабраузере MediaBrowserPlayerControls; штатное действие play/pause, без изменений доступа к медиа. Не музыкальный плеер; iPhone не проверен."
 94,ProfileInfo,Профили,Доступная информация о пользователе,planned,ProfileInfo,ProfileInfoDesc,Не реализовано; требуется отдельный адаптер и тест
@@ -103,7 +103,7 @@ index,id,group,title,state,source_key,description_key,note
 101,RemoveSupport,Интерфейс,Скрыть поддержку,planned,RemoveSupport,RemoveSupportDesc,Не реализовано; требуется отдельный адаптер и тест
 102,RemoveVKPay,Интерфейс,Скрыть VK Pay,planned,RemoveVKPay,RemoveVKPayDesc,Не реализовано; требуется отдельный адаптер и тест
 103,ResetSettings,Общие,Сбросить настройки,local_source,ResetSettings,,Только собственные настройки AresVK; не настройки аккаунта ВК. Не проверено на iPhone.
-104,SafariRedirect,Общие,Открывать в Safari,planned,SafariRedirect,SafariRedirectDesc,Не реализовано; требуется отдельный адаптер и тест
+104,SafariRedirect,Общие,Открывать в Safari,host_partial,SafariRedirect,SafariRedirectDesc,Экспериментально: внешние обычные HTTP(S) ссылки из VKTextLinkHandler передаются системному браузеру (Safari если он выбран по умолчанию); внутренние VK ссылки сохраняют штатную обработку.
 105,SendActivity,Сообщения,Имитация активности,planned,SendActivity,SendActivityDesc,Не реализовано; требуется отдельный адаптер и тест
 106,SendGraffiti,Сообщения,Отправка граффити,planned,SendGraffiti,SendGraffitiDesc,Не реализовано; требуется отдельный адаптер и тест
 107,SendSilently,Сообщения,Отправить беззвучно,planned,SendSilently,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: SendActivity.
@@ -114,8 +114,8 @@ index,id,group,title,state,source_key,description_key,note
 112,SpecialThanks,Прочее,Особая благодарность,excluded,SpecialThanks,,Исключено по запросу
 113,StartupTab,Интерфейс,Начальная вкладка,planned,StartupTab,,Не реализовано; требуется отдельный адаптер и тест
 114,TranslateText,Сообщения,Перевести текст,planned,TranslateText,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: FeedTranslate.
-115,UnBlacklist,Профили,Видеть из черного списка,restricted,UnBlacklist,UnBlacklistDesc,Не переносится в виде обхода ограничений или уведомлений о приватности
-116,UnNSFW,Профили,Снять ограничения,restricted,UnNSFW,UnNSFWDesc,Не переносится в виде обхода ограничений или уведомлений о приватности
+115,UnBlacklist,Профили,Видеть из черного списка,restricted,UnBlacklist,UnBlacklistDesc,"OrwellVK 1.2: просмотр профилей пользователей, которые вас заблокировали. Обход блокировки не реализован; доступные публичные данные относятся к ProfileInfo."
+116,UnNSFW,Профили,Снять ограничения,restricted,UnNSFW,UnNSFWDesc,OrwellVK 1.2: снятие возрастных ограничений. Обход возрастной проверки и серверного ограничения не реализован.
 117,UserPlatform,Профили,Отображать платформу,planned,UserPlatform,UserPlatformDesc,Не реализовано; требуется отдельный адаптер и тест
 118,VidCallConfirmation,Сообщения,Подтверждать видеозвонок,host_partial,VidCallConfirmation,,Экспериментально: прямые действия видеозвонка в диалоге и контакте плюс приглашение участников. Возможен повторный запрос при асинхронном переходе в приглашение; iPhone не проверен.
 119,VideoDownload,Медиа,Загрузка видео,planned,VideoDownload,VideoDownloadDesc,Не реализовано; требуется отдельный адаптер и тест

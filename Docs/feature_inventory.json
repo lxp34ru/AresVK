@@ -14,10 +14,10 @@
     "id": "AddCbAction",
     "group": "Общие",
     "title": "Через меню вкладок",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "AddCbAction",
     "description_key": "AddCbActionDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментально: действие в существующем UIMenu вкладок VKMMainController, чтение буфера только после нажатия; открытие проверенной VK-ссылки через Universal Links. iPhone не проверен."
   },
   {
     "index": 2,
@@ -747,7 +747,7 @@
     "state": "restricted",
     "source_key": "NoMusicRestricts",
     "description_key": "NoMusicRestrictsDesc",
-    "note": "Не переносится в виде обхода ограничений или уведомлений о приватности"
+    "note": "OrwellVK 1.2: снятие музыкальных ограничений кроме региональных. Обход подписки, DRM и серверного доступа не реализован."
   },
   {
     "index": 75,
@@ -777,7 +777,7 @@
     "state": "restricted",
     "source_key": "NoSsDetection",
     "description_key": "NoSsDetectionDesc",
-    "note": "Не переносится в виде обхода ограничений или уведомлений о приватности"
+    "note": "OrwellVK 1.2: подавление уведомления собеседнику о снимке экрана в чате. Не реализовано."
   },
   {
     "index": 78,
@@ -914,10 +914,10 @@
     "id": "OpenFromLink",
     "group": "Общие",
     "title": "Перейти по ссылке",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "OpenFromLink",
     "description_key": "",
-    "note": "Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: AddCbAction."
+    "note": "Контекстное действие открытия ссылки из буфера через Universal Links, без браузерного fallback. Нужна проверка ассоциации домена с Hvosty."
   },
   {
     "index": 92,
@@ -1044,10 +1044,10 @@
     "id": "SafariRedirect",
     "group": "Общие",
     "title": "Открывать в Safari",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "SafariRedirect",
     "description_key": "SafariRedirectDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментально: внешние обычные HTTP(S) ссылки из VKTextLinkHandler передаются системному браузеру (Safari если он выбран по умолчанию); внутренние VK ссылки сохраняют штатную обработку."
   },
   {
     "index": 105,
@@ -1157,7 +1157,7 @@
     "state": "restricted",
     "source_key": "UnBlacklist",
     "description_key": "UnBlacklistDesc",
-    "note": "Не переносится в виде обхода ограничений или уведомлений о приватности"
+    "note": "OrwellVK 1.2: просмотр профилей пользователей, которые вас заблокировали. Обход блокировки не реализован; доступные публичные данные относятся к ProfileInfo."
   },
   {
     "index": 116,
@@ -1167,7 +1167,7 @@
     "state": "restricted",
     "source_key": "UnNSFW",
     "description_key": "UnNSFWDesc",
-    "note": "Не переносится в виде обхода ограничений или уведомлений о приватности"
+    "note": "OrwellVK 1.2: снятие возрастных ограничений. Обход возрастной проверки и серверного ограничения не реализован."
   },
   {
     "index": 117,

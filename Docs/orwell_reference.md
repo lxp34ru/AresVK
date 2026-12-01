@@ -26,3 +26,6 @@ Verified from Russian localization in the supplied OrwellVK_1.2_LocalCleanup_TES
 | ProfilePic | Long press on profile photo/banner to show full-size photo; only content the account is permitted to access |
 
 User override: no separate downloaded-music collection or import/player. AudioDeleteConfirmation is a localized message, not a standalone settings feature. Preserve existing exclusions and do not bypass access restrictions.
+
+## Four restricted entries — actual upstream description
+Russian localization rechecked: NoMusicRestricts removes music limits except regional ones; NoSsDetection suppresses the chat partner's screenshot notification; UnBlacklist allows seeing profiles of people who blocked the user; UnNSFW removes age restrictions. These are not verified cosmetic-only functions. The four remain explicitly tracked, not removed, without pretending that access or privacy bypass is implemented.
