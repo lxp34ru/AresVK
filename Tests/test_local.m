@@ -11,6 +11,7 @@
 #include <assert.h>
 #include <limits.h>
 void TestAudioExport(void);
+void TestVideoPolicy(void);
 static NSData *J(NSString *s){return [s dataUsingEncoding:NSUTF8StringEncoding];}
 int main(void){@autoreleasepool{
     NSString *suite=[@"AresVK.Tests." stringByAppendingString:NSUUID.UUID.UUIDString];
@@ -185,7 +186,7 @@ int main(void){@autoreleasepool{
     [layoutDefaults removePersistentDomainForName:layoutSuite];
     puts("PASS: native tab identity, badge reset/hide text, startup, visible-tab selection and local layout persistence guards");
     extern void TestPhotoPolicy(void);TestPhotoPolicy();
-    TestAudioExport();
+    TestAudioExport();TestVideoPolicy();
     for(NSString *s in @[@"https://example.test/a.mp3",@"https://example.test/a.M4A?x=1",@"https://example.test:443/music/a.flac"])assert(AresDirectAudioURL(s));
     for(NSString *s in @[@"http://example.test/a.mp3",@"https://example.test/a.m3u8",@"https://example.test/audio",@"https://user@example.test/a.mp3",@"https://example.test:444/a.mp3",@"https://example.test/a.mp3#fragment",@"file:///tmp/a.mp3",@"https://example.test/a.mp3\\x"])assert(!AresDirectAudioURL(s));
     NSURL *url=AresDirectAudioURL(@"https://example.test/a.mp3");

@@ -13,3 +13,6 @@ ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISourc
 
 ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Tests/test_tab_order.c -o "$OUT/test-tab-order"
 "$OUT/test-tab-order"
+
+${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Tests/test_video_boxes.c -o "$OUT/test-video-boxes"
+"$OUT/test-video-boxes"
