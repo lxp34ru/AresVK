@@ -17,10 +17,16 @@ NSString *AresHostUUID(void){
     });return cached;
 }
 BOOL AresVerifiedHost(void) {
-    NSDictionary *i=NSBundle.mainBundle.infoDictionary;
-    return [NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.hvosty.app"] &&
-      [i[@"CFBundleShortVersionString"] isEqual:@"1.0.4"] && [i[@"CFBundleVersion"] isEqual:@"29"] &&
-      [AresHostUUID() isEqualToString:@"1fb9605646003aad97c14d93bdb85ebe"];
+    // Bundle identity and main Mach-O UUID cannot change within a legitimate process.
+    // Avoid repeatedly reading Info.plist on every layout and method probe.
+    static BOOL verified;static dispatch_once_t once;
+    dispatch_once(&once,^{
+        NSDictionary *i=NSBundle.mainBundle.infoDictionary;
+        verified=[NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.hvosty.app"] &&
+          [i[@"CFBundleShortVersionString"] isEqual:@"1.0.4"] && [i[@"CFBundleVersion"] isEqual:@"29"] &&
+          [AresHostUUID() isEqualToString:@"1fb9605646003aad97c14d93bdb85ebe"];
+    });
+    return verified;
 }
 AresStatus AresCheckMethod(NSString *className, NSString *selectorName,
                            NSString *expectedEncoding, BOOL classMethod) {

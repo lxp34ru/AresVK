@@ -21,3 +21,7 @@ NSString *AresProfilePlatformText(BOOL visible,BOOL mobile,BOOL vkMe){
     // The host's mobile flag does not distinguish Android from iOS or desktop browser from desktop app.
     return @"Точная платформа не указана";
 }
+
+BOOL AresProfilePhotoEligible(BOOL verified,BOOL hidden,BOOL placeholder,BOOL donut,BOOL restricted,BOOL blurred){
+    return verified && !hidden && !placeholder && !donut && !restricted && !blurred;
+}

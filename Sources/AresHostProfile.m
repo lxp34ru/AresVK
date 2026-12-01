@@ -46,8 +46,8 @@ static AresStatus Status(unsigned mask){
     s=Verify(@"VKUser",@"isHidden",@"B16@0:8",NSObject.class,YES);if(s!=ARES_READY)return s;
     if(mask==Pic){
         for(NSString *sel in @[@"photo",@"parsedPhoto"]){s=Verify(@"VKUser",sel,@"@16@0:8",NSObject.class,YES);if(s!=ARES_READY)return s;}
-        for(NSString *sel in @[@"hidden",@"isPlaceholderPhoto"]){s=Verify(@"VKPhoto",sel,@"B16@0:8",NSObject.class,YES);if(s!=ARES_READY)return s;}
-        s=Verify(@"VKPhoto",@"originalVariant",@"@16@0:8",NSObject.class,YES);if(s!=ARES_READY)return s;
+        for(NSString *sel in @[@"hidden",@"isPlaceholderPhoto",@"is_donut"]){s=Verify(@"VKPhoto",sel,@"B16@0:8",NSObject.class,YES);if(s!=ARES_READY)return s;}
+        for(NSString *sel in @[@"originalVariant",@"restriction",@"blur_mask"]){s=Verify(@"VKPhoto",sel,@"@16@0:8",NSObject.class,YES);if(s!=ARES_READY)return s;}
         s=Verify(@"VKImageVariant",@"src",@"@16@0:8",NSObject.class,YES);if(s!=ARES_READY)return s;
     }else if(mask==Platform){
         s=Verify(@"VKUser",@"online_info",@"@16@0:8",NSObject.class,YES);if(s!=ARES_READY)return s;
@@ -97,8 +97,17 @@ static UIViewController *Presenter(UIViewController *vc,UIButton *button){
 }
 static NSURL *OriginalPhoto(id user){
     id photo=Get(user,@"VKUser",@"parsedPhoto",NSObject.class,NO,YES);
-    if(!Exact(photo,@"VKPhoto"))photo=Get(user,@"VKUser",@"photo",NSObject.class,NO,YES);
-    if(!Exact(photo,@"VKPhoto") || Flag(photo,@"VKPhoto",@"hidden",YES) || Flag(photo,@"VKPhoto",@"isPlaceholderPhoto",YES))return nil;
+    if(!photo)photo=Get(user,@"VKUser",@"photo",NSObject.class,NO,YES);
+    if(!Exact(photo,@"VKPhoto") || !AresVerifiedClassImage(object_getClass(photo),Cedar,CedarUUID))return nil;
+    // A nil policy object is meaningful only after confirming the corresponding own getter.
+    Method restriction=NULL,blur=NULL;
+    if(AresOwnMethod(@"VKPhoto",@"restriction",@"@16@0:8",NSObject.class,&restriction)!=ARES_READY ||
+       AresOwnMethod(@"VKPhoto",@"blur_mask",@"@16@0:8",NSObject.class,&blur)!=ARES_READY)return nil;
+    id restrictionValue=((id(*)(id,SEL))method_getImplementation(restriction))(photo,method_getName(restriction));
+    id blurValue=((id(*)(id,SEL))method_getImplementation(blur))(photo,method_getName(blur));
+    if(!AresProfilePhotoEligible(YES,Flag(photo,@"VKPhoto",@"hidden",YES),
+       Flag(photo,@"VKPhoto",@"isPlaceholderPhoto",YES),Flag(photo,@"VKPhoto",@"is_donut",YES),
+       restrictionValue!=nil,blurValue!=nil))return nil;
     id variant=Get(photo,@"VKPhoto",@"originalVariant",NSObject.class,NO,YES);
     return AresProfileImageURL(Get(variant,@"VKImageVariant",@"src",NSObject.class,NO,YES));
 }

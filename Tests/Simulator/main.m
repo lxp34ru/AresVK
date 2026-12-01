@@ -20,6 +20,43 @@ void TestRuntimePolicy(void);
 - (BOOL)isTabBarRedesignEnabled{return NO;}
 @end
 
+// Test the actual shared installation primitive in the dynamically linked dylib.
+// This class belongs to the test app; no production host guard is altered.
+@interface AresHookFixture:NSObject
+@property(nonatomic) NSUInteger calls;
+- (void)fixtureEvent;
+@end
+@implementation AresHookFixture
+- (void)fixtureEvent{self.calls++;}
+@end
+@interface AresHookFixtureChild:AresHookFixture
+@end
+@implementation AresHookFixtureChild
+@end
+static void RunHookLifecycle(void){
+    Method method=class_getInstanceMethod(AresHookFixture.class,@selector(fixtureEvent));
+    IMP original=method_getImplementation(method);
+    SEL selector=method_getName(method);
+    __block BOOL enabled=NO;
+    IMP replacement=imp_implementationWithBlock(^void(AresHookFixture *fixture){
+        if(AresSuppressPostTextTelemetry(enabled,object_getClass(fixture)==AresHookFixture.class,"didCopyText"))return;
+        ((void(*)(id,SEL))original)(fixture,selector);
+    });
+    assert(replacement);
+    assert(!AresInstallIMP(method,replacement,original));
+    assert(method_getImplementation(method)==original);
+    assert(AresInstallIMP(method,original,replacement));
+    AresHookFixture *a=[AresHookFixture new];AresHookFixtureChild *b=[AresHookFixtureChild new];
+    for(NSUInteger i=0;i<1000;i++){
+        enabled=(i%2==0);[a fixtureEvent];[b fixtureEvent];
+    }
+    assert(a.calls==500 && b.calls==1000);
+    assert(!AresInstallIMP(method,original,replacement));
+    assert(method_getImplementation(method)==replacement);
+    assert(method_setImplementation(method,original)==replacement);
+    assert(imp_removeBlock(replacement));
+    [a fixtureEvent];assert(a.calls==501);
+}
 static void RequireInactive(AresState s){assert(!s.enabled && s.status!=ARES_READY);}
 static void RunGuards(void){
     Dl_info image={0};
@@ -107,11 +144,11 @@ static void RunUIKit(UIViewController *controller){
 - (void)sceneDidBecomeActive:(UIScene *)scene{
     if(self.ran)return;self.ran=YES;
     dispatch_async(dispatch_get_main_queue(),^{
-        TestRuntimePolicy();RunGuards();
+        TestRuntimePolicy();RunGuards();RunHookLifecycle();
         UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
         RunUIKit(root);
-        NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",
-          @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants"]};
+        NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":NSUUID.UUID.UUIDString,
+          @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle"]};
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
         NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
         assert(data && documents);

@@ -66,22 +66,32 @@ DEVICE=$(xcrun simctl create "AresVK disposable test" "$TYPE" "$RUNTIME")
 xcrun simctl boot "$DEVICE"
 xcrun simctl bootstatus "$DEVICE" -b
 xcrun simctl install "$DEVICE" "$APP"
-xcrun simctl launch "$DEVICE" org.aresvk.fixture
 DATA=$(xcrun simctl get_app_container "$DEVICE" org.aresvk.fixture data)
 RESULT="$DATA/Documents/ares-test-result.json"
-i=0
-while [ ! -f "$RESULT" ] && [ "$i" -lt 60 ]; do
-    sleep 1
-    i=$((i+1))
-done
-if [ ! -f "$RESULT" ]; then
-    echo "FAIL: isolated test did not produce its result"
-    xcrun simctl spawn "$DEVICE" log show --last 2m --predicate 'process == "AresVKFixture"' --style compact || true
-    exit 1
-fi
-python3 - "$RESULT" <<'PY'
-import json,sys
-r=json.load(open(sys.argv[1]))
-assert r["result"]=="PASS" and len(r["tests"])==7
-print(json.dumps(r,ensure_ascii=False,indent=2))
+run_fixture(){
+    rm -f "$RESULT"
+    xcrun simctl launch "$DEVICE" org.aresvk.fixture
+    i=0
+    while [ ! -f "$RESULT" ] && [ "$i" -lt 60 ]; do
+        sleep 1
+        i=$((i+1))
+    done
+    if [ ! -f "$RESULT" ]; then
+        echo "FAIL: isolated test did not produce its result"
+        xcrun simctl spawn "$DEVICE" log show --last 2m --predicate 'process == "AresVKFixture"' --style compact || true
+        exit 1
+    fi
+    cp "$RESULT" "$OUT/result-$1.json"
+    xcrun simctl terminate "$DEVICE" org.aresvk.fixture
+}
+run_fixture first
+run_fixture relaunch
+python3 - "$OUT/result-first.json" "$OUT/result-relaunch.json" <<'PY'
+import json,sys,uuid
+reports=[json.load(open(p)) for p in sys.argv[1:]]
+for r in reports:
+    assert r["result"]=="PASS" and len(r["tests"])==8
+    uuid.UUID(r["launch_id"])
+assert reports[0]["launch_id"]!=reports[1]["launch_id"]
+print(json.dumps({"result":"PASS","scope":"isolated dylib fixture; two fresh process launches","runs":reports},ensure_ascii=False,indent=2))
 PY

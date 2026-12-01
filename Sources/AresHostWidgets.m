@@ -63,10 +63,19 @@ static void Apply(UICollectionViewCell *cell){
     [seen addObject:cell];
     UICollectionView *owner=AresWidgetsEnabled()?Owner(cell):nil;
     AresWidgetLease *lease=objc_getAssociatedObject(cell,&LeaseKey);
-    if(lease && lease.owner!=owner){Restore(cell);lease=nil;}
-    if(!owner)return;
-    if(lease)return;
-    if(cell.hidden || cell.selected || cell.highlighted)return;
+    if(lease && (!owner || lease.owner!=owner || cell.selected || cell.highlighted)){
+        Restore(cell);lease=nil;
+    }
+    if(!owner || cell.selected || cell.highlighted)return;
+    // Native layout may explicitly unhide the cell. Treat that as a new
+    // presentation, not as permission to toggle it on every layout pass.
+    if(lease && cell.hidden)return;
+    if(lease){
+        objc_setAssociatedObject(cell,&LeaseKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if(!cell.userInteractionEnabled)cell.userInteractionEnabled=lease.interactionEnabled;
+        if(cell.accessibilityElementsHidden)cell.accessibilityElementsHidden=lease.accessibilityHidden;
+    }
+    if(cell.hidden)return;
     lease=[AresWidgetLease new];lease.owner=owner;lease.interactionEnabled=cell.userInteractionEnabled;lease.accessibilityHidden=cell.accessibilityElementsHidden;
     objc_setAssociatedObject(cell,&LeaseKey,lease,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     cell.accessibilityElementsHidden=YES;cell.userInteractionEnabled=NO;cell.hidden=YES;
@@ -77,7 +86,7 @@ static AresStatus Install(NSString *selector,IMP *slot,BOOL reuse){
     if(*slot)return method_getImplementation(m)==*slot?ARES_READY:ARES_QUARANTINED;
     IMP original=method_getImplementation(m);SEL cmd=method_getName(m);if(!original)return ARES_INIT_FAILED;
     IMP hook=imp_implementationWithBlock(^void(UICollectionViewCell *cell){
-        if(NSThread.isMainThread && Exact(cell,Cell))Restore(cell);
+        if(reuse && NSThread.isMainThread && Exact(cell,Cell))Restore(cell);
         ((void(*)(id,SEL))original)(cell,cmd);
         if(!reuse)Apply(cell);
     });
