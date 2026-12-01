@@ -10,7 +10,8 @@ static NSString *const ExtrasItem=@"SEExtrasTabBarItem";
 static NSString *const StartupKey=@"AresVK.StartupTab.v1";
 static NSString *const BadgeKey=@"AresVK.MsgBadge.v1";
 static IMP hooks[2];
-static BOOL quarantined[2],startupAttempted,busy;
+static BOOL quarantined[2],startupAttempted,busy,layoutRestoreAttempted;
+static void TryRestoreCustomization(UIViewController *main);
 static AresStatus CustomStatus(void);
 static void PresentCustomization(UIViewController *presenter,UIViewController *main);
 static void ResetCustomization(void);
@@ -213,6 +214,7 @@ static AresStatus Install(int kind){
     IMP hook=kind==0?imp_implementationWithBlock(^void(UIViewController *main,BOOL animated){
         ((void(*)(id,SEL,BOOL))previous)(main,selector,animated);
         ApplyStartup(main);
+        TryRestoreCustomization(main);
     }):imp_implementationWithBlock(^void(UIViewController *main){
         ((void(*)(id,SEL))previous)(main,selector);ApplyBadge(main);
     });
@@ -271,13 +273,13 @@ void AresPresentHostTabSetting(NSString *key,UIViewController *p){
 }
 void AresRestoreHostTabSettings(void){
     if(!NSThread.isMainThread || !AresVerifiedHost())return;
-    if(AresTabIdentifier([NSUserDefaults.standardUserDefaults objectForKey:StartupKey]))Install(0);
+    if(AresTabIdentifier([NSUserDefaults.standardUserDefaults objectForKey:StartupKey]) || AresReadTabLayout(NSUserDefaults.standardUserDefaults))Install(0);
     if(AresBadgeText([NSUserDefaults.standardUserDefaults objectForKey:BadgeKey]).length)Install(1);
 }
 void AresResetHostTabSettings(void){
     if(!NSThread.isMainThread)return;
     [NSUserDefaults.standardUserDefaults removeObjectForKey:StartupKey];[NSUserDefaults.standardUserDefaults removeObjectForKey:BadgeKey];
-    startupAttempted=YES;RestoreBadges();ResetCustomization();
+    startupAttempted=YES;layoutRestoreAttempted=YES;AresResetTabLayout(NSUserDefaults.standardUserDefaults);RestoreBadges();ResetCustomization();
 }
 
 
@@ -393,8 +395,61 @@ static BOOL ApplyCustomization(UIViewController *main,NSArray *source,NSArray *e
     customHidden=[hidden copy];customOrder=[order copy];customRevision++;return YES;
 }
 
+// Only stable IDs and display titles enter the editor; native objects are weakly
+// captured separately and resolved only after verifying the composition revision.
+static NSPointerArray *WeakItems(NSArray *items){
+    NSPointerArray *weak=[NSPointerArray weakObjectsPointerArray];
+    for(id item in items)[weak addPointer:(__bridge void *)item];
+    return weak;
+}
+static NSArray *LiveItems(NSPointerArray *weak){
+    NSArray *items=weak.allObjects;
+    return items.count==weak.count?items:nil;
+}
+
+static void TryRestoreCustomization(UIViewController *main){
+    if(layoutRestoreAttempted || !NSThread.isMainThread || !Exact(main,Main) ||
+       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive ||
+       !main.viewIfLoaded.window.isKeyWindow ||
+       main.viewIfLoaded.window.windowScene.activationState!=UISceneActivationStateForegroundActive)return;
+    NSDictionary *saved=AresReadTabLayout(NSUserDefaults.standardUserDefaults);
+    if(!saved){layoutRestoreAttempted=YES;return;}
+    NSString *startup=AresTabIdentifier([NSUserDefaults.standardUserDefaults objectForKey:StartupKey]);
+    // Do not race the existing startup choice or apply a second navigation change.
+    if(startup && !startupAttempted)return;
+    layoutRestoreAttempted=YES; // Never retry later during ordinary navigation.
+    if(customBusy || customSource || customApplied || main.isBeingDismissed ||
+       main.presentedViewController || main.transitionCoordinator || InstallCustomization()!=ARES_READY)return;
+    id current=Get(main,Main,@"currentItems",UIViewController.class);
+    NSArray<AresTabChoice *> *choices=SourceChoices(current);
+    if(!choices.count || choices.count!=[current count])return;
+    NSArray *ids=[choices valueForKey:@"identifier"];
+    NSString *selected=SelectedID(main,choices);
+    if(!selected)return;
+    id controllers=Get(main,Main,@"viewControllers",UIViewController.class);
+    id chosen=Get(main,Main,@"selectedViewController",UIViewController.class);
+    if(![controllers isKindOfClass:NSArray.class] || ![chosen isKindOfClass:UIViewController.class])return;
+    UIViewController *vc=chosen,*root=RootOf(vc);
+    BOOL atRoot=![vc isKindOfClass:UINavigationController.class] || ((UINavigationController *)vc).viewControllers.count==1;
+    if(!atRoot || !root || root.viewIfLoaded.window!=main.viewIfLoaded.window ||
+       vc.presentedViewController || root.presentedViewController ||
+       vc.transitionCoordinator || root.transitionCoordinator || vc.isBeingDismissed || root.isBeingDismissed)return;
+    if(startup ? ![startup isEqualToString:selected] : [controllers firstObject]!=chosen)return;
+    NSDictionary *layout=AresTabLayoutForSource(saved,ids,selected);
+    if(!layout)return;
+    // Use only current native objects and do not write a preference on automatic restore.
+    ApplyCustomization(main,current,current,layout[@"order"],[NSSet setWithArray:layout[@"hidden"]],selected,customRevision);
+}
+void AresRestoreHostTabLayoutIfReady(void){
+    if(layoutRestoreAttempted || !NSThread.isMainThread || !AresVerifiedHost())return;
+    UIViewController *presenter=AresVisiblePresenter();
+    UIViewController *main=presenter?FindMain(presenter):nil;
+    if(main)TryRestoreCustomization(main);
+}
+
 @interface AresTabEditor:UITableViewController
-@property(nonatomic,copy) NSArray<AresTabChoice *> *choices;
+@property(nonatomic,copy) NSArray<NSString *> *sourceIDs;
+@property(nonatomic,copy) NSDictionary<NSString *,NSString *> *titles;
 @property(nonatomic,strong) NSMutableArray<NSString *> *order;
 @property(nonatomic,strong) NSMutableSet<NSString *> *hidden;
 @property(nonatomic,copy) NSString *selected;
@@ -413,7 +468,7 @@ static BOOL ApplyCustomization(UIViewController *main,NSArray *source,NSArray *e
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section{return section==0?(NSInteger)self.order.count:1;}
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section{return section==0?@"Порядок и видимость":nil;}
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section{
-    return section==0?@"Перетаскивайте вкладки за правый край. Нажмите на вкладку, чтобы скрыть или вернуть её. Текущую вкладку скрыть нельзя. Изменения действуют до перестройки панели или перезапуска.":nil;
+    return section==0?@"Перетаскивайте вкладки за правый край. Нажмите на вкладку, чтобы скрыть или вернуть её. Текущую вкладку скрыть нельзя. Настройки сохраняются; при несовместимом составе панели применяется штатный порядок.":nil;
 }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath{
     UITableViewCell *cell=[tableView dequeueReusableCellWithIdentifier:@"AresTabEdit"];
@@ -427,10 +482,8 @@ static BOOL ApplyCustomization(UIViewController *main,NSArray *source,NSArray *e
         cell.textLabel.textColor=self.view.tintColor;return cell;
     }
     NSString *identifier=self.order[(NSUInteger)indexPath.row];
-    AresTabChoice *choice=nil;
-    for(AresTabChoice *item in self.choices)if([item.identifier isEqualToString:identifier]){choice=item;break;}
     BOOL selected=[identifier isEqualToString:self.selected],hidden=[self.hidden containsObject:identifier];
-    cell.textLabel.text=choice.title?:identifier;
+    cell.textLabel.text=self.titles[identifier]?:identifier;
     cell.detailTextLabel.text=selected?@"Текущая · отображается":(hidden?@"Скрыта":@"Отображается");
     if(hidden)cell.textLabel.textColor=UIColor.secondaryLabelColor;
     cell.selectionStyle=selected?UITableViewCellSelectionStyleNone:UITableViewCellSelectionStyleDefault;
@@ -452,7 +505,7 @@ static BOOL ApplyCustomization(UIViewController *main,NSArray *source,NSArray *e
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath{
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if(indexPath.section==1){
-        self.order=[[self.choices valueForKey:@"identifier"] mutableCopy];[self.hidden removeAllObjects];[tableView reloadData];return;
+        self.order=[self.sourceIDs mutableCopy];[self.hidden removeAllObjects];[tableView reloadData];return;
     }
     if(indexPath.row<0 || (NSUInteger)indexPath.row>=self.order.count)return;
     NSString *identifier=self.order[(NSUInteger)indexPath.row];if([identifier isEqualToString:self.selected])return;
@@ -461,7 +514,7 @@ static BOOL ApplyCustomization(UIViewController *main,NSArray *source,NSArray *e
 }
 - (void)cancelEdit{self.commit=nil;[self dismissViewControllerAnimated:YES completion:nil];}
 - (void)saveEdit{
-    NSArray *ids=[self.choices valueForKey:@"identifier"];
+    NSArray *ids=self.sourceIDs;
     NSArray *order=[self.order copy];NSSet *hidden=[self.hidden copy];
     if(!AresOrderedVisibleTabIDs(ids,order,hidden,self.selected))return;
     void (^commit)(NSArray *,NSSet *)=self.commit;self.commit=nil;
@@ -483,14 +536,25 @@ static void PresentCustomization(UIViewController *p,UIViewController *main){
     if(!AresOrderedVisibleTabIDs(ids,order,hidden,selected)){
         Explain(p,@"Отображаемые вкладки",@"Штатная панель изменилась.");return;
     }
-    NSArray *expected=[current copy];uint64_t revision=customRevision;
+    layoutRestoreAttempted=YES;
+    NSPointerArray *weakSource=WeakItems(source),*weakExpected=WeakItems(current);
+    uint64_t revision=customRevision;
+    NSMutableDictionary *titles=[NSMutableDictionary dictionary];
+    for(AresTabChoice *choice in choices)titles[choice.identifier]=choice.title;
     __weak UIViewController *wp=p,*wm=main;
     AresTabEditor *editor=[[AresTabEditor alloc] initWithStyle:UITableViewStyleInsetGrouped];
-    editor.choices=choices;editor.order=[order mutableCopy];editor.hidden=[hidden mutableCopy];editor.selected=selected;
+    editor.sourceIDs=ids;editor.titles=titles;editor.order=[order mutableCopy];editor.hidden=[hidden mutableCopy];editor.selected=selected;
     editor.commit=^(NSArray<NSString *> *newOrder,NSSet<NSString *> *newHidden){
         UIViewController *target=wm;
-        if(!target || !ApplyCustomization(target,source,expected,newOrder,newHidden,selected,revision))
-            Explain(wp,@"Вкладки",@"Штатная панель изменилась или не поддержала настройку.");
+        if(!target || revision!=customRevision){
+            Explain(wp,@"Вкладки",@"Штатная панель изменилась или не поддержала настройку.");return;
+        }
+        NSArray *liveSource=LiveItems(weakSource),*liveExpected=LiveItems(weakExpected);
+        if(!liveSource || !liveExpected || !ApplyCustomization(target,liveSource,liveExpected,newOrder,newHidden,selected,revision)){
+            Explain(wp,@"Вкладки",@"Штатная панель изменилась или не поддержала настройку.");return;
+        }
+        if(!AresStoreTabLayout(NSUserDefaults.standardUserDefaults,ids,newOrder,newHidden,selected))
+            Explain(wp,@"Вкладки",@"Не удалось сохранить порядок вкладок.");
     };
     UINavigationController *nav=[[UINavigationController alloc] initWithRootViewController:editor];
     nav.modalPresentationStyle=UIModalPresentationFormSheet;nav.view.tintColor=p.view.tintColor;
