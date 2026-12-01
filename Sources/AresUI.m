@@ -8,7 +8,6 @@
 #import "AresHost.h"
 #import "AresHostProbe.h"
 #import "AresCategories.h"
-#import "AresAudioLibrary.h"
 #import <SafariServices/SafariServices.h>
 
 typedef struct { __unsafe_unretained NSString *key; __unsafe_unretained NSString *group; __unsafe_unretained NSString *title; AresStatus status; } AresEntry;
@@ -150,9 +149,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsCallButton(i)?AresReques
     if(Status(i)!=ARES_READY){ [self alert:@"Не удалось включить" text:Reason(Status(i))]; return; }
     if([catalog[i].key isEqualToString:@"LocalDiagnostics"]) {
         [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.4\nВК: %@ (%@)\nЦелевая сборка: %@\nUUID: %@\nВход: %@\nАудиозвонки: %@\nВидеозвонки: %@\nПромобаннер: %@\nИстории «Интересное»: %@\nПауза двумя пальцами: %@\nСкрытие аудиокнопки: %@\nСкрытие видеокнопки: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",AresHostUUID(),Reason(AresSettingsEntryStatus()),Reason(AresCallStatusForVideo(NO)),Reason(AresCallStatusForVideo(YES)),Reason(AresVisibilityStatus(@"HideChatBanner")),Reason(AresVisibilityStatus(@"NoDiscoverStories")),Reason(AresPlayerGestureStatus()),Reason(AresCallButtonStatus(NO)),Reason(AresCallButtonStatus(YES))]];
-    } else if([catalog[i].key isEqualToString:@"LocalAudioExport"]) [self chooseLocalAudio];
-    else if([catalog[i].key isEqualToString:@"ImportedAudios"]) [self.navigationController pushViewController:AresAudioLibraryController(self.hostTint) animated:YES];
-    else if([catalog[i].key isEqualToString:@"ExportPreferences"]) [self exportPreferences];
+    } else if([catalog[i].key isEqualToString:@"ExportPreferences"]) [self exportPreferences];
     else if([catalog[i].key isEqualToString:@"ImportPreferences"]) [self importPreferences];
     else if([catalog[i].key isEqualToString:@"ResetSettings"]) [self confirmReset];
     else if([catalog[i].key isEqualToString:@"OpenInAppSafari"]) [self openWebLink];
@@ -203,13 +200,6 @@ static AresState Request(NSUInteger i,BOOL on){return IsCallButton(i)?AresReques
     }
     [self presentExportWhenReady:dst attempts:12];
 }
-- (void)chooseLocalAudio {
-    if(self.exporting || self.presentedViewController) return;
-    self.exporting=YES;
-    UIDocumentPickerViewController *p=[[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeAudio] asCopy:YES];
-    p.allowsMultipleSelection=NO; p.delegate=self; self.inputPicker=p;
-    [self presentViewController:p animated:YES completion:nil];
-}
 - (void)cleanup {
     if(self.temporaryDirectory) [[NSFileManager defaultManager] removeItemAtURL:self.temporaryDirectory error:nil];
     self.temporaryDirectory=nil; self.exporting=NO; self.importingPreferences=NO; self.inputPicker=nil; self.outputPicker=nil;
@@ -232,22 +222,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsCallButton(i)?AresReques
             });
         });return;
     }
-    // Copy only user-selected, already local audio. No VK network request or decryption.
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0), ^{
-        BOOL scoped=[input startAccessingSecurityScopedResource];
-        NSError *err=nil; NSNumber *regular=nil; NSNumber *bytes=nil; UTType *type=nil;
-        BOOL ok=[input getResourceValue:&regular forKey:NSURLIsRegularFileKey error:&err] && regular.boolValue && [input getResourceValue:&bytes forKey:NSURLFileSizeKey error:&err] && bytes.unsignedLongLongValue>0 && [input getResourceValue:&type forKey:NSURLContentTypeKey error:&err] && [type conformsToType:UTTypeAudio];
-        NSURL *dir=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[@"AresVK-" stringByAppendingString:NSUUID.UUID.UUIDString]] isDirectory:YES];
-        NSURL *dst=[dir URLByAppendingPathComponent:input.lastPathComponent isDirectory:NO];
-        NSFileManager *fm=NSFileManager.defaultManager;
-        if(ok) ok=[fm createDirectoryAtURL:dir withIntermediateDirectories:NO attributes:nil error:&err] && [fm copyItemAtURL:input toURL:dst error:&err];
-        if(scoped) [input stopAccessingSecurityScopedResource];
-        dispatch_async(dispatch_get_main_queue(), ^{
-            self.temporaryDirectory=dir;
-            if(!ok){[self cleanup]; [self alert:@"Не удалось сохранить" text:@"Не удалось открыть выбранный аудиофайл."];return;}
-            [self presentExportWhenReady:dst attempts:12];
-        });
-    });
+    [self cleanup];
 }
 - (void)importResult:(BOOL)ok attempts:(NSUInteger)attempts {
     if(!self.view.window)return;

@@ -7,10 +7,10 @@ Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executa
 - Two-finger long press (1.2 s) opens native settings prototype; five category screens with subsections, contextual actions retained in the inventory rather than shown as duplicate switches, no feature search, native navigation and inherited tint; unavailable display option inside General. Exact host build UUID is now required in addition to version and build.
 - Own settings only: JSON schema 1 import/export/reset, rejects unknown keys and oversized files; no host account settings touched.
 - Manual HTTPS VK links in system Safari view; no silent clipboard reads or automatic redirects.
-- Local user-selected audio export via document picker. Own imported-audio library: file validation, persistent sandbox storage, playback, folder export and confirmed deletion; no changes to VK audio or account. Not a VK track downloader.
+- Transient audio export component for a completed, authorized host audio file: validated copy and native Files destination picker. No standalone audio library, import UI, or player. Not connected to a verified VK track download action yet.
 - Local diagnostic screen. No telemetry.
 
-Inventory: 122 preliminary positions (97 planned, 7 partial host adapters, 7 excluded, 4 restricted, 7 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
+Inventory: 122 preliminary positions (97 planned, 7 partial host adapters, 9 excluded, 4 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
 
 ## Validation
 `sh test-core.sh`: portable C tests (ASan/UBSan).

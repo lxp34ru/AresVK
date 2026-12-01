@@ -50,7 +50,6 @@
 { @"HidePeerBanner", @"Сообщения", @"Скрыть баннер в сообщениях", ARES_UNIMPLEMENTED },
 { @"HideWidgets", @"Интерфейс", @"Скрыть виджеты", ARES_UNIMPLEMENTED },
 { @"ImportPreferences", @"Общие", @"Импортировать настройки", ARES_READY },
-{ @"ImportedAudios", @"Музыка", @"Аудиозаписи", ARES_READY },
 { @"InactiveTabs", @"Интерфейс", @"Скрытые вкладки", ARES_UNIMPLEMENTED },
 { @"InstantOffline", @"Приватность", @"Мгновенный офлайн", ARES_UNIMPLEMENTED },
 { @"LanguageHeader", @"Общие", @"Язык перевода", ARES_UNIMPLEMENTED },
@@ -111,5 +110,4 @@
 { @"UserPlatform", @"Профили", @"Отображать платформу", ARES_UNIMPLEMENTED },
 { @"VidCallConfirmation", @"Сообщения", @"Подтверждать видеозвонок", ARES_UNIMPLEMENTED },
 { @"VideoDownload", @"Медиа", @"Загрузка видео", ARES_UNIMPLEMENTED },
-{ @"LocalAudioExport", @"Музыка", @"Сохранить локальный аудиофайл в «Файлы»", ARES_READY },
 { @"LocalDiagnostics", @"Общие", @"Диагностика AresVK", ARES_READY },

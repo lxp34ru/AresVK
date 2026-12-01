@@ -54,7 +54,7 @@ index,id,group,title,state,source_key,description_key,note
 52,HidePeerBanner,Сообщения,Скрыть баннер в сообщениях,planned,HidePeerBanner,HidePeerBannerDesc,Не реализовано; требуется отдельный адаптер и тест
 53,HideWidgets,Интерфейс,Скрыть виджеты,planned,HideWidgets,HideWidgetsDesc,Не реализовано; требуется отдельный адаптер и тест
 54,ImportPreferences,Общие,Импортировать настройки,local_source,ImportPreferences,,Только собственные настройки AresVK; не настройки аккаунта ВК. Не проверено на iPhone.
-55,ImportedAudios,Музыка,Аудиозаписи,local_source,ImportedAudios,,"Локальная медиатека AresVK: импорт выбранных файлов, воспроизведение, экспорт в выбранную папку и подтверждаемое удаление. Не синхронизируется с аудиозаписями аккаунта ВК; iPhone не проверен."
+55,ImportedAudios,Музыка,Аудиозаписи,excluded,ImportedAudios,,Исключено по уточнению пользователя: без отдельной медиатеки и ручного импорта локальных аудиофайлов.
 56,InactiveTabs,Интерфейс,Скрытые вкладки,planned,InactiveTabs,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: ActiveTabs.
 57,InstantOffline,Приватность,Мгновенный офлайн,planned,InstantOffline,InstantOfflineDesc,Не реализовано; требуется отдельный адаптер и тест
 58,LanguageHeader,Общие,Язык перевода,planned,LanguageHeader,,Не реализовано; требуется отдельный адаптер и тест
@@ -63,7 +63,7 @@ index,id,group,title,state,source_key,description_key,note
 61,MarkAsViewed,Сообщения,Просмотреть,planned,MarkAsViewed,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: NoStoriesReceipt.
 62,ModifyNotch,Интерфейс,Модифицировать «Островок»,planned,ModifyNotch,ModifyNotchDesc,Не реализовано; требуется отдельный адаптер и тест
 63,MsgBadge,Интерфейс,Бейдж сообщений,planned,MsgBadge,,Не реализовано; требуется отдельный адаптер и тест
-64,MusicDownload,Музыка,Сохранение доступной музыки,planned,MusicDownload,MusicDownloadDesc,Не реализовано; требуется отдельный адаптер и тест
+64,MusicDownload,Музыка,Сохранение доступной музыки,planned,MusicDownload,MusicDownloadDesc,Требуется штатное действие в музыкальном интерфейсе ВК и подтверждённый источник разрешённого готового аудиофайла. Временный экспорт с выбором папки реализован отдельно; интеграция не завершена.
 65,NativeProgress,Медиа,Прогресс-бар ВК,planned,NativeProgress,NativeProgressDesc,Не реализовано; требуется отдельный адаптер и тест
 66,NoAds,Лента,Отключить рекламу,planned,NoAds,NoAdsDesc,Не реализовано; требуется отдельный адаптер и тест
 67,NoCallButton,Сообщения,Скрыть кнопку «Аудиозвонок»,host_partial,NoCallButton,NoCallButtonDesc,Частично: только штатные UIBarButtonItem с точным target/action известных классов звонков после navigationItemDidUpdate. Без вмешательства в customView или меню; iPhone не проверен.
@@ -119,5 +119,5 @@ index,id,group,title,state,source_key,description_key,note
 117,UserPlatform,Профили,Отображать платформу,planned,UserPlatform,UserPlatformDesc,Не реализовано; требуется отдельный адаптер и тест
 118,VidCallConfirmation,Сообщения,Подтверждать видеозвонок,host_partial,VidCallConfirmation,,Экспериментально: прямые действия видеозвонка в диалоге и контакте плюс приглашение участников. Возможен повторный запрос при асинхронном переходе в приглашение; iPhone не проверен.
 119,VideoDownload,Медиа,Загрузка видео,planned,VideoDownload,VideoDownloadDesc,Не реализовано; требуется отдельный адаптер и тест
-120,LocalAudioExport,Музыка,Сохранить локальный аудиофайл в «Файлы»,local_source,,,Самостоятельный экспорт уже доступного локального аудио; не загрузчик VK
+120,LocalAudioExport,Музыка,Сохранить локальный аудиофайл в «Файлы»,excluded,,,Исключено по уточнению пользователя: без отдельной медиатеки и ручного импорта локальных аудиофайлов.
 121,LocalDiagnostics,Общие,Диагностика AresVK,local_source,,,Локальный отчёт без данных аккаунта

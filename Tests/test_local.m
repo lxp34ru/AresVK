@@ -3,7 +3,7 @@
 #import "AresLinks.h"
 #import "AresCategories.h"
 #include <assert.h>
-void TestAudioStore(void);
+void TestAudioExport(void);
 static NSData *J(NSString *s){return [s dataUsingEncoding:NSUTF8StringEncoding];}
 int main(void){@autoreleasepool{
     NSString *suite=[@"AresVK.Tests." stringByAppendingString:NSUUID.UUID.UUIDString];
@@ -30,5 +30,5 @@ int main(void){@autoreleasepool{
     puts("PASS: five categories, ten unique subgroups, no orphan group");
     [ud removePersistentDomainForName:suite];
     puts("PASS: preferences schema, rejection, roundtrip, reset isolation, URL validation");
-    TestAudioStore();
+    TestAudioExport();
 }return 0;}

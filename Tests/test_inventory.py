@@ -27,6 +27,9 @@ assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','N
 assert sum(r['state']=='planned' for r in rows)==97
 print('PASS: seven partial adapters, 97 planned entries; no premature promotion to ready')
 
-assert {r['id'] for r in rows if r['state']=='local_source'}=={'ExportPreferences','ImportPreferences','OpenInAppSafari','ResetSettings','LocalAudioExport','LocalDiagnostics','ImportedAudios'}
-assert re.search(r'^\{\s*@"ImportedAudios".*ARES_READY',catalog,re.M)
-print('PASS: imported audio library is a local action, not a native VK downloader')
+assert {r['id'] for r in rows if r['state']=='local_source'}=={'ExportPreferences','ImportPreferences','OpenInAppSafari','ResetSettings','LocalDiagnostics'}
+assert {'ImportedAudios','LocalAudioExport'}<={r['id'] for r in rows if r['state']=='excluded'}
+assert next(r for r in rows if r['id']=='MusicDownload')['state']=='planned'
+assert 'AresAudioLibrary' not in (root/'Sources/AresUI.m').read_text()
+assert 'chooseLocalAudio' not in (root/'Sources/AresUI.m').read_text()
+print('PASS: standalone audio library and local import removed; track integration not misreported')
