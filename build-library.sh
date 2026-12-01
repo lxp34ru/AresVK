@@ -29,7 +29,7 @@ xcrun --sdk "$PLATFORM" swiftc -target "$TARGET" -sdk "$SDK" \
     -parse-as-library -emit-library -module-name AresVKTranslation \
     Sources/AresTranslationBridge.swift "$OUT"/*.o \
     -framework Foundation -framework UIKit -framework CoreGraphics \
-    -framework UniformTypeIdentifiers -framework SafariServices -framework AVFoundation \
+    -framework UniformTypeIdentifiers -framework SafariServices -framework AVFoundation -framework CoreMedia \
     -framework Photos -framework ImageIO -framework SwiftUI -framework Translation \
     -Xlinker -install_name -Xlinker @rpath/AresVK.dylib \
     -o "$OUTPUT"

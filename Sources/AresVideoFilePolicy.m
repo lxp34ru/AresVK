@@ -59,8 +59,7 @@ void AresProbeVideoFile(NSURL *url,void (^completion)(BOOL)){
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
         if(!AresVideoFileStructureAllowed(url)){completion(NO);return;}
         AVURLAsset *asset=[AVURLAsset URLAssetWithURL:url options:@{
-            AVURLAssetPreferPreciseDurationAndTimingKey:@NO,
-            AVURLAssetAllowsCellularAccessKey:@NO
+            AVURLAssetPreferPreciseDurationAndTimingKey:@NO
         }];
         NSArray<NSString *> *keys=@[@"playable",@"hasProtectedContent",@"duration",@"tracks"];
         // The asynchronous key-loading interface is supported by the deployment
