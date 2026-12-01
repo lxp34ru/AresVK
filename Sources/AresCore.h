@@ -9,4 +9,6 @@ AresStatus AresEvaluate(AresProbe p);
 AresState AresRequest(AresStatus status, bool requested);
 const char *AresReason(AresStatus status);
 bool AresSuppressTypingReport(bool enabled,bool exactClass,int64_t textLength);
+// Pure, conservative geometry guard for embedded story banners.
+bool AresIsCompactBanner(double width,double height,double windowWidth,double windowHeight);
 #endif

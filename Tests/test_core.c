@@ -1,6 +1,7 @@
 #include "AresCore.h"
 #include <assert.h>
 #include <stdio.h>
+#include <math.h>
 int main(void) {
     unsigned n=0;
     for (unsigned bits=0; bits<256; ++bits) {
@@ -26,5 +27,15 @@ int main(void) {
         assert(AresSuppressTypingReport(enabled,exact,INT64_MAX)==(enabled && exact));
     }
     puts("PASS: typing opt-out only suppresses positive-length reports on exact route");
+    assert(AresIsCompactBanner(390,100,390,844));
+    assert(AresIsCompactBanner(120,100,390,844));
+    assert(!AresIsCompactBanner(390,844,390,844));
+    assert(!AresIsCompactBanner(390,400,390,844));
+    assert(!AresIsCompactBanner(390,0,390,844));
+    assert(!AresIsCompactBanner(0,100,390,844));
+    assert(!AresIsCompactBanner(390,100,0,844));
+    assert(!AresIsCompactBanner(NAN,100,390,844));
+    assert(!AresIsCompactBanner(390,INFINITY,390,844));
+    puts("PASS: compact story-banner geometry, full-screen guard and invalid values");
     printf("PASS: %u probe combinations, enable/disable, module independence and update gate\n",n);
 }

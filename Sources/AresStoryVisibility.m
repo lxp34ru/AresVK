@@ -1,5 +1,6 @@
 #import "AresHost.h"
 #import "AresHostProbe.h"
+#import "AresCore.h"
 #import <objc/runtime.h>
 #include <stdatomic.h>
 
@@ -87,7 +88,14 @@ static void ApplyController(UIViewController *vc,NSString *name){
     if(![NSStringFromClass(object_getClass(vc)) isEqualToString:name])return;
     Method top=NULL;
     if(AresOwnMethod(name,@"isTopLevelStoriesFeedController",@"B16@0:8",UIViewController.class,&top)!=ARES_READY){DisableOnFault(0);return;}
-    if(((BOOL(*)(id,SEL))method_getImplementation(top))(vc,method_getName(top)))Hide(0,vc.viewIfLoaded);
+    UIView *banner=vc.viewIfLoaded;
+    UIView *window=banner.window;
+    UIViewController *parent=vc.parentViewController;
+    // The feature means the compact feed banner, never a full-screen stories page.
+    if(!parent || !window || !banner.superview ||
+       !AresIsCompactBanner(banner.bounds.size.width,banner.bounds.size.height,
+                            window.bounds.size.width,window.bounds.size.height))return;
+    if(((BOOL(*)(id,SEL))method_getImplementation(top))(vc,method_getName(top)))Hide(0,banner);
 }
 static void ApplyCell(UICollectionViewCell *cell){
     if(!MayApply(1))return;

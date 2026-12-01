@@ -27,3 +27,10 @@ const char *AresReason(AresStatus s) {
 }
 
 bool AresSuppressTypingReport(bool enabled,bool exactClass,int64_t textLength){return enabled && exactClass && textLength>0;}
+
+#include <math.h>
+bool AresIsCompactBanner(double width,double height,double windowWidth,double windowHeight){
+    if(!isfinite(width) || !isfinite(height) || !isfinite(windowWidth) || !isfinite(windowHeight))return false;
+    if(width<=0 || height<=0 || windowWidth<=0 || windowHeight<=0)return false;
+    return width>=windowWidth*0.2 && width<=windowWidth*1.1 && height<=windowHeight*0.4;
+}
