@@ -50,7 +50,7 @@
 { @"HidePeerBanner", @"Сообщения", @"Скрыть баннер в сообщениях", ARES_UNIMPLEMENTED },
 { @"HideWidgets", @"Интерфейс", @"Скрыть виджеты", ARES_UNIMPLEMENTED },
 { @"ImportPreferences", @"Общие", @"Импортировать настройки", ARES_READY },
-{ @"ImportedAudios", @"Музыка", @"Аудиозаписи", ARES_UNIMPLEMENTED },
+{ @"ImportedAudios", @"Музыка", @"Аудиозаписи", ARES_READY },
 { @"InactiveTabs", @"Интерфейс", @"Скрытые вкладки", ARES_UNIMPLEMENTED },
 { @"InstantOffline", @"Приватность", @"Мгновенный офлайн", ARES_UNIMPLEMENTED },
 { @"LanguageHeader", @"Общие", @"Язык перевода", ARES_UNIMPLEMENTED },

@@ -8,6 +8,7 @@
 #import "AresHost.h"
 #import "AresHostProbe.h"
 #import "AresCategories.h"
+#import "AresAudioLibrary.h"
 #import <SafariServices/SafariServices.h>
 
 typedef struct { __unsafe_unretained NSString *key; __unsafe_unretained NSString *group; __unsafe_unretained NSString *title; AresStatus status; } AresEntry;
@@ -150,6 +151,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsCallButton(i)?AresReques
     if([catalog[i].key isEqualToString:@"LocalDiagnostics"]) {
         [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.4\nВК: %@ (%@)\nЦелевая сборка: %@\nUUID: %@\nВход: %@\nАудиозвонки: %@\nВидеозвонки: %@\nПромобаннер: %@\nИстории «Интересное»: %@\nПауза двумя пальцами: %@\nСкрытие аудиокнопки: %@\nСкрытие видеокнопки: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",AresHostUUID(),Reason(AresSettingsEntryStatus()),Reason(AresCallStatusForVideo(NO)),Reason(AresCallStatusForVideo(YES)),Reason(AresVisibilityStatus(@"HideChatBanner")),Reason(AresVisibilityStatus(@"NoDiscoverStories")),Reason(AresPlayerGestureStatus()),Reason(AresCallButtonStatus(NO)),Reason(AresCallButtonStatus(YES))]];
     } else if([catalog[i].key isEqualToString:@"LocalAudioExport"]) [self chooseLocalAudio];
+    else if([catalog[i].key isEqualToString:@"ImportedAudios"]) [self.navigationController pushViewController:AresAudioLibraryController(self.hostTint) animated:YES];
     else if([catalog[i].key isEqualToString:@"ExportPreferences"]) [self exportPreferences];
     else if([catalog[i].key isEqualToString:@"ImportPreferences"]) [self importPreferences];
     else if([catalog[i].key isEqualToString:@"ResetSettings"]) [self confirmReset];

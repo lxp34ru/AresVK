@@ -54,7 +54,7 @@ index,id,group,title,state,source_key,description_key,note
 52,HidePeerBanner,Сообщения,Скрыть баннер в сообщениях,planned,HidePeerBanner,HidePeerBannerDesc,Не реализовано; требуется отдельный адаптер и тест
 53,HideWidgets,Интерфейс,Скрыть виджеты,planned,HideWidgets,HideWidgetsDesc,Не реализовано; требуется отдельный адаптер и тест
 54,ImportPreferences,Общие,Импортировать настройки,local_source,ImportPreferences,,Только собственные настройки AresVK; не настройки аккаунта ВК. Не проверено на iPhone.
-55,ImportedAudios,Музыка,Аудиозаписи,planned,ImportedAudios,,Не реализовано; требуется отдельный адаптер и тест
+55,ImportedAudios,Музыка,Аудиозаписи,local_source,ImportedAudios,,"Локальная медиатека AresVK: импорт выбранных файлов, воспроизведение, экспорт в выбранную папку и подтверждаемое удаление. Не синхронизируется с аудиозаписями аккаунта ВК; iPhone не проверен."
 56,InactiveTabs,Интерфейс,Скрытые вкладки,planned,InactiveTabs,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: ActiveTabs.
 57,InstantOffline,Приватность,Мгновенный офлайн,planned,InstantOffline,InstantOfflineDesc,Не реализовано; требуется отдельный адаптер и тест
 58,LanguageHeader,Общие,Язык перевода,planned,LanguageHeader,,Не реализовано; требуется отдельный адаптер и тест

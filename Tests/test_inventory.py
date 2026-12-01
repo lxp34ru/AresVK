@@ -24,5 +24,9 @@ print('PASS: contextual actions remain in inventory without duplicate settings s
 
 partial={r['id'] for r in rows if r['state']=='host_partial'}
 assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','NoDiscoverStories','PauseGesture','NoCallButton','NoVideoCallButton'}
-assert sum(r['state']=='planned' for r in rows)==98
-print('PASS: seven partial adapters, 98 planned entries; no premature promotion to ready')
+assert sum(r['state']=='planned' for r in rows)==97
+print('PASS: seven partial adapters, 97 planned entries; no premature promotion to ready')
+
+assert {r['id'] for r in rows if r['state']=='local_source'}=={'ExportPreferences','ImportPreferences','OpenInAppSafari','ResetSettings','LocalAudioExport','LocalDiagnostics','ImportedAudios'}
+assert re.search(r'^\{\s*@"ImportedAudios".*ARES_READY',catalog,re.M)
+print('PASS: imported audio library is a local action, not a native VK downloader')

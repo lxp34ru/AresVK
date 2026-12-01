@@ -35,6 +35,7 @@ static void RemoveAll(void){for(UIView *v in views.allObjects)Remove(v);}
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other{return YES;}
 - (void)tap:(UITapGestureRecognizer *)g{
     if(g.state!=UIGestureRecognizerStateRecognized || !g.view.window || g.view.hidden || g.view.alpha<0.01)return;
+    if(!enabled)return;
     if(!AresPlayerGestureEnabled()){enabled=NO;quarantined=YES;RemoveAll();return;}
     if(UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
     // Invoke the existing visible player's native play/pause action. No media access changes.

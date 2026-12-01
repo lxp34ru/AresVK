@@ -5,6 +5,6 @@ SDK=$(xcrun --sdk iphoneos --show-sdk-path)
 mkdir -p build
 xcrun --sdk iphoneos clang -arch arm64 -isysroot "$SDK" -miphoneos-version-min=17.6 \
   -dynamiclib -fobjc-arc -Wall -Wextra -Wno-unused-parameter \
-  -framework Foundation -framework UIKit -framework UniformTypeIdentifiers -framework SafariServices \
-  -install_name @rpath/AresVK.dylib Sources/AresCore.c Sources/AresRuntime.m Sources/AresUI.m Sources/AresPreferences.m Sources/AresLinks.m Sources/AresHost.m Sources/AresCategories.m Sources/AresImageGuard.c Sources/AresHostProbe.m Sources/AresHostCalls.m Sources/AresHostVisibility.m Sources/AresPlayerGesture.m \
+  -framework Foundation -framework UIKit -framework UniformTypeIdentifiers -framework SafariServices -framework AVFoundation \
+  -install_name @rpath/AresVK.dylib Sources/AresCore.c Sources/AresRuntime.m Sources/AresUI.m Sources/AresPreferences.m Sources/AresLinks.m Sources/AresHost.m Sources/AresCategories.m Sources/AresImageGuard.c Sources/AresHostProbe.m Sources/AresHostCalls.m Sources/AresHostVisibility.m Sources/AresPlayerGesture.m Sources/AresAudioStore.m Sources/AresAudioLibrary.m \
   -o build/AresVK.dylib
