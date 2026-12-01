@@ -43,6 +43,33 @@ class PreflightTests(unittest.TestCase):
         data=struct.pack('>2I',0xcafebabe,2)+struct.pack('>5I',X86_64,0,offset,len(a),0)+struct.pack('>5I',ARM64,0,offset+len(a),len(b),0)+a+b
         self.assertEqual(len(slices(io.BytesIO(data),len(data))),2)
         self.assertEqual(self.package({'Fixture':data,'Frameworks/AresVK.dylib':thin()})['platform_preflight'],'PASS')
+    def test_nested_executable_missing_or_not_macho(self):
+        base={'Fixture':thin(),'Frameworks/AresVK.dylib':thin(),
+              'PlugIns/Widget.appex/Info.plist':plistlib.dumps({'CFBundleExecutable':'Widget'})}
+        for extra in ({},{'PlugIns/Widget.appex/Widget':b'not Mach-O'}):
+            r=self.package({**base,**extra})
+            self.assertEqual(r['platform_preflight'],'BLOCKED')
+            self.assertEqual(r['nested_bundle_issues'],[{'bundle':'PlugIns/Widget.appex','reason':'missing executable Mach-O','executable':'PlugIns/Widget.appex/Widget'}])
+    def test_nested_manifest_missing_or_invalid(self):
+        base={'Fixture':thin(),'Frameworks/AresVK.dylib':thin(),'Frameworks/X.framework/X':thin()}
+        for extra in ({},{'Frameworks/X.framework/Info.plist':b'invalid'},
+                      {'Frameworks/X.framework/Info.plist':b'<?xml version="1.0"?><plist><dict>'},
+                      {'Frameworks/X.framework/Info.plist':plistlib.dumps({'CFBundleExecutable':'../X'})}):
+            r=self.package({**base,**extra})
+            self.assertEqual(r['platform_preflight'],'BLOCKED')
+            self.assertEqual(r['nested_bundle_issues'][0]['bundle'],'Frameworks/X.framework')
+    def test_complete_nested_bundles_and_resource_bundle(self):
+        r=self.package({'Fixture':thin(),'Frameworks/AresVK.dylib':thin(),
+            'Frameworks/X.framework/Info.plist':plistlib.dumps({'CFBundleExecutable':'X'}),'Frameworks/X.framework/X':thin(),
+            'PlugIns/Widget.appex/Info.plist':plistlib.dumps({'CFBundleExecutable':'Widget'}),'PlugIns/Widget.appex/Widget':thin(),
+            'Resources/Strings.bundle/Info.plist':plistlib.dumps({'CFBundleIdentifier':'org.ares.strings'})})
+        self.assertEqual(r['nested_bundle_issues'],[])
+        self.assertEqual(r['platform_preflight'],'PASS')
+    def test_overlapping_fat_slices(self):
+        a=thin(); offset=48
+        data=struct.pack('>2I',0xcafebabe,2)+struct.pack('>5I',ARM64,0,offset,len(a),0)*2+a
+        with self.assertRaisesRegex(ValueError,'overlapping fat slices'):
+            slices(io.BytesIO(data),len(data))
     def test_truncated(self):
         data=thin()[:-1]
         with self.assertRaises(ValueError):slices(io.BytesIO(data),len(data))
