@@ -1,4 +1,5 @@
 #import "AresTextPolicy.h"
+#include <math.h>
 NSString *AresCopyablePostText(id value,BOOL editable,BOOL visible){
     if(editable || !visible || ![value isKindOfClass:NSString.class])return nil;
     NSString *s=value;
@@ -9,4 +10,11 @@ NSString *AresCopyablePostText(id value,BOOL editable,BOOL visible){
 BOOL AresPostTextStillMatches(NSString *snapshot,id current,BOOL editable,BOOL visible){
     NSString *value=AresCopyablePostText(current,editable,visible);
     return snapshot.length && value && [snapshot isEqualToString:value];
+}
+
+BOOL AresPostImageSizeAllowed(double width,double height,double scale){
+    if(!isfinite(width)||!isfinite(height)||!isfinite(scale)||width<1||height<1||scale<1||scale>3)return NO;
+    double w=ceil(width*scale),h=ceil(height*scale);
+    // At most eight megapixels, 32 MiB of raw RGBA storage.
+    return w<=4096 && h<=4096 && w*h<=8000000;
 }

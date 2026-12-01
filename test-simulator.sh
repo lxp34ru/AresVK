@@ -51,7 +51,7 @@ SOURCES=$(find Sources -maxdepth 1 \( -name '*.m' -o -name '*.c' \) -type f | LC
 xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios17.6-simulator" -isysroot "$SDK" \
     -fobjc-arc -Wall -Wextra -Wno-unused-parameter -ISources \
     -framework Foundation -framework UIKit -framework CoreGraphics -framework UniformTypeIdentifiers \
-    -framework SafariServices -framework AVFoundation \
+    -framework SafariServices -framework AVFoundation -framework Photos \
     $SOURCES Tests/test_runtime_policy.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
 codesign --force --sign - "$APP"
 DEVICE=$(xcrun simctl create "AresVK disposable test" "$TYPE" "$RUNTIME")

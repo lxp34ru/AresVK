@@ -28,6 +28,7 @@ static void RunGuards(void){
     assert(out==NULL);
     RequireInactive(AresRequestHostExtras(@"RedesignedTabs",YES));
     RequireInactive(AresRequestHostExtras(@"FeedCopy",YES));
+    RequireInactive(AresRequestHostExtras(@"FeedPostAsImage",YES));
     RequireInactive(AresRequestHostExtras(@"DisableMarusya",YES));
     RequireInactive(AresRequestCall(NO,YES));RequireInactive(AresRequestCall(YES,YES));
     RequireInactive(AresRequestCallButton(NO,YES));RequireInactive(AresRequestCallButton(YES,YES));

@@ -18,9 +18,10 @@ Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executa
 - Experimental contextual copy of visible plain post text, scoped native main-tab redesign getter and Services assistant-icon opt-out. These do not replace native selection, reorder tabs, or block microphone activation globally. Runtime probe caches bounded successful own Method discoveries without resolving unknown selectors; mini-app initializer ownership corrected and avatar bindings revalidate reused user identity.
 - Experimental persisted StartupTab and MsgBadge settings. Uses only verified existing native tab identities and message item; startup guarded to an initial default/root/no-modal state, badge restores the previous native value, no unread counter change. Native layout/route compatibility remains device-unverified.
 - Experimental native visible/hidden tab customization, via the existing settings row and long-press native tab menu. Keeps the selected tab, verifies unique exact item identities and native result, restores within the same composition; native rebuild invalidates snapshot. Session-only, no reordering yet.
+- Experimental FeedPostAsImage action on the existing plain post text context menu. Renders only a complete visible exact native cell with bounded image dimensions; uses explicit add-only Photos authorization. Does not render off-screen content or override protected display. Multi-cell/long post composition remains unfinished.
 - Local diagnostic screen. No telemetry.
 
-Inventory: 122 preliminary positions (54 planned, 53 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
+Inventory: 122 preliminary positions (53 planned, 54 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
 
 ## Validation
 `sh test-core.sh`: portable C tests (ASan/UBSan).

@@ -1,6 +1,8 @@
 #import "AresHost.h"
 #import "AresHostProbe.h"
 #import "AresTextPolicy.h"
+#import "AresRuntime.h"
+#import <Photos/Photos.h>
 #import <objc/runtime.h>
 #include <stdatomic.h>
 
@@ -13,7 +15,8 @@ static Route routes[]={
     {@"VKMMainController",@"isTabBarRedesignEnabled",@"B16@0:8",NULL},
     {@"SuperappMenuViewController",@"updateNavbarIconsWithIsAssistantEnabled:",@"v20@0:8B16",NULL}
 };
-static atomic_bool enabled[3],quarantined[3];
+static atomic_bool enabled[4],quarantined[3];
+static BOOL savingPost;
 static NSHashTable<UITextView *> *postViews;
 static char BindingKey,AssistantStateKey;
 static NSHashTable<UIViewController *> *serviceViews;
@@ -21,20 +24,28 @@ static int Kind(NSString *key){
     if([key isEqualToString:@"FeedCopy"])return 0;
     if([key isEqualToString:@"RedesignedTabs"])return 1;
     if([key isEqualToString:@"DisableMarusya"])return 2;
+    if([key isEqualToString:@"FeedPostAsImage"])return 3;
     return -1;
 }
 BOOL AresHostExtrasFeature(NSString *key){return Kind(key)>=0;}
 static BOOL Exact(id obj,NSString *name){return obj && object_getClass(obj)==objc_lookUpClass(name.UTF8String);}
 static AresStatus Check(int k,Method *out){
-    if(k<0 || k>2)return ARES_UNIMPLEMENTED;
+    if(k<0 || k>3)return ARES_UNIMPLEMENTED;
     if(!NSThread.isMainThread)return ARES_INIT_FAILED;
-    if(atomic_load(&quarantined[k]))return ARES_QUARANTINED;
-    Route *r=&routes[k];Method m=NULL;
-    AresStatus s=AresOwnMethod(r->cls,r->sel,r->abi,k==0?UITextView.class:UIViewController.class,&m);
+    int route=k==3?0:k;
+    if(atomic_load(&quarantined[route]))return ARES_QUARANTINED;
+    Route *r=&routes[route];Method m=NULL;
+    AresStatus s=AresOwnMethod(r->cls,r->sel,r->abi,route==0?UITextView.class:UIViewController.class,&m);
     if(s!=ARES_READY)return s;
     if(r->hook && method_getImplementation(m)!=r->hook)return ARES_QUARANTINED;
-    if(k==0){
+    if(route==0){
         s=AresOwnMethod(PostView,@"text",@"@16@0:8",UITextView.class,NULL);if(s!=ARES_READY)return s;
+    }
+    if(k==3){
+        s=AresOwnMethod(@"PostListTableViewCell",@"contentView",@"@16@0:8",UITableViewCell.class,NULL);
+        if(s!=ARES_READY)return s;
+        id reason=NSBundle.mainBundle.infoDictionary[@"NSPhotoLibraryAddUsageDescription"];
+        if(![reason isKindOfClass:NSString.class] || ![reason length])return ARES_INIT_FAILED;
     }
     if(out)*out=m;return ARES_READY;
 }
@@ -48,6 +59,89 @@ static BOOL VisibleTextView(UITextView *view){
     CGRect rect=[view convertRect:view.bounds toView:view.window];
     return !CGRectIsEmpty(rect) && CGRectIntersectsRect(rect,view.window.bounds);
 }
+
+static BOOL AnyPostAction(void){
+    return AresHostExtrasEnabled(@"FeedCopy") || AresHostExtrasEnabled(@"FeedPostAsImage");
+}
+static UITableViewCell *PostCell(UITextView *view,UITableView **tableOut,NSIndexPath **indexOut){
+    if(!VisibleTextView(view))return nil;
+    UITableViewCell *cell=nil;UITableView *table=nil;
+    for(UIView *v=view.superview;v;v=v.superview){
+        if([v isKindOfClass:UITableViewCell.class]){
+            if(cell || !Exact(v,@"PostListTableViewCell"))return nil;
+            cell=(UITableViewCell *)v;
+        }
+        if([v isKindOfClass:UITableView.class]){table=(UITableView *)v;break;}
+    }
+    if(!cell || !table || ![view isDescendantOfView:cell.contentView])return nil;
+    NSIndexPath *index=[table indexPathForCell:cell];
+    if(!index || [table cellForRowAtIndexPath:index]!=cell)return nil;
+    // Capture only a complete visible native cell. Never scroll hidden content into
+    // existence, render a window, or disable protected/secure display behavior.
+    CGRect rect=[cell convertRect:cell.bounds toView:cell.window];
+    if(!CGRectContainsRect(cell.window.bounds,rect))return nil;
+    for(UIView *ancestor=cell.superview;ancestor;ancestor=ancestor.superview){
+        if(ancestor.hidden || ancestor.alpha<0.99)return nil;
+        if(ancestor.clipsToBounds || [ancestor isKindOfClass:UIScrollView.class]){
+            CGRect visible=[ancestor convertRect:ancestor.bounds toView:cell.window];
+            if(!CGRectContainsRect(visible,rect))return nil;
+        }
+    }
+    if(!AresPostImageSizeAllowed(cell.bounds.size.width,cell.bounds.size.height,cell.traitCollection.displayScale))return nil;
+    if(tableOut)*tableOut=table;
+    if(indexOut)*indexOut=index;
+    return cell;
+}
+static void PostImageMessage(UIViewController *presenter,NSString *message){
+    if(!presenter.viewIfLoaded.window || presenter.presentedViewController || presenter.isBeingDismissed ||
+       presenter.transitionCoordinator || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Сохранить как фото" message:message preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Готово" style:UIAlertActionStyleCancel handler:nil]];
+    [presenter presentViewController:a animated:YES completion:nil];
+}
+static void SavePostImage(UITextView *view,UITableViewCell *expected,NSIndexPath *expectedIndex,NSString *snapshot){
+    if(savingPost || !AresHostExtrasEnabled(@"FeedPostAsImage") || !VisibleTextView(view) ||
+       !AresPostTextStillMatches(snapshot,view.text,view.editable,YES))return;
+    NSIndexPath *index=nil;UITableViewCell *cell=PostCell(view,NULL,&index);
+    if(!cell || cell!=expected || ![index isEqual:expectedIndex])return;
+    UIViewController *p=AresVisiblePresenter();
+    if(!p || p.presentedViewController || p.isBeingDismissed || p.transitionCoordinator ||
+       ![cell isDescendantOfView:p.viewIfLoaded])return;
+    PHAuthorizationStatus status=[PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelAddOnly];
+    if(status==PHAuthorizationStatusDenied || status==PHAuthorizationStatusRestricted){
+        PostImageMessage(p,@"Разрешите добавление фото в системных настройках.");return;
+    }
+    UIGraphicsImageRendererFormat *format=[UIGraphicsImageRendererFormat defaultFormat];
+    format.scale=cell.traitCollection.displayScale;format.opaque=NO;
+    __block BOOL drawn=NO;
+    UIGraphicsImageRenderer *renderer=[[UIGraphicsImageRenderer alloc] initWithSize:cell.bounds.size format:format];
+    UIImage *image=[renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx){
+        drawn=[cell drawViewHierarchyInRect:(CGRect){CGPointZero,cell.bounds.size} afterScreenUpdates:NO];
+    }];
+    if(!drawn || !image){PostImageMessage(p,@"Не удалось получить видимое изображение записи.");return;}
+    savingPost=YES;
+    __weak UIViewController *weak=p;
+    void (^finish)(NSString *)=^(NSString *message){
+        dispatch_async(dispatch_get_main_queue(),^{savingPost=NO;PostImageMessage(weak,message);});
+    };
+    void (^write)(PHAuthorizationStatus)=^(PHAuthorizationStatus authorization){
+        dispatch_async(dispatch_get_main_queue(),^{
+            if(!AresHostExtrasEnabled(@"FeedPostAsImage") || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){
+                finish(@"Сохранение отменено.");return;
+            }
+            if(authorization!=PHAuthorizationStatusAuthorized && authorization!=PHAuthorizationStatusLimited){
+                finish(@"Нет разрешения на добавление фото.");return;
+            }
+            [PHPhotoLibrary.sharedPhotoLibrary performChanges:^{
+                [PHAssetChangeRequest creationRequestForAssetFromImage:image];
+            } completionHandler:^(BOOL success,NSError *error){
+                finish(success?@"Изображение сохранено в галерею.":@"Не удалось сохранить изображение.");
+            }];
+        });
+    };
+    if(status==PHAuthorizationStatusNotDetermined)[PHPhotoLibrary requestAuthorizationForAccessLevel:PHAccessLevelAddOnly handler:write];
+    else write(status);
+}
 @interface AresPostCopyBinding:NSObject<UIContextMenuInteractionDelegate>
 @property(nonatomic,weak) UITextView *view;
 @property(nonatomic,strong) UIContextMenuInteraction *interaction;
@@ -55,7 +149,7 @@ static BOOL VisibleTextView(UITextView *view){
 @implementation AresPostCopyBinding
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)interaction configurationForMenuAtLocation:(CGPoint)location{
     UITextView *view=self.view;
-    if(interaction!=self.interaction || !AresHostExtrasEnabled(@"FeedCopy") || !VisibleTextView(view))return nil;
+    if(interaction!=self.interaction || !AnyPostAction() || !VisibleTextView(view))return nil;
     // Do not steal long press on a link, attachment, or other existing native action.
     if(view.attributedText.length){
         for(NSAttributedStringKey key in @[NSLinkAttributeName,NSAttachmentAttributeName]){
@@ -66,14 +160,27 @@ static BOOL VisibleTextView(UITextView *view){
     }
     NSString *snapshot=AresCopyablePostText(view.text,view.editable,YES);
     if(!snapshot)return nil;
+    BOOL canCopy=AresHostExtrasEnabled(@"FeedCopy");
+    NSIndexPath *index=nil;
+    UITableViewCell *cell=AresHostExtrasEnabled(@"FeedPostAsImage")?PostCell(view,NULL,&index):nil;
+    if(!canCopy && !cell)return nil;
     __weak UITextView *weak=view;
+    __weak UITableViewCell *weakCell=cell;
+    NSIndexPath *capturedIndex=[index copy];
     return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested){
-        UIAction *copy=[UIAction actionWithTitle:@"Скопировать текст" image:[UIImage systemImageNamed:@"doc.on.doc"] identifier:@"AresVK.FeedCopy" handler:^(UIAction *action){
+        NSMutableArray<UIMenuElement *> *items=[NSMutableArray arrayWithArray:suggested?:@[]];
+        if(canCopy)[items addObject:[UIAction actionWithTitle:@"Скопировать текст" image:[UIImage systemImageNamed:@"doc.on.doc"] identifier:@"AresVK.FeedCopy" handler:^(UIAction *action){
             UITextView *current=weak;
             if(AresHostExtrasEnabled(@"FeedCopy") && VisibleTextView(current) &&
                AresPostTextStillMatches(snapshot,current.text,current.editable,YES))UIPasteboard.generalPasteboard.string=snapshot;
-        }];
-        return [UIMenu menuWithTitle:@"" children:[(suggested?:@[]) arrayByAddingObject:copy]];
+        }]];
+        if(weakCell && capturedIndex)[items addObject:[UIAction actionWithTitle:@"Сохранить как фото" image:[UIImage systemImageNamed:@"photo"] identifier:@"AresVK.FeedPostAsImage" handler:^(UIAction *action){
+            // Context menu animates away before rendering. Revalidate cell and text.
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,350*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+                SavePostImage(weak,weakCell,capturedIndex,snapshot);
+            });
+        }]];
+        return [UIMenu menuWithTitle:@"" children:items];
     }];
 }
 @end
@@ -86,7 +193,7 @@ static void RemovePost(UITextView *view){
 }
 static void AttachPost(UITextView *view){
     if(!NSThread.isMainThread || !Exact(view,PostView))return;
-    if(!AresHostExtrasEnabled(@"FeedCopy") || !VisibleTextView(view)){RemovePost(view);return;}
+    if(!AnyPostAction() || !VisibleTextView(view)){RemovePost(view);return;}
     if(objc_getAssociatedObject(view,&BindingKey))return;
     for(id interaction in view.interactions)if([interaction isKindOfClass:UIContextMenuInteraction.class] || [interaction isKindOfClass:UIEditMenuInteraction.class])return;
     AresPostCopyBinding *binding=[AresPostCopyBinding new];binding.view=view;
@@ -107,17 +214,18 @@ static void RestoreAssistant(void){
 AresState AresRequestHostExtras(NSString *key,BOOL on){
     int k=Kind(key);if(k<0)return AresRequest(ARES_UNIMPLEMENTED,false);
     if(!NSThread.isMainThread)return AresRequest(ARES_INIT_FAILED,false);
+    int route=k==3?0:k;
     if(!on){
         atomic_store(&enabled[k],false);
-        if(k==0)for(UITextView *v in postViews.allObjects)RemovePost(v);
+        if(route==0 && !AnyPostAction())for(UITextView *v in postViews.allObjects)RemovePost(v);
         if(k==2)RestoreAssistant();
         return AresRequest(Check(k,NULL),false);
     }
     Method m=NULL;AresStatus s=Check(k,&m);if(s!=ARES_READY)return AresRequest(s,true);
-    if(!routes[k].hook){
+    if(!routes[route].hook){
         IMP original=method_getImplementation(m);SEL selector=method_getName(m);if(!original)return AresRequest(ARES_INIT_FAILED,true);
         IMP replacement=NULL;
-        if(k==0){
+        if(route==0){
             postViews=[NSHashTable weakObjectsHashTable];
             replacement=imp_implementationWithBlock(^void(UITextView *view){
                 ((void(*)(id,SEL))original)(view,selector);AttachPost(view);
@@ -136,11 +244,11 @@ AresState AresRequestHostExtras(NSString *key,BOOL on){
             });
         }
         if(!replacement)return AresRequest(ARES_INIT_FAILED,true);
-        if(!AresInstallIMP(m,original,replacement)){imp_removeBlock(replacement);atomic_store(&quarantined[k],true);return AresRequest(ARES_QUARANTINED,true);}
-        routes[k].hook=replacement;
+        if(!AresInstallIMP(m,original,replacement)){imp_removeBlock(replacement);atomic_store(&quarantined[route],true);return AresRequest(ARES_QUARANTINED,true);}
+        routes[route].hook=replacement;
     }
     atomic_store(&enabled[k],true);return AresRequest(ARES_READY,true);
 }
 void AresResetHostExtras(void){
-    for(NSString *key in @[@"FeedCopy",@"RedesignedTabs",@"DisableMarusya"])AresRequestHostExtras(key,NO);
+    for(NSString *key in @[@"FeedCopy",@"RedesignedTabs",@"DisableMarusya",@"FeedPostAsImage"])AresRequestHostExtras(key,NO);
 }

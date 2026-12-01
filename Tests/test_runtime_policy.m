@@ -3,6 +3,7 @@
 #import "AresTextPolicy.h"
 #include <assert.h>
 #include <stdio.h>
+#include <math.h>
 
 @interface AresFixtureBase:NSObject
 - (BOOL)flag;
@@ -42,5 +43,13 @@ void TestRuntimePolicy(void){
     assert(AresPostTextStillMatches(@"Текст",@"Текст",NO,YES));
     assert(!AresPostTextStillMatches(@"Старый",@"Новый",NO,YES));
     assert(!AresPostTextStillMatches(@"Текст",@"Текст",NO,NO));
+    assert(AresPostImageSizeAllowed(390,800,3));
+    assert(!AresPostImageSizeAllowed(390,3000,3));
+    assert(!AresPostImageSizeAllowed(4000,4000,1));
+    assert(!AresPostImageSizeAllowed(0,800,3));
+    assert(!AresPostImageSizeAllowed(390,800,4));
+    assert(!AresPostImageSizeAllowed(NAN,800,3));
+    assert(!AresPostImageSizeAllowed(390,INFINITY,3));
+    puts("PASS: bounded visible post image dimensions");
     puts("PASS: own method identity, inheritance, ABI checks, visible post snapshot and stale text rejection");
 }

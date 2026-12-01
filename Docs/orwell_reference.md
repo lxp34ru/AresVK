@@ -58,3 +58,6 @@ Original StartupTab is a tab choice; original BadgeTip explicitly says one space
 
 ## ActiveTabs / InactiveTabs
 The original strings specify displayed/hidden tabs, at least one, up to six, and a long-press action «Настроить нижнее меню». AresVK adds that action to the shared existing tab UIMenu route and uses native setItems:animated: for exact current items. The current selected tab cannot be removed. Hidden items can be returned within the same native composition; reorder and persistence remain unfinished. No standalone duplicate settings switch is created for InactiveTabs.
+
+## FeedPostAsImage
+The original Russian description explicitly says saving a post as a photo to the gallery. The partial action now uses the existing post context interaction and Apple's Photos add-only API. It captures only the fully visible exact native cell; assembling entire multi-cell or long posts is not implemented. FeedCopy and FeedPostAsImage share one native layout hook, with independent toggles.

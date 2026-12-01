@@ -39,7 +39,7 @@ static BOOL IsHostTabSetting(NSUInteger i){return AresHostTabSetting(catalog[i].
 static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i)||IsCallButton(i)||IsStoryVisibility(i)||IsMusicDownload(i)||IsMusicButton(i)||IsHostLinks(i)||IsHostControls(i)||IsScreenshotPrivacy(i)||IsBackgroundSupport(i)||IsAutoCache(i)||IsHostLists(i)||IsHostFeed(i)||IsHostProfile(i)||IsHostExtras(i);}
 static NSString *PartialScope(NSUInteger i){
     if(IsHostTabSetting(i))return [catalog[i].key isEqualToString:@"StartupTab"]?@"При следующем запуске · тест":[catalog[i].key isEqualToString:@"ActiveTabs"]?@"Штатные вкладки · тест":@"Текст штатного бейджа · тест";
-    if(IsHostExtras(i))return [catalog[i].key isEqualToString:@"FeedCopy"]?@"Долгое нажатие текста · тест":[catalog[i].key isEqualToString:@"RedesignedTabs"]?@"Штатный флаг дизайна · тест":@"Кнопка помощника в «Сервисах» · тест";
+    if(IsHostExtras(i))return [catalog[i].key isEqualToString:@"FeedPostAsImage"]?@"Видимая запись в галерею · тест":[catalog[i].key isEqualToString:@"FeedCopy"]?@"Долгое нажатие текста · тест":[catalog[i].key isEqualToString:@"RedesignedTabs"]?@"Штатный флаг дизайна · тест":@"Кнопка помощника в «Сервисах» · тест";
     if(IsHostProfile(i))return @"Контекстное меню аватара · тест";
     if(IsHostFeed(i))return @"Новые элементы ленты · тест";
     if(IsHostLists(i))return @"Видимость штатного элемента · тест";
