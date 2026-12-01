@@ -83,8 +83,11 @@ static AresPhotoTransfer *active;
 }
 - (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)task didWriteData:(int64_t)delta totalBytesWritten:(int64_t)total totalBytesExpectedToWrite:(int64_t)expected{
     if(self.finished || task!=self.task)return;
-    if(total<0 || (total>0 && !AresPhotoBatchCanAppend(self.accumulatedBytes,(uint64_t)total)) ||
-       (expected>0 && !AresPhotoBatchCanAppend(self.accumulatedBytes,(uint64_t)expected)) ||
+    if(self.accumulatedBytes>=AresPhotoBatchByteLimit()){
+        self.failure=@"Превышен общий размер фотографий.";[task cancel];return;
+    }
+    uint64_t limit=MIN(AresPhotoFileLimit(),AresPhotoBatchByteLimit()-self.accumulatedBytes);
+    if(total<0 || !AresTransferCapacityEnough(UINT64_MAX,(uint64_t)total,expected,limit,2,0) ||
        !AresPhotoResponseAllowed((NSHTTPURLResponse *)task.response,self.source)){
         self.failure=@"Источник не предоставил поддерживаемый оригинальный файл до 32 МБ.";[task cancel];return;
     }
@@ -96,9 +99,9 @@ static AresPhotoTransfer *active;
     if(self.lastCapacityCheck==0 || now-self.lastCapacityCheck>=1.0){
         self.lastCapacityCheck=now;
         NSURL *root=[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];NSNumber *capacity=nil;
-        uint64_t limit=MIN(AresPhotoFileLimit(),AresPhotoBatchByteLimit()-self.accumulatedBytes);
+        uint64_t reserve=32ULL*1024*1024+self.accumulatedBytes;
         if([root getResourceValue:&capacity forKey:NSURLVolumeAvailableCapacityKey error:nil] && capacity &&
-           !AresTransferCapacityEnough(capacity.unsignedLongLongValue,(uint64_t)total,expected,limit,1,32ULL*1024*1024)){
+           !AresTransferCapacityEnough(capacity.unsignedLongLongValue,(uint64_t)total,expected,limit,2,reserve)){
             self.failure=@"Недостаточно свободного места для загрузки фотографий.";[task cancel];return;
         }
     }
@@ -146,6 +149,14 @@ static AresPhotoTransfer *active;
             if(self.nextIndex<self.sources.count){[self beginNext];return;}
             NSArray<NSURL *> *files=[self.validatedFiles copy];
             if(files.count!=self.sources.count){[self finish:@"Не удалось подготовить все фотографии."];return;}
+            // Photos may copy all staged originals into the library. Recheck the
+            // complete batch budget immediately before the single transaction.
+            NSNumber *capacity=nil;
+            NSURL *root=[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];
+            if([root getResourceValue:&capacity forKey:NSURLVolumeAvailableCapacityKey error:nil] && capacity &&
+               !AresTransferCapacityEnough(capacity.unsignedLongLongValue,self.accumulatedBytes,-1,AresPhotoBatchByteLimit(),2,32ULL*1024*1024)){
+                [self finish:@"Недостаточно свободного места для сохранения фотографий."];return;
+            }
             self.writing=YES;self.progress.message=@"Сохранение в галерею…";
             [PHPhotoLibrary.sharedPhotoLibrary performChanges:^{
                 for(NSURL *item in files)[PHAssetChangeRequest creationRequestForAssetFromImageAtFileURL:item];
@@ -169,7 +180,7 @@ BOOL AresStartPhotoBatchTransfer(UIViewController *presenter,NSArray<NSURL *> *u
        UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return NO;
     NSNumber *capacity=nil;NSURL *root=[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];
     if([root getResourceValue:&capacity forKey:NSURLVolumeAvailableCapacityKey error:nil] && capacity &&
-       capacity.unsignedLongLongValue<(urls.count==1?2*AresPhotoFileLimit():AresPhotoBatchByteLimit()+AresPhotoFileLimit()))return NO;
+       capacity.unsignedLongLongValue<32ULL*1024*1024)return NO;
     AresPhotoTransfer *s=[AresPhotoTransfer new];s.presenter=presenter;s.sources=[urls copy];s.validatedFiles=[NSMutableArray array];s.eligible=eligible;s.completion=completion;
     active=s;[s start];return YES;
 }
