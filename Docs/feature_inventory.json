@@ -124,10 +124,10 @@
     "id": "CopyRepostsText",
     "group": "Лента",
     "title": "Скопировать текст репоста",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "CopyRepostsText",
     "description_key": "",
-    "note": "Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: FeedCopy."
+    "note": "Контекстное действие под FeedCopy: точный RepostTextView в RepostAttachmentView, getter TextKitLabel.text из подтверждённого CMGarnet, без подмены accessibility. Только видимый текст без expandFadeGradientLayer, штатных конфликтующих жестов и вложений; проверка текущей ячейки, индекса и текста. Нативный макет и iPhone ещё не проверены."
   },
   {
     "index": 13,
@@ -904,10 +904,10 @@
     "id": "OpenArticle",
     "group": "Лента",
     "title": "Открыть статью",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "OpenArticle",
     "description_key": "",
-    "note": "Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: FeedCopy."
+    "note": "Контекстное действие под FeedCopy: точный PrimaryArticleLegacyView, вызывает его штатный handleTap только после явного выбора, проверки видимой ячейки/индекса/неизменности непустой accessibilityLabel и текущего обработчика. Не конструирует ссылку и не меняет статус онлайн/доступ. Только legacy-карточка, iPhone не проверен."
   },
   {
     "index": 91,

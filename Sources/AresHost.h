@@ -63,6 +63,7 @@ AresStatus AresHostExtrasStatus(NSString *key);
 BOOL AresHostExtrasEnabled(NSString *key);
 AresState AresRequestHostExtras(NSString *key,BOOL enabled);
 void AresResetHostExtras(void);
+void AresSetFeedContextActions(BOOL enable);
 BOOL AresHostTabSetting(NSString *key);
 AresStatus AresHostTabStatus(NSString *key);
 void AresPresentHostTabSetting(NSString *key,UIViewController *presenter);

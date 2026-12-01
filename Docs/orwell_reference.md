@@ -67,3 +67,6 @@ Original description: hides widgets below the system icons in Services. The part
 
 ## DisableTracking
 Rechecked original RU RemoveTrackingDesc («Запрещает запросы трекинга по приложению») and EN counterpart. Current partial adapter suppresses only three exact post-text analytics callbacks. This is intentionally narrower than app-wide tracking requests; no global network mutation, account/security or media accounting interception. Do not equate this with complete tracking protection.
+
+## CopyRepostsText / OpenArticle
+Original RU labels are «Скопировать текст репоста» and «Открыть статью». Implemented as subordinate actions of FeedCopy in confirmed existing views. No new setting or invented URL route; the article uses native handling, not the separate Orwell online-mode prompt. Current legacy/native layout coverage is partial.

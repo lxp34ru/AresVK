@@ -50,6 +50,13 @@ void TestRuntimePolicy(void){
     assert(!AresPostImageSizeAllowed(390,800,4));
     assert(!AresPostImageSizeAllowed(NAN,800,3));
     assert(!AresPostImageSizeAllowed(390,INFINITY,3));
+    assert([AresRepostCopyText(@"Текст репоста",NO,YES) isEqual:@"Текст репоста"]);
+    assert([AresRepostCopyText([[NSAttributedString alloc] initWithString:@"Репост"],NO,YES) isEqual:@"Репост"]);
+    assert(!AresRepostCopyText(@"Скрыто",YES,YES));
+    assert(!AresRepostCopyText(@"Скрыто",NO,NO));
+    assert(!AresRepostCopyText(@42,NO,YES));
+    assert(!AresRepostCopyText([[NSAttributedString alloc] initWithString:@"\uFFFC"],NO,YES));
+    puts("PASS: visible repost text and expand-fade/attachment rejection");
     puts("PASS: bounded visible post image dimensions");
     puts("PASS: own method identity, inheritance, ABI checks, visible post snapshot and stale text rejection");
 }

@@ -217,6 +217,7 @@ AresState AresRequestHostExtras(NSString *key,BOOL on){
     int route=k==3?0:k;
     if(!on){
         atomic_store(&enabled[k],false);
+        if(k==0)AresSetFeedContextActions(NO);
         if(route==0 && !AnyPostAction())for(UITextView *v in postViews.allObjects)RemovePost(v);
         if(k==2)RestoreAssistant();
         return AresRequest(Check(k,NULL),false);
@@ -247,7 +248,9 @@ AresState AresRequestHostExtras(NSString *key,BOOL on){
         if(!AresInstallIMP(m,original,replacement)){imp_removeBlock(replacement);atomic_store(&quarantined[route],true);return AresRequest(ARES_QUARANTINED,true);}
         routes[route].hook=replacement;
     }
-    atomic_store(&enabled[k],true);return AresRequest(ARES_READY,true);
+    atomic_store(&enabled[k],true);
+    if(k==0)AresSetFeedContextActions(YES);
+    return AresRequest(ARES_READY,true);
 }
 void AresResetHostExtras(void){
     for(NSString *key in @[@"FeedCopy",@"RedesignedTabs",@"DisableMarusya",@"FeedPostAsImage"])AresRequestHostExtras(key,NO);

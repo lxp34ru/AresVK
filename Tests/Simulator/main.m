@@ -68,7 +68,7 @@ static void RunGuards(void){
     assert(AresOwnMethod(@"VKMMainController",@"isTabBarRedesignEnabled",[NSString stringWithUTF8String:method_getTypeEncoding(before)],UIViewController.class,&out)==ARES_HOST_CHANGED);
     assert(out==NULL);
     RequireInactive(AresRequestHostExtras(@"RedesignedTabs",YES));
-    RequireInactive(AresRequestHostExtras(@"FeedCopy",YES));
+    RequireInactive(AresRequestHostExtras(@"FeedCopy",YES));AresSetFeedContextActions(YES);AresSetFeedContextActions(NO);
     RequireInactive(AresRequestHostExtras(@"FeedPostAsImage",YES));
     RequireInactive(AresRequestHostExtras(@"DisableMarusya",YES));
     RequireInactive(AresRequestWidgets(YES));

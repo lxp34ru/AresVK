@@ -24,3 +24,5 @@ These entries remain in the full inventory. They are not independent settings sw
 | OpenFromLink | AddCbAction |
 | SendSilently | SendActivity |
 | TranslateText | FeedTranslate |
+
+Partial source adapters now exist for CopyRepostsText and OpenArticle under FeedCopy. Neither is an independent switch. CopyRepostsText uses the verified TextKitLabel text getter only in the exact repost container; OpenArticle calls the existing legacy card's native tap handler. Other routes remain planned or partial according to the inventory. No device claim.
