@@ -27,7 +27,7 @@ static void TestCancelledStage(NSURL *url,NSURL *root,BOOL preCancelled){
     dispatch_semaphore_t done=dispatch_semaphore_create(0);
     __block unsigned chunks=0;
     [AresVideoExportFile stageVideoAtURL:url temporaryRoot:root progress:progress didCopy:^(uint64_t copied,uint64_t total){
-        assert(!NSThread.isMainThread && copied>0 && copied<=total);
+        assert(!NSThread.isMainThread && copied>0 && copied<total);
         chunks++;[progress cancel];
     } completion:^(AresVideoExportFile *file){
         assert(!NSThread.isMainThread && !file && progress.cancelled);
@@ -115,7 +115,16 @@ void TestVideoPolicy(void){
     [first discard];[first discard];
     assert(![fm fileExistsAtPath:firstURL.path] && [fm fileExistsAtPath:secondURL.path]);
     [second discard];assert(![fm fileExistsAtPath:secondURL.path]);
-    TestCancelledStage(real,root,YES);TestCancelledStage(real,root,NO);
+    // Append a valid 128 KiB free box. The worker must stop before the second
+    // 64 KiB chunk rather than merely discarding an already completed copy.
+    NSMutableData *padded=[movie mutableCopy];
+    const unsigned char freeHeader[]={0,2,0,0,'f','r','e','e'};
+    [padded appendBytes:freeHeader length:sizeof(freeHeader)];
+    [padded increaseLengthBy:128*1024-sizeof(freeHeader)];
+    NSURL *large=[root URLByAppendingPathComponent:@"multi-chunk.mp4"];
+    assert([padded writeToURL:large atomically:YES] && AresVideoFileStructureAllowed(large));
+    TestCancelledStage(large,root,YES);TestCancelledStage(large,root,NO);
+    assert([[NSData dataWithContentsOfURL:large] isEqualToData:padded]);
     assert([[NSData dataWithContentsOfURL:real] isEqualToData:movie]);
     for(NSURL *item in [fm contentsOfDirectoryAtURL:root includingPropertiesForKeys:nil options:0 error:nil])
         assert(![item.lastPathComponent hasPrefix:@"AresVK-video-"]);
