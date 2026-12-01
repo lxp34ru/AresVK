@@ -1,5 +1,6 @@
 #import "AresDirectAudioDownload.h"
 #import "AresDirectAudioPolicy.h"
+#include "AresTransferBudget.h"
 #import "AresAudioExport.h"
 #import "AresRuntime.h"
 #import "AresHost.h"
@@ -18,7 +19,7 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
 @property(nonatomic,strong) NSURL *downloaded;
 @property(nonatomic,strong) NSURL *sourceURL;
 @property(nonatomic) unsigned attempts;
-@property(nonatomic) double lastProgressTime;
+@property(nonatomic) double lastProgressTime,lastCapacityCheck;
 @property(nonatomic,strong) id inactiveObserver;
 @property(nonatomic,copy) NSString *trackName;
 @property(nonatomic,strong) NSError *failure;
@@ -119,7 +120,7 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     if(!self.presenter.viewIfLoaded.window || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){
         [self finishError:nil];return;
     }
-    self.attempts++;self.lastProgressTime=0;
+    self.attempts++;self.lastProgressTime=0;self.lastCapacityCheck=0;
     NSURLSessionConfiguration *cfg=NSURLSessionConfiguration.ephemeralSessionConfiguration;
     cfg.HTTPCookieStorage=nil;cfg.HTTPShouldSetCookies=NO;cfg.URLCredentialStorage=nil;cfg.URLCache=nil;
     cfg.requestCachePolicy=NSURLRequestReloadIgnoringLocalCacheData;cfg.timeoutIntervalForRequest=30;cfg.timeoutIntervalForResource=600;
@@ -141,19 +142,20 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
 }
 - (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)task didWriteData:(int64_t)bytesWritten totalBytesWritten:(int64_t)total totalBytesExpectedToWrite:(int64_t)expected{
     if(self.finished || task!=self.task)return;
-    if(total<0 || (uint64_t)total>AresDirectAudioLimit() || (expected>0 && (uint64_t)expected>AresDirectAudioLimit())){
+    if(total<0 || !AresTransferCapacityEnough(UINT64_MAX,(uint64_t)total,expected,AresDirectAudioLimit(),2,0)){
         self.failure=Failure(@"Аудиофайл слишком велик.");[task cancel];return;
     }
-    if([task.response isKindOfClass:NSHTTPURLResponse.class] && !AresDirectAudioResponse((NSHTTPURLResponse *)task.response)){
+    if(!AresDirectAudioResponseForSource((NSHTTPURLResponse *)task.response,self.sourceURL)){
         self.failure=Failure(@"Сервер не предоставил обычный аудиофайл.");[task cancel];return;
     }
     double now=NSProcessInfo.processInfo.systemUptime;
     if(!AresAudioProgressDue(self.lastProgressTime,now,expected>0 && total>=expected))return;
-    // A known length needs space both for the download and the later Files copy.
-    if(self.lastProgressTime==0 && expected>0){
+    // Sample at most once per second; already-written bytes are not charged twice.
+    if(self.lastCapacityCheck==0 || now-self.lastCapacityCheck>=1.0){
+        self.lastCapacityCheck=now;
         NSURL *root=[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];NSNumber *capacity=nil;
         if([root getResourceValue:&capacity forKey:NSURLVolumeAvailableCapacityKey error:nil] && capacity &&
-           !AresAudioCapacityEnough(capacity.unsignedLongLongValue,(unsigned long long)expected,2)){
+           !AresTransferCapacityEnough(capacity.unsignedLongLongValue,(uint64_t)total,expected,AresDirectAudioLimit(),2,32ULL*1024*1024)){
             self.failure=Failure(@"Недостаточно свободного места для загрузки и временной копии.");[task cancel];return;
         }
     }
@@ -162,15 +164,21 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
 }
 - (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)task didFinishDownloadingToURL:(NSURL *)location{
     if(self.finished || self.failure || task!=self.task)return;
-    if(!AresDirectAudioResponse((NSHTTPURLResponse *)task.response)){
+    if(!AresDirectAudioResponseForSource((NSHTTPURLResponse *)task.response,self.sourceURL)){
         self.failure=Failure(@"Получен неподдерживаемый ответ сервера.");return;
     }
-    NSNumber *size=nil,*regular=nil;NSError *error=nil;
+    NSNumber *size=nil,*regular=nil,*link=nil;NSError *error=nil;
     if(![location getResourceValue:&size forKey:NSURLFileSizeKey error:&error] || !size.unsignedLongLongValue || size.unsignedLongLongValue>AresDirectAudioLimit() ||
-       ![location getResourceValue:&regular forKey:NSURLIsRegularFileKey error:&error] || !regular.boolValue){
+       ![location getResourceValue:&regular forKey:NSURLIsRegularFileKey error:&error] || !regular.boolValue ||
+       ![location getResourceValue:&link forKey:NSURLIsSymbolicLinkKey error:&error] || link.boolValue){
         self.failure=Failure(@"Получен повреждённый или слишком большой файл.");return;
     }
-    NSURL *url=AresDirectAudioURL(task.response.URL);
+    NSNumber *capacity=nil;
+    if([location getResourceValue:&capacity forKey:NSURLVolumeAvailableCapacityKey error:nil] && capacity &&
+       !AresAudioCapacityEnough(capacity.unsignedLongLongValue,size.unsignedLongLongValue,1)){
+        self.failure=Failure(@"Недостаточно свободного места для сохранения аудиофайла.");return;
+    }
+    NSURL *url=self.sourceURL;
     NSURL *dir=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[@"AresVK-download-" stringByAppendingString:NSUUID.UUID.UUIDString]] isDirectory:YES];
     NSFileManager *fm=NSFileManager.defaultManager;
     if(![fm createDirectoryAtURL:dir withIntermediateDirectories:NO attributes:nil error:&error]){self.failure=Failure(@"Не удалось создать временную папку.");return;}
@@ -223,14 +231,15 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
 }
 @end
 BOOL AresStartDirectAudioDownload(UIViewController *presenter,NSURL *url,NSString *trackName){
-    if(!NSThread.isMainThread || !AresVerifiedHost() || !AresDirectAudioURL(url) || !presenter.viewIfLoaded.window ||
+    NSURL *validated=AresDirectAudioURL(url);
+    if(!NSThread.isMainThread || !AresVerifiedHost() || !validated || !presenter.viewIfLoaded.window ||
        presenter.presentedViewController || presenter.isBeingDismissed || presenter.transitionCoordinator || objc_getAssociatedObject(presenter,&SessionKey) ||
        UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return NO;
     if(!activeDownloads)activeDownloads=[NSHashTable weakObjectsHashTable];
     // One explicit transfer at a time; no parallel staging copies or competing pickers.
     if(activeDownloads.count)return NO;
     AresDirectAudioSession *s=[AresDirectAudioSession new];s.presenter=presenter;s.trackName=trackName;
-    objc_setAssociatedObject(presenter,&SessionKey,s,OBJC_ASSOCIATION_RETAIN_NONATOMIC);[activeDownloads addObject:s];[s start:url];return YES;
+    objc_setAssociatedObject(presenter,&SessionKey,s,OBJC_ASSOCIATION_RETAIN_NONATOMIC);[activeDownloads addObject:s];[s start:validated];return YES;
 }
 void AresCancelDirectAudioDownloads(void){
     if(!NSThread.isMainThread)return;
