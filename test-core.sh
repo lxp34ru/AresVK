@@ -7,3 +7,6 @@ ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISourc
 
 ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Sources/AresImageGuard.c Tests/test_image_guard.c -o "$OUT/test-image"
 "$OUT/test-image"
+
+${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Tests/test_transfer_budget.c -o "$OUT/test-budget"
+"$OUT/test-budget"
