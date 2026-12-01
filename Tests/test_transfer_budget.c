@@ -18,6 +18,12 @@ int main(void){
     assert(!AresTransferCapacityEnough(reserve+50*MiB-1,50*MiB,100*MiB,limit,1,reserve));
     assert(AresTransferCapacityEnough(reserve,50*MiB,-1,limit,1,reserve));
     assert(!AresTransferCapacityEnough(reserve-1,50*MiB,-1,limit,1,reserve));
+    // Photos also need a later library copy of earlier staged originals.
+    const uint64_t staged=24*MiB, current=8*MiB, finalPhoto=16*MiB;
+    const uint64_t photoReserve=reserve+staged;
+    assert(AresTransferCapacityEnough(photoReserve+24*MiB,current,finalPhoto,32*MiB,2,photoReserve));
+    assert(!AresTransferCapacityEnough(photoReserve+24*MiB-1,current,finalPhoto,32*MiB,2,photoReserve));
+    assert(AresTransferCapacityEnough(reserve+staged+finalPhoto,finalPhoto,finalPhoto,32*MiB,2,photoReserve));
     // Invalid lengths and overflow boundaries fail closed.
     assert(!AresTransferCapacityEnough(UINT64_MAX,limit+1,-1,limit,2,reserve));
     assert(!AresTransferCapacityEnough(UINT64_MAX,1,0,limit,1,reserve));
