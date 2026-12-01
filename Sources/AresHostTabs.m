@@ -289,8 +289,10 @@ static BOOL customBusy,customQuarantine;
 static __weak UIViewController *customMain;
 static NSArray *customSource,*customApplied;
 static NSSet<NSString *> *customHidden;
+static NSArray<NSString *> *customOrder;
+static uint64_t customRevision;
 static void InvalidateCustomization(void){
-    customMain=nil;customSource=nil;customApplied=nil;customHidden=nil;
+    customMain=nil;customSource=nil;customApplied=nil;customHidden=nil;customOrder=nil;customRevision++;
 }
 static BOOL SameItems(id a,id b){
     if(![a isKindOfClass:NSArray.class] || ![b isKindOfClass:NSArray.class] || [a count]!=[b count])return NO;
@@ -350,69 +352,157 @@ static AresStatus InstallCustomization(void){
     IMP hook=imp_implementationWithBlock(^void(UIViewController *main,id items,BOOL animated){
         // Native rebuilds own their state. Drop our snapshot BEFORE a native change;
         // never reuse old account/controller objects across a host rebuild.
-        if(NSThread.isMainThread && !customBusy && customMain==main)InvalidateCustomization();
+        if(NSThread.isMainThread && !customBusy && Exact(main,Main))InvalidateCustomization();
         ((void(*)(id,SEL,id,BOOL))previous)(main,selector,items,animated);
     });
     if(!hook)return ARES_INIT_FAILED;
     if(!AresInstallIMP(m,previous,hook)){imp_removeBlock(hook);customQuarantine=YES;return ARES_QUARANTINED;}
     customOriginal=previous;customSelector=selector;customHook=hook;return ARES_READY;
 }
-static BOOL ApplyCustomization(UIViewController *main,NSArray *source,NSArray *expected,NSSet<NSString *> *hidden){
-    if(!NSThread.isMainThread || customBusy || !main.viewIfLoaded.window || main.isBeingDismissed ||
-       main.transitionCoordinator || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive ||
+static BOOL ApplyCustomization(UIViewController *main,NSArray *source,NSArray *expected,NSArray<NSString *> *order,NSSet<NSString *> *hidden,NSString *expectedSelection,uint64_t revision){
+    if(!NSThread.isMainThread || customBusy || revision!=customRevision || !Exact(main,Main) ||
+       !main.viewIfLoaded.window || main.isBeingDismissed || main.transitionCoordinator ||
+       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive ||
        InstallCustomization()!=ARES_READY || !SameItems(Get(main,Main,@"currentItems",UIViewController.class),expected))return NO;
     NSArray<AresTabChoice *> *choices=SourceChoices(source);
-    if(choices.count!=source.count)return NO;
+    if(!choices.count || choices.count!=source.count)return NO;
     NSArray *ids=[choices valueForKey:@"identifier"];
     NSString *selected=SelectedID(main,choices);
-    NSArray *visible=AresVisibleTabIDs(ids,hidden,selected);
+    if(!selected || ![selected isEqualToString:expectedSelection])return NO;
+    NSArray *visible=AresOrderedVisibleTabIDs(ids,order,hidden,selected);
     if(!visible)return NO;
+    NSMutableDictionary *byID=[NSMutableDictionary dictionaryWithCapacity:choices.count];
+    for(AresTabChoice *c in choices)byID[c.identifier]=c.item;
     NSMutableArray *newItems=[NSMutableArray arrayWithCapacity:visible.count];
-    for(AresTabChoice *c in choices)if([visible containsObject:c.identifier])[newItems addObject:c.item];
-    if(newItems.count!=visible.count)return NO;
-    customBusy=YES;
-    ((void(*)(id,SEL,id,BOOL))customOriginal)(main,customSelector,[newItems copy],NO);
-    customBusy=NO;
+    for(NSString *identifier in visible){
+        id item=byID[identifier];if(!item)return NO;[newItems addObject:item];
+    }
+    if(!SameItems(expected,newItems)){
+        customBusy=YES;
+        ((void(*)(id,SEL,id,BOOL))customOriginal)(main,customSelector,[newItems copy],NO);
+        customBusy=NO;
+    }
     id actual=Get(main,Main,@"currentItems",UIViewController.class);
-    // If the host normalized/rebuilt these objects, do not attempt a second
-    // mutation based on an unverified array. The native state remains authoritative.
-    if(!SameItems(actual,newItems)){InvalidateCustomization();return NO;}
-    if(!hidden.count){InvalidateCustomization();return YES;}
-    customMain=main;customSource=[source copy];customApplied=[actual copy];customHidden=[hidden copy];return YES;
+    // Verify both the native projection and selected root. If the host changed
+    // either, stop rather than repeatedly mutating an unknown composition.
+    if(!SameItems(actual,newItems) || ![SelectedID(main,choices) isEqualToString:selected]){
+        InvalidateCustomization();return NO;
+    }
+    if(!hidden.count && [order isEqualToArray:ids]){InvalidateCustomization();return YES;}
+    customMain=main;customSource=[source copy];customApplied=[actual copy];
+    customHidden=[hidden copy];customOrder=[order copy];customRevision++;return YES;
 }
+
+@interface AresTabEditor:UITableViewController
+@property(nonatomic,copy) NSArray<AresTabChoice *> *choices;
+@property(nonatomic,strong) NSMutableArray<NSString *> *order;
+@property(nonatomic,strong) NSMutableSet<NSString *> *hidden;
+@property(nonatomic,copy) NSString *selected;
+@property(nonatomic,copy) void (^commit)(NSArray<NSString *> *,NSSet<NSString *> *);
+@end
+@implementation AresTabEditor
+- (void)viewDidLoad{
+    [super viewDidLoad];self.title=@"Отображаемые вкладки";
+    self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancelEdit)];
+    self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSave target:self action:@selector(saveEdit)];
+    self.tableView.allowsSelectionDuringEditing=YES;
+    self.tableView.allowsMultipleSelectionDuringEditing=NO;
+    [self setEditing:YES animated:NO];
+}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView{return 2;}
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section{return section==0?(NSInteger)self.order.count:1;}
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section{return section==0?@"Порядок и видимость":nil;}
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section{
+    return section==0?@"Перетаскивайте вкладки за правый край. Нажмите на вкладку, чтобы скрыть или вернуть её. Текущую вкладку скрыть нельзя. Изменения действуют до перестройки панели или перезапуска.":nil;
+}
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath{
+    UITableViewCell *cell=[tableView dequeueReusableCellWithIdentifier:@"AresTabEdit"];
+    if(!cell)cell=[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"AresTabEdit"];
+    cell.textLabel.textColor=UIColor.labelColor;cell.detailTextLabel.textColor=UIColor.secondaryLabelColor;
+    cell.accessoryType=UITableViewCellAccessoryNone;cell.editingAccessoryType=UITableViewCellAccessoryNone;
+    cell.showsReorderControl=indexPath.section==0;
+    cell.selectionStyle=UITableViewCellSelectionStyleDefault;
+    if(indexPath.section==1){
+        cell.textLabel.text=@"Восстановить исходный порядок";cell.detailTextLabel.text=@"Показать все вкладки";
+        cell.textLabel.textColor=self.view.tintColor;return cell;
+    }
+    NSString *identifier=self.order[(NSUInteger)indexPath.row];
+    AresTabChoice *choice=nil;
+    for(AresTabChoice *item in self.choices)if([item.identifier isEqualToString:identifier]){choice=item;break;}
+    BOOL selected=[identifier isEqualToString:self.selected],hidden=[self.hidden containsObject:identifier];
+    cell.textLabel.text=choice.title?:identifier;
+    cell.detailTextLabel.text=selected?@"Текущая · отображается":(hidden?@"Скрыта":@"Отображается");
+    if(hidden)cell.textLabel.textColor=UIColor.secondaryLabelColor;
+    cell.selectionStyle=selected?UITableViewCellSelectionStyleNone:UITableViewCellSelectionStyleDefault;
+    return cell;
+}
+- (BOOL)tableView:(UITableView *)tableView canEditRowAtIndexPath:(NSIndexPath *)indexPath{return indexPath.section==0;}
+- (UITableViewCellEditingStyle)tableView:(UITableView *)tableView editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath{return UITableViewCellEditingStyleNone;}
+- (BOOL)tableView:(UITableView *)tableView shouldIndentWhileEditingRowAtIndexPath:(NSIndexPath *)indexPath{return NO;}
+- (BOOL)tableView:(UITableView *)tableView canMoveRowAtIndexPath:(NSIndexPath *)indexPath{return indexPath.section==0;}
+- (NSIndexPath *)tableView:(UITableView *)tableView targetIndexPathForMoveFromRowAtIndexPath:(NSIndexPath *)source toProposedIndexPath:(NSIndexPath *)proposed{
+    return proposed.section==0?proposed:[NSIndexPath indexPathForRow:(NSInteger)self.order.count-1 inSection:0];
+}
+- (void)tableView:(UITableView *)tableView moveRowAtIndexPath:(NSIndexPath *)source toIndexPath:(NSIndexPath *)destination{
+    if(source.section || destination.section || source.row<0 || destination.row<0 ||
+       (NSUInteger)source.row>=self.order.count || (NSUInteger)destination.row>=self.order.count){[tableView reloadData];return;}
+    NSString *identifier=self.order[(NSUInteger)source.row];
+    [self.order removeObjectAtIndex:(NSUInteger)source.row];[self.order insertObject:identifier atIndex:(NSUInteger)destination.row];
+}
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath{
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if(indexPath.section==1){
+        self.order=[[self.choices valueForKey:@"identifier"] mutableCopy];[self.hidden removeAllObjects];[tableView reloadData];return;
+    }
+    if(indexPath.row<0 || (NSUInteger)indexPath.row>=self.order.count)return;
+    NSString *identifier=self.order[(NSUInteger)indexPath.row];if([identifier isEqualToString:self.selected])return;
+    if([self.hidden containsObject:identifier])[self.hidden removeObject:identifier];else [self.hidden addObject:identifier];
+    [tableView reloadRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationNone];
+}
+- (void)cancelEdit{self.commit=nil;[self dismissViewControllerAnimated:YES completion:nil];}
+- (void)saveEdit{
+    NSArray *ids=[self.choices valueForKey:@"identifier"];
+    NSArray *order=[self.order copy];NSSet *hidden=[self.hidden copy];
+    if(!AresOrderedVisibleTabIDs(ids,order,hidden,self.selected))return;
+    void (^commit)(NSArray *,NSSet *)=self.commit;self.commit=nil;
+    [self dismissViewControllerAnimated:YES completion:^{if(commit)commit(order,hidden);}];
+}
+@end
+
 static void PresentCustomization(UIViewController *p,UIViewController *main){
-    if(!p.viewIfLoaded.window || p.presentedViewController || CustomStatus()!=ARES_READY)return;
+    if(!p.viewIfLoaded.window || p.presentedViewController || p.transitionCoordinator ||
+       InstallCustomization()!=ARES_READY)return;
     id current=Get(main,Main,@"currentItems",UIViewController.class);
     if(customMain!=main || !SameItems(current,customApplied))InvalidateCustomization();
     NSArray *source=customSource?:current;
     NSArray<AresTabChoice *> *choices=SourceChoices(source);
     NSString *selected=SelectedID(main,choices);
     if(!selected || !choices.count || choices.count>6){Explain(p,@"Отображаемые вкладки",@"Не удалось подтвердить штатный список вкладок.");return;}
-    NSArray *expected=[current copy];NSSet *hidden=customHidden?:[NSSet set];
-    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Отображаемые вкладки" message:@"Выберите вкладку, чтобы скрыть или вернуть её. Текущая вкладка остаётся доступной. Изменения действуют до штатной перестройки панели или перезапуска." preferredStyle:UIAlertControllerStyleAlert];
-    __weak UIViewController *wp=p,*wm=main;
-    for(AresTabChoice *choice in choices){
-        NSString *identifier=choice.identifier;BOOL isHidden=[hidden containsObject:identifier];
-        if([identifier isEqualToString:selected])continue;
-        NSString *title=[NSString stringWithFormat:@"%@: %@",isHidden?@"Показать":@"Скрыть",choice.title];
-        [a addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
-            NSMutableSet *next=[hidden mutableCopy];if(isHidden)[next removeObject:identifier];else [next addObject:identifier];
-            dispatch_async(dispatch_get_main_queue(),^{
-                UIViewController *target=wm;
-                BOOL ok=target && ApplyCustomization(target,source,expected,next);
-                if(!ok)dispatch_after(dispatch_time(DISPATCH_TIME_NOW,350*NSEC_PER_MSEC),dispatch_get_main_queue(),^{Explain(wp,@"Вкладки",@"Штатная панель изменилась или не поддержала настройку.");});
-            });
-        }]];
+    NSArray *ids=[choices valueForKey:@"identifier"];
+    NSArray *order=customOrder?:ids;NSSet *hidden=customHidden?:[NSSet set];
+    if(!AresOrderedVisibleTabIDs(ids,order,hidden,selected)){
+        Explain(p,@"Отображаемые вкладки",@"Штатная панель изменилась.");return;
     }
-    if(hidden.count)[a addAction:[UIAlertAction actionWithTitle:@"Показать все" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
-        dispatch_async(dispatch_get_main_queue(),^{if(wm)ApplyCustomization(wm,source,expected,[NSSet set]);});
-    }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Готово" style:UIAlertActionStyleCancel handler:nil]];
-    [p presentViewController:a animated:YES completion:nil];
+    NSArray *expected=[current copy];uint64_t revision=customRevision;
+    __weak UIViewController *wp=p,*wm=main;
+    AresTabEditor *editor=[[AresTabEditor alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    editor.choices=choices;editor.order=[order mutableCopy];editor.hidden=[hidden mutableCopy];editor.selected=selected;
+    editor.commit=^(NSArray<NSString *> *newOrder,NSSet<NSString *> *newHidden){
+        UIViewController *target=wm;
+        if(!target || !ApplyCustomization(target,source,expected,newOrder,newHidden,selected,revision))
+            Explain(wp,@"Вкладки",@"Штатная панель изменилась или не поддержала настройку.");
+    };
+    UINavigationController *nav=[[UINavigationController alloc] initWithRootViewController:editor];
+    nav.modalPresentationStyle=UIModalPresentationFormSheet;nav.view.tintColor=p.view.tintColor;
+    [p presentViewController:nav animated:YES completion:nil];
 }
 static void ResetCustomization(void){
-    if(customMain && customSource && customApplied && CustomStatus()==ARES_READY)
-        ApplyCustomization(customMain,customSource,customApplied,[NSSet set]);
+    if(customMain && customSource && customApplied && CustomStatus()==ARES_READY){
+        NSArray<AresTabChoice *> *choices=SourceChoices(customSource);
+        NSString *selected=SelectedID(customMain,choices);
+        NSArray *order=[choices valueForKey:@"identifier"];
+        if(selected)ApplyCustomization(customMain,customSource,customApplied,order,[NSSet set],selected,customRevision);
+    }
     InvalidateCustomization();
 }
 static BOOL ContainsCustomizeAction(UIMenu *menu,NSUInteger depth){
