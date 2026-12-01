@@ -20,6 +20,13 @@ static BOOL VideoCall(NSUInteger i){return [catalog[i].key isEqualToString:@"Vid
 static BOOL IsVisibility(NSUInteger i){return [catalog[i].key isEqualToString:@"HideChatBanner"] || [catalog[i].key isEqualToString:@"NoDiscoverStories"];}
 static BOOL IsPlayerGesture(NSUInteger i){return [catalog[i].key isEqualToString:@"PauseGesture"];}
 static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i);}
+static NSString *PartialScope(NSUInteger i){
+    if(IsCall(i))return @"Диалоги и приглашения · тест";
+    if(IsPlayerGesture(i))return @"Медиабраузер · тест";
+    if([catalog[i].key isEqualToString:@"HideChatBanner"])return @"Только промопредложения · тест";
+    if([catalog[i].key isEqualToString:@"NoDiscoverStories"])return @"Видимость блока · тест";
+    return nil;
+}
 static BOOL IsContextEntry(NSUInteger i){
     static NSSet<NSString *> *keys;static dispatch_once_t once;
     dispatch_once(&once,^{keys=[NSSet setWithArray:@[
@@ -77,16 +84,16 @@ static AresState Request(NSUInteger i,BOOL on){return IsCall(i)?AresRequestCall(
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t {return self.selectedGroup?self.groups.count+([self hasViewOption]?1:0):1;}
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
     if(!self.selectedGroup)return self.groups.count;
-    if([self hasViewOption] && s==self.groups.count)return 1;
+    if([self hasViewOption] && s==(NSInteger)self.groups.count)return 1;
     return self.rows[s].count;
 }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
-    if(!self.selectedGroup || s>=self.groups.count || AresSections(self.selectedGroup).count==1)return nil;
+    if(!self.selectedGroup || s>=(NSInteger)self.groups.count || AresSections(self.selectedGroup).count==1)return nil;
     return self.groups[s];
 }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     if(!self.selectedGroup)return @"AresVK 0.4";
-    if([self.selectedGroup isEqualToString:@"Сообщения"] && s==self.groups.count-1)return @"Экспериментальные адаптеры звонков действуют до перезапуска приложения.";
+    if([self.selectedGroup isEqualToString:@"Сообщения"] && s==(NSInteger)self.groups.count-1)return @"Экспериментальные адаптеры звонков действуют до перезапуска приложения.";
     return nil;
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
@@ -96,7 +103,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsCall(i)?AresRequestCall(
         cell.textLabel.text=self.groups[p.row];cell.textLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleBody];
         cell.textLabel.adjustsFontForContentSizeCategory=YES;cell.accessoryType=UITableViewCellAccessoryDisclosureIndicator;return cell;
     }
-    if([self hasViewOption] && p.section==self.groups.count){
+    if([self hasViewOption] && p.section==(NSInteger)self.groups.count){
         UITableViewCell *cell=[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
         cell.textLabel.text=@"Показывать недоступные функции";cell.textLabel.numberOfLines=0;cell.selectionStyle=UITableViewCellSelectionStyleNone;
         UISwitch *sw=[UISwitch new];sw.on=[self.preferences.snapshot[@"showUnavailable"] boolValue];
@@ -107,7 +114,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsCall(i)?AresRequestCall(
     if(!cell)cell=[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"ares"];
     AresStatus s=Status(i);cell.textLabel.text=catalog[i].title;cell.textLabel.numberOfLines=0;
     cell.textLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleBody];cell.textLabel.adjustsFontForContentSizeCategory=YES;
-    cell.detailTextLabel.text=s==ARES_READY?((IsVisibility(i)||IsPlayerGesture(i))?@"После открытия экрана · тест":IsCall(i)?@"Экспериментальная функция":nil):Reason(s);
+    cell.detailTextLabel.text=s==ARES_READY?PartialScope(i):Reason(s);
     cell.detailTextLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];cell.detailTextLabel.adjustsFontForContentSizeCategory=YES;
     cell.detailTextLabel.numberOfLines=0;cell.detailTextLabel.textColor=UIColor.secondaryLabelColor;
     cell.accessoryView=nil;cell.accessoryType=UITableViewCellAccessoryNone;
@@ -129,7 +136,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsCall(i)?AresRequestCall(
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     [t deselectRowAtIndexPath:p animated:YES];
     if(!self.selectedGroup){AresPanel *child=[[AresPanel alloc] initWithStyle:UITableViewStyleInsetGrouped];child.selectedGroup=self.groups[p.row];child.hostTint=self.hostTint;[self.navigationController pushViewController:child animated:YES];return;}
-    if([self hasViewOption] && p.section==self.groups.count)return;
+    if([self hasViewOption] && p.section==(NSInteger)self.groups.count)return;
     NSUInteger i=self.rows[p.section][p.row].unsignedIntegerValue;
     if(IsToggle(i)){
         AresState r=Request(i,!Enabled(i));[self rebuildRows];
