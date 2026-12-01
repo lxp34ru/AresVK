@@ -43,5 +43,10 @@ BOOL AresAutoCacheEnabled(void);
 AresState AresRequestAutoCache(BOOL enable);
 BOOL AresClearHostResponseCache(void (^ _Nullable completion)(NSString *message));
 void AresRunAutoCacheAtLaunch(void);
+BOOL AresHostListFeature(NSString *key);
+AresStatus AresHostListsStatus(NSString *key);
+BOOL AresHostListsEnabled(NSString *key);
+AresState AresRequestHostLists(NSString *key,BOOL enabled);
+void AresResetHostLists(void);
 void AresResetHostFeatures(void);
 NS_ASSUME_NONNULL_END

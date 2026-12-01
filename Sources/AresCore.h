@@ -13,4 +13,5 @@ bool AresSuppressTypingReport(bool enabled,bool exactClass,int64_t textLength);
 bool AresIsCompactBanner(double width,double height,double windowWidth,double windowHeight);
 bool AresShouldRouteMusicButton(bool enabled,bool exactCallback,bool presenterReady,bool directURL);
 bool AresShouldDeferMediaExport(bool backgroundAllowed,bool appActive);
+bool AresMayHideSearchTab(unsigned count,unsigned selected,unsigned candidate,bool requested,bool controlSelected);
 #endif

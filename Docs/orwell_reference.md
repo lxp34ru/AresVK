@@ -40,3 +40,6 @@ Backlog classification records user-requested scope, not feasibility, authorizat
 
 ## ClearCache / AutoClearCache
 The manual and launch-time controls follow the original labels and location. The current partial adapter clears only the standard shared NSURLCache; it does not claim OrwellVK's complete cache scope. Host-specific cache APIs have not been verified. No recursive deletion of the host sandbox or saved media. AutoClearCache defaults off and persists separately from schema-1 export; reset disables it.
+
+## Search and side-menu visibility batch
+The supplied OrwellVK RU/EN localization identifies ten search-result categories and six menu rows. The new adapters preserve the setting labels and target screens, but deliberately avoid filtering undocumented model arrays or changing their index contracts. Search hides uniquely matched non-selected native controls only after checking a complete, ordered one-row mapping. Side menu hides matching rows and suppresses their selection without deleting native menu items. Four factory methods (documents, bookmarks, qrScanner, support) independently corroborate the corresponding row types; no factory methods are modified. VK ID and VK Pay are visual-only as well; security and payment mechanisms are unchanged. Blank space or unsupported UI layouts remain possible. Device verification is required.

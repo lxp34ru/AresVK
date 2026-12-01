@@ -42,5 +42,10 @@ int main(void) {
     puts("PASS: native music button route requires all four conditions");
     for(unsigned b=0;b<4;b++)assert(AresShouldDeferMediaExport(b&1,b&2)==(b==1));
     puts("PASS: media export defers only with explicit background allowance and inactive app");
+    for(unsigned count=0;count<=12;count++)for(unsigned selected=0;selected<=12;selected++)for(unsigned candidate=0;candidate<=12;candidate++)for(unsigned flags=0;flags<4;flags++){
+        bool expected=count>=2 && count<=10 && selected<count && candidate<count && candidate!=selected && flags==1;
+        assert(AresMayHideSearchTab(count,selected,candidate,flags&1,flags&2)==expected);
+    }
+    puts("PASS: search tabs retain selected and at least one visible tab; reject invalid indices");
     printf("PASS: %u probe combinations, enable/disable, module independence and update gate\n",n);
 }

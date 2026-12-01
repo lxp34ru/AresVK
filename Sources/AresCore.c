@@ -40,3 +40,7 @@ bool AresShouldRouteMusicButton(bool enabled,bool exactCallback,bool presenterRe
 }
 
 bool AresShouldDeferMediaExport(bool backgroundAllowed,bool appActive){return backgroundAllowed && !appActive;}
+
+bool AresMayHideSearchTab(unsigned count,unsigned selected,unsigned candidate,bool requested,bool controlSelected){
+    return count>=2 && count<=10 && selected<count && candidate<count && candidate!=selected && requested && !controlSelected;
+}

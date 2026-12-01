@@ -174,100 +174,100 @@
     "id": "DiscNoAudios",
     "group": "Поиск",
     "title": "Скрыть «Музыка»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "DiscNoAudios",
     "description_key": "DiscNoAudiosDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер штатного DiscoverSearchLegoTabsView: точные RU/EN названия из OrwellVK, проверка полного набора уникальных UIControl, индексов, геометрии и выбранной вкладки. Не меняет модели поиска и не блокирует переходы жестом; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 18,
     "id": "DiscNoClips",
     "group": "Поиск",
     "title": "Скрыть «Клипы»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "DiscNoClips",
     "description_key": "DiscNoClipsDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер штатного DiscoverSearchLegoTabsView: точные RU/EN названия из OrwellVK, проверка полного набора уникальных UIControl, индексов, геометрии и выбранной вкладки. Не меняет модели поиска и не блокирует переходы жестом; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 19,
     "id": "DiscNoGames",
     "group": "Поиск",
     "title": "Скрыть «Игры»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "DiscNoGames",
     "description_key": "DiscNoGamesDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер штатного DiscoverSearchLegoTabsView: точные RU/EN названия из OrwellVK, проверка полного набора уникальных UIControl, индексов, геометрии и выбранной вкладки. Не меняет модели поиска и не блокирует переходы жестом; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 20,
     "id": "DiscNoGoods",
     "group": "Поиск",
     "title": "Скрыть «Товары»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "DiscNoGoods",
     "description_key": "DiscNoGoodsDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер штатного DiscoverSearchLegoTabsView: точные RU/EN названия из OrwellVK, проверка полного набора уникальных UIControl, индексов, геометрии и выбранной вкладки. Не меняет модели поиска и не блокирует переходы жестом; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 21,
     "id": "DiscNoGroups",
     "group": "Поиск",
     "title": "Скрыть «Сообщества»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "DiscNoGroups",
     "description_key": "DiscNoGroupsDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер штатного DiscoverSearchLegoTabsView: точные RU/EN названия из OrwellVK, проверка полного набора уникальных UIControl, индексов, геометрии и выбранной вкладки. Не меняет модели поиска и не блокирует переходы жестом; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 22,
     "id": "DiscNoMain",
     "group": "Поиск",
     "title": "Скрыть «Все»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "DiscNoMain",
     "description_key": "DiscNoMainDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер штатного DiscoverSearchLegoTabsView: точные RU/EN названия из OrwellVK, проверка полного набора уникальных UIControl, индексов, геометрии и выбранной вкладки. Не меняет модели поиска и не блокирует переходы жестом; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 23,
     "id": "DiscNoMiniApps",
     "group": "Поиск",
     "title": "Скрыть «Сервисы»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "DiscNoMiniApps",
     "description_key": "DiscNoMiniAppsDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер штатного DiscoverSearchLegoTabsView: точные RU/EN названия из OrwellVK, проверка полного набора уникальных UIControl, индексов, геометрии и выбранной вкладки. Не меняет модели поиска и не блокирует переходы жестом; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 24,
     "id": "DiscNoNews",
     "group": "Поиск",
     "title": "Скрыть «Новости»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "DiscNoNews",
     "description_key": "DiscNoNewsDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер штатного DiscoverSearchLegoTabsView: точные RU/EN названия из OrwellVK, проверка полного набора уникальных UIControl, индексов, геометрии и выбранной вкладки. Не меняет модели поиска и не блокирует переходы жестом; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 25,
     "id": "DiscNoPeople",
     "group": "Поиск",
     "title": "Скрыть «Люди»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "DiscNoPeople",
     "description_key": "DiscNoPeopleDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер штатного DiscoverSearchLegoTabsView: точные RU/EN названия из OrwellVK, проверка полного набора уникальных UIControl, индексов, геометрии и выбранной вкладки. Не меняет модели поиска и не блокирует переходы жестом; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 26,
     "id": "DiscNoVideos",
     "group": "Поиск",
     "title": "Скрыть «Видео»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "DiscNoVideos",
     "description_key": "DiscNoVideosDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер штатного DiscoverSearchLegoTabsView: точные RU/EN названия из OrwellVK, проверка полного набора уникальных UIControl, индексов, геометрии и выбранной вкладки. Не меняет модели поиска и не блокирует переходы жестом; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 27,
@@ -974,60 +974,60 @@
     "id": "RemoveDocs",
     "group": "Интерфейс",
     "title": "Скрыть файлы",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "RemoveDocs",
     "description_key": "RemoveDocsDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер точного контроллера бокового меню и его UITableView: совпадение штатного RU/EN заголовка, скрытие ячейки и подавление её выбора, возврат видимости при отключении/переиспользовании. Не удаляет данные, модели, маршруты или функции аккаунта; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 98,
     "id": "RemoveFaves",
     "group": "Интерфейс",
     "title": "Скрыть закладки",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "RemoveFaves",
     "description_key": "RemoveFavesDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер точного контроллера бокового меню и его UITableView: совпадение штатного RU/EN заголовка, скрытие ячейки и подавление её выбора, возврат видимости при отключении/переиспользовании. Не удаляет данные, модели, маршруты или функции аккаунта; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 99,
     "id": "RemoveQrScan",
     "group": "Интерфейс",
     "title": "Скрыть вход через QR-код",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "RemoveQrScan",
     "description_key": "RemoveQrScanDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер точного контроллера бокового меню и его UITableView: совпадение штатного RU/EN заголовка, скрытие ячейки и подавление её выбора, возврат видимости при отключении/переиспользовании. Не удаляет данные, модели, маршруты или функции аккаунта; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 100,
     "id": "RemoveSecurity",
     "group": "Интерфейс",
     "title": "Скрыть VK ID",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "RemoveSecurity",
     "description_key": "RemoveSecurityDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер точного контроллера бокового меню и его UITableView: совпадение штатного RU/EN заголовка, скрытие ячейки и подавление её выбора, возврат видимости при отключении/переиспользовании. Не удаляет данные, модели, маршруты или функции аккаунта; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 101,
     "id": "RemoveSupport",
     "group": "Интерфейс",
     "title": "Скрыть поддержку",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "RemoveSupport",
     "description_key": "RemoveSupportDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер точного контроллера бокового меню и его UITableView: совпадение штатного RU/EN заголовка, скрытие ячейки и подавление её выбора, возврат видимости при отключении/переиспользовании. Не удаляет данные, модели, маршруты или функции аккаунта; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 102,
     "id": "RemoveVKPay",
     "group": "Интерфейс",
     "title": "Скрыть VK Pay",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "RemoveVKPay",
     "description_key": "RemoveVKPayDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный визуальный адаптер точного контроллера бокового меню и его UITableView: совпадение штатного RU/EN заголовка, скрытие ячейки и подавление её выбора, возврат видимости при отключении/переиспользовании. Не удаляет данные, модели, маршруты или функции аккаунта; возможны пустые места. iPhone не проверен."
   },
   {
     "index": 103,

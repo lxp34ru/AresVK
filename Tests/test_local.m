@@ -4,6 +4,7 @@
 #import "AresCategories.h"
 #import "AresDirectAudioPolicy.h"
 #import "AresCache.h"
+#import "AresVisibilityPolicy.h"
 #include <assert.h>
 void TestAudioExport(void);
 static NSData *J(NSString *s){return [s dataUsingEncoding:NSUTF8StringEncoding];}
@@ -52,6 +53,31 @@ int main(void){@autoreleasepool{
     for(NSString *s in @[@"https://example.test/a",@"http://example.test/a?q=1",@"https://notvk.com/"])assert(AresExternalWebURL(s));
     for(NSString *s in @[@"https://vk.com/id1",@"https://m.vk.ru/x",@"https://vk.com./x",@"https://oauth.vk.com/x",@"https://vk.cc/x",@"https://user@example.test/x",@"https://example.test:444/x",@"file:///tmp/x",@"javascript:alert(1)",@"https://example.test\\@vk.com"])assert(!AresExternalWebURL(s));
     puts("PASS: external links exclude VK domains, credentials and non-web schemes");
+    assert(AresVisibilityKeys(YES).count==10);assert(AresVisibilityKeys(NO).count==6);
+    assert([AresVisibilityKeyForTitle(@"Все",YES) isEqual:@"DiscNoMain"]);assert([AresVisibilityKeyForTitle(@"All",YES) isEqual:@"DiscNoMain"]);
+    assert([AresVisibilityKeyForTitle(@"Музыка",YES) isEqual:@"DiscNoAudios"]);assert([AresVisibilityKeyForTitle(@"Music",YES) isEqual:@"DiscNoAudios"]);
+    assert([AresVisibilityKeyForTitle(@"Клипы",YES) isEqual:@"DiscNoClips"]);assert([AresVisibilityKeyForTitle(@"Clips",YES) isEqual:@"DiscNoClips"]);
+    assert([AresVisibilityKeyForTitle(@"Игры",YES) isEqual:@"DiscNoGames"]);assert([AresVisibilityKeyForTitle(@"Games",YES) isEqual:@"DiscNoGames"]);
+    assert([AresVisibilityKeyForTitle(@"Товары",YES) isEqual:@"DiscNoGoods"]);assert([AresVisibilityKeyForTitle(@"Goods",YES) isEqual:@"DiscNoGoods"]);
+    assert([AresVisibilityKeyForTitle(@"Сообщества",YES) isEqual:@"DiscNoGroups"]);assert([AresVisibilityKeyForTitle(@"Communities",YES) isEqual:@"DiscNoGroups"]);
+    assert([AresVisibilityKeyForTitle(@"Сервисы",YES) isEqual:@"DiscNoMiniApps"]);assert([AresVisibilityKeyForTitle(@"Services",YES) isEqual:@"DiscNoMiniApps"]);
+    assert([AresVisibilityKeyForTitle(@"Новости",YES) isEqual:@"DiscNoNews"]);assert([AresVisibilityKeyForTitle(@"News",YES) isEqual:@"DiscNoNews"]);
+    assert([AresVisibilityKeyForTitle(@"Люди",YES) isEqual:@"DiscNoPeople"]);assert([AresVisibilityKeyForTitle(@"People",YES) isEqual:@"DiscNoPeople"]);
+    assert([AresVisibilityKeyForTitle(@"Видео",YES) isEqual:@"DiscNoVideos"]);assert([AresVisibilityKeyForTitle(@"Videos",YES) isEqual:@"DiscNoVideos"]);
+    assert([AresVisibilityKeyForTitle(@"Файлы",NO) isEqual:@"RemoveDocs"]);assert([AresVisibilityKeyForTitle(@"Files",NO) isEqual:@"RemoveDocs"]);
+    assert([AresVisibilityKeyForTitle(@"Закладки",NO) isEqual:@"RemoveFaves"]);assert([AresVisibilityKeyForTitle(@"Bookmarks",NO) isEqual:@"RemoveFaves"]);
+    assert([AresVisibilityKeyForTitle(@"Вход через QR-код",NO) isEqual:@"RemoveQrScan"]);assert([AresVisibilityKeyForTitle(@"Sign In With QR Code",NO) isEqual:@"RemoveQrScan"]);
+    assert([AresVisibilityKeyForTitle(@"Поддержка",NO) isEqual:@"RemoveSupport"]);assert([AresVisibilityKeyForTitle(@"Support",NO) isEqual:@"RemoveSupport"]);
+    assert([AresVisibilityKeyForTitle(@"VK ID",NO) isEqual:@"RemoveSecurity"]);assert([AresVisibilityKeyForTitle(@"VK ID",NO) isEqual:@"RemoveSecurity"]);
+    assert([AresVisibilityKeyForTitle(@"VK Pay",NO) isEqual:@"RemoveVKPay"]);assert([AresVisibilityKeyForTitle(@"VK Pay",NO) isEqual:@"RemoveVKPay"]);
+    assert(!AresVisibilityKeyForTitle(@"Музыка и видео",YES));
+    assert(!AresVisibilityKeyForTitle(@"VK ID",YES));
+    assert(!AresVisibilityKeyForTitle(@"Файлы",YES));
+    assert(!AresVisibilityKeyForTitle(nil,NO));
+    assert(!AresVisibilityMatchLabels(@[@"Музыка",@"Видео"],YES));
+    assert(!AresVisibilityMatchLabels(@[@"Файлы",@"Поддержка"],NO));
+    assert([AresVisibilityMatchLabels(@[@"Music",@"Музыка",@"12"],YES) isEqual:@"DiscNoAudios"]);
+    puts("PASS: exact localized search/menu mappings and ambiguous labels");
     TestAudioExport();
     for(NSString *s in @[@"https://example.test/a.mp3",@"https://example.test/a.M4A?x=1",@"https://example.test:443/music/a.flac"])assert(AresDirectAudioURL(s));
     for(NSString *s in @[@"http://example.test/a.mp3",@"https://example.test/a.m3u8",@"https://example.test/audio",@"https://user@example.test/a.mp3",@"https://example.test:444/a.mp3",@"https://example.test/a.mp3#fragment",@"file:///tmp/a.mp3",@"https://example.test/a.mp3\\x"])assert(!AresDirectAudioURL(s));
