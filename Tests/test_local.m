@@ -32,7 +32,7 @@ int main(void){@autoreleasepool{
     assert(![p setVisualFeature:@"AutoCheckCb" enabled:YES]);
     assert(![p setVisualFeature:@"NoMusicRestricts" enabled:YES]);
     [p setShowUnavailable:NO];
-    assert([p.visualFeatures isEqual:[NSSet setWithArray:@[@"FeedCopy",@"DiscNoAudios"]]]);
+    assert(([p.visualFeatures isEqual:[NSSet setWithArray:@[@"FeedCopy",@"DiscNoAudios"]]]));
     AresPreferences *reopened=[[AresPreferences alloc] initWithDefaults:ud];
     assert([reopened.visualFeatures isEqual:p.visualFeatures]);
     assert(![reopened.snapshot[@"showUnavailable"] boolValue]);
@@ -105,7 +105,7 @@ int main(void){@autoreleasepool{
     assert(!AresVisibilityKeyForTitle(nil,NO));
     assert(!AresVisibilityMatchLabels(@[@"Музыка",@"Видео"],YES));
     assert(!AresVisibilityMatchLabels(@[@"Файлы",@"Поддержка"],NO));
-    assert([AresVisibilityMatchLabels(@[@"Music",@"Музыка",@"12"],YES) isEqual:@"DiscNoAudios"]);
+    assert(([AresVisibilityMatchLabels(@[@"Music",@"Музыка",@"12"],YES) isEqual:@"DiscNoAudios"]));
     puts("PASS: exact localized search/menu mappings and ambiguous labels");
     assert(AresProfileImageURL(@"https://example.test/photo.jpg?size=original"));
     for(NSString *s in @[@"http://example.test/a.jpg",@"https://user@example.test/a.jpg",@"https://example.test:444/a.jpg",@"file:///a.jpg",@"https://example.test/a.jpg#fragment",@"https://example.test\\a.jpg"])assert(!AresProfileImageURL(s));
@@ -128,13 +128,13 @@ int main(void){@autoreleasepool{
     for(unsigned b=0;b<32;b++)assert(AresStartupMaySwitch(!!(b&1),!!(b&2),!!(b&4),!!(b&8),!!(b&16))==(b==31));
     extern NSArray *AresVisibleTabIDs(NSArray *,NSSet *,NSString *);
     NSArray *tabs=@[@"feed",@"messages",@"music",@"profile"];
-    assert([AresVisibleTabIDs(tabs,[NSSet setWithObject:@"music"],@"messages") isEqual:@[@"feed",@"messages",@"profile"]]);
+    assert(([AresVisibleTabIDs(tabs,[NSSet setWithObject:@"music"],@"messages") isEqual:@[@"feed",@"messages",@"profile"]]));
     assert(!AresVisibleTabIDs(tabs,[NSSet setWithObject:@"messages"],@"messages"));
     assert(!AresVisibleTabIDs(tabs,[NSSet setWithObject:@"unknown"],@"messages"));
     assert(!AresVisibleTabIDs(@[@"feed",@"feed"],[NSSet set],@"feed"));
     assert(!AresVisibleTabIDs(tabs,[NSSet set],@"unknown"));
     assert(!AresVisibleTabIDs(@[@"a",@"b",@"c",@"d",@"e",@"f",@"g"],[NSSet set],@"a"));
-    assert([AresVisibleTabIDs(@[@"feed"],[NSSet set],@"feed") isEqual:@[@"feed"]]);
+    assert(([AresVisibleTabIDs(@[@"feed"],[NSSet set],@"feed") isEqual:@[@"feed"]]));
     puts("PASS: native tab identity, badge reset/hide text, startup and visible-tab selection guards");
     TestAudioExport();
     for(NSString *s in @[@"https://example.test/a.mp3",@"https://example.test/a.M4A?x=1",@"https://example.test:443/music/a.flac"])assert(AresDirectAudioURL(s));
