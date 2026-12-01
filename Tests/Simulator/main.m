@@ -13,6 +13,7 @@
 #include <dlfcn.h>
 
 void TestRuntimePolicy(void);
+NSDictionary *RunAccountlessFixture(UIViewController *parent,NSString *launchID);
 // Deliberately similar class name inside a DIFFERENT bundle. The production guard
 // must reject it even with an otherwise matching method signature.
 @interface VKMMainController:UIViewController
@@ -177,7 +178,10 @@ static void RunUIKit(UIViewController *controller){
         TestRuntimePolicy();RunGuards();RunHookLifecycle();
         UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
         RunUIKit(root);
-        NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":NSUUID.UUID.UUIDString,
+        NSString *launchID=NSUUID.UUID.UUIDString;
+        NSDictionary *accountless=RunAccountlessFixture(root,launchID);
+        NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":launchID,
+          @"accountless":accountless,
           @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha"]};
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
         NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;

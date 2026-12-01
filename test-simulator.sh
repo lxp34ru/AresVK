@@ -49,9 +49,10 @@ cp Tests/Simulator/Info.plist "$APP/Info.plist"
 sh build-library.sh iphonesimulator "$ARCH-apple-ios17.6-simulator" "$APP/Frameworks/AresVK.dylib"
 xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios17.6-simulator" -isysroot "$SDK" \
     -fobjc-arc -Wall -Wextra -Wno-unused-parameter -ISources \
-    -framework Foundation -framework UIKit -framework CoreGraphics \
+    -framework Foundation -framework UIKit -framework CoreGraphics -framework ImageIO \
     "$APP/Frameworks/AresVK.dylib" -Wl,-rpath,@executable_path/Frameworks \
-    Tests/test_runtime_policy.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
+    Tests/test_runtime_policy.m Tests/test_photo_policy.m Tests/test_audio_export.m \
+    Tests/Simulator/Accountless.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
 xcrun otool -L "$APP/AresVKFixture"
 codesign --force --sign - "$APP/Frameworks/AresVK.dylib"
 codesign --force --sign - "$APP"
@@ -63,7 +64,7 @@ DATA=$(xcrun simctl get_app_container "$DEVICE" org.aresvk.fixture data)
 RESULT="$DATA/Documents/ares-test-result.json"
 run_fixture(){
     rm -f "$RESULT"
-    xcrun simctl launch "$DEVICE" org.aresvk.fixture
+    xcrun simctl launch "$DEVICE" org.aresvk.fixture "--ares-fixture-phase=$1"
     i=0
     while [ ! -f "$RESULT" ] && [ "$i" -lt 60 ]; do
         sleep 1
@@ -86,5 +87,16 @@ for r in reports:
     assert r["result"]=="PASS" and len(r["tests"])==11
     uuid.UUID(r["launch_id"])
 assert reports[0]["launch_id"]!=reports[1]["launch_id"]
-print(json.dumps({"result":"PASS","scope":"isolated dylib fixture; two fresh process launches","runs":reports},ensure_ascii=False,indent=2))
+expected_cases={"public UIKit tab projection and selection","invalid layout leaves fixture unchanged",
+                "cross-process local layout persistence","synthetic HTTP and retry policy",
+                "generated PNG validation and batch limits","generated WAV staging and cleanup"}
+for r,phase,state in zip(reports,("first","relaunch"),("saved","restored_and_reset")):
+    assert r["scope"]=="isolated iOS simulator fixture; NOT Hvosty"
+    a=r["accountless"]
+    assert a["phase"]==phase and a["layout_state"]==state
+    assert a["account_used"] is False and a["vk_network_used"] is False
+    assert len(a["cases"])==len(expected_cases) and set(a["cases"])==expected_cases
+assert reports[0]["accountless"]["previous_launch_id"] is None
+assert reports[1]["accountless"]["previous_launch_id"]==reports[0]["launch_id"]
+print(json.dumps({"result":"PASS","scope":"isolated dylib fixture; two fresh process launches with verified persistence","runs":reports},ensure_ascii=False,indent=2))
 PY
