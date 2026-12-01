@@ -17,3 +17,19 @@ NSString *AresBadgeText(id value){
 BOOL AresStartupMaySwitch(BOOL defaultSelected,BOOL noModal,BOOL atRoot,BOOL distinctTarget,BOOL nativeAllows){
     return defaultSelected && noModal && atRoot && distinctTarget && nativeAllows;
 }
+
+NSArray<NSString *> *AresVisibleTabIDs(NSArray *source,NSSet *hidden,NSString *selected){
+    if(![source isKindOfClass:NSArray.class] || ![hidden isKindOfClass:NSSet.class] ||
+       source.count<1 || source.count>12 || !AresTabIdentifier(selected))return nil;
+    NSMutableSet *seen=[NSMutableSet set];
+    NSMutableArray *out=[NSMutableArray array];
+    for(id item in source){
+        NSString *identifier=AresTabIdentifier(item);
+        if(!identifier || [seen containsObject:identifier])return nil;
+        [seen addObject:identifier];
+        if(![hidden containsObject:identifier])[out addObject:identifier];
+    }
+    if(![hidden isSubsetOfSet:seen] || ![seen containsObject:selected] ||
+       [hidden containsObject:selected] || !out.count || out.count>6)return nil;
+    return [out copy];
+}

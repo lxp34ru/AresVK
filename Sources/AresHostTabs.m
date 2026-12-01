@@ -11,12 +11,16 @@ static NSString *const StartupKey=@"AresVK.StartupTab.v1";
 static NSString *const BadgeKey=@"AresVK.MsgBadge.v1";
 static IMP hooks[2];
 static BOOL quarantined[2],startupAttempted,busy;
-static int Kind(NSString *key){return [key isEqualToString:@"StartupTab"]?0:[key isEqualToString:@"MsgBadge"]?1:-1;}
+static AresStatus CustomStatus(void);
+static void PresentCustomization(UIViewController *presenter,UIViewController *main);
+static void ResetCustomization(void);
+static int Kind(NSString *key){return [key isEqualToString:@"StartupTab"]?0:[key isEqualToString:@"MsgBadge"]?1:[key isEqualToString:@"ActiveTabs"]?2:-1;}
 BOOL AresHostTabSetting(NSString *key){return Kind(key)>=0;}
 static BOOL Exact(id obj,NSString *name){return obj && object_getClass(obj)==objc_lookUpClass(name.UTF8String);}
 static AresStatus Own(NSString *cls,NSString *sel,NSString *abi,Class base,Method *out){return AresOwnMethod(cls,sel,abi,base,out);}
 static AresStatus Check(int kind,Method *out){
     if(kind<0)return ARES_UNIMPLEMENTED;
+    if(kind==2)return CustomStatus();
     if(!NSThread.isMainThread)return ARES_INIT_FAILED;
     if(quarantined[kind])return ARES_QUARANTINED;
     if(!AresVerifiedHost())return ARES_HOST_CHANGED;
@@ -86,7 +90,7 @@ static NSArray<AresTabChoice *> *Choices(UIViewController *main){
         UIViewController *match=nil;
         for(id c in controllers){
             if(![c isKindOfClass:UIViewController.class])return @[];
-            if(c==root || RootOf(c)==root || RootOf(c)==RootOf(root)){
+            if(c==root || RootOf(c)==root || (RootOf(root) && RootOf(c)==RootOf(root))){
                 if(match)return @[];match=c;
             }
         }
@@ -185,7 +189,10 @@ static void ApplyBadge(UIViewController *main){
     if(busy || !NSThread.isMainThread || !Exact(main,Main) || !main.viewIfLoaded.window)return;
     NSString *pref=AresBadgeText([NSUserDefaults.standardUserDefaults objectForKey:BadgeKey]);
     if(!pref.length || Check(1,NULL)!=ARES_READY){RestoreBadges();return;}
-    id item=DialogItem(main);if(!item)return;
+    id item=DialogItem(main);if(!item){RestoreBadges();return;}
+    // If a native rebuild replaced the message item, restore the previous item only
+    // if our own value is still present. Never leave custom text on a reused tab.
+    if(badgeStates.count && ![badgeStates objectForKey:item])RestoreBadges();
     NSString *current=nil;if(!ReadBadge(item,&current))return;
     NSString *desired=[pref isEqualToString:@" "]?nil:pref;
     busy=YES;
@@ -225,6 +232,7 @@ void AresPresentHostTabSetting(NSString *key,UIViewController *p){
     if(kind<0 || Check(kind,NULL)!=ARES_READY || !p.viewIfLoaded.window || p.presentedViewController)return;
     UIViewController *main=FindMain(p);
     if(!main){Explain(p,@"Настройки вкладок",@"Не удалось определить штатную нижнюю панель ВК.");return;}
+    if(kind==2){PresentCustomization(p,main);return;}
     __weak UIViewController *weak=p;__weak UIViewController *weakMain=main;
     if(kind==0){
         NSArray<AresTabChoice *> *choices=Choices(main);
@@ -269,5 +277,156 @@ void AresRestoreHostTabSettings(void){
 void AresResetHostTabSettings(void){
     if(!NSThread.isMainThread)return;
     [NSUserDefaults.standardUserDefaults removeObjectForKey:StartupKey];[NSUserDefaults.standardUserDefaults removeObjectForKey:BadgeKey];
-    startupAttempted=YES;RestoreBadges();
+    startupAttempted=YES;RestoreBadges();ResetCustomization();
+}
+
+
+// Native current-items customization, explicitly requested by the user.
+// No inferred item classes, no replacement of account or navigation data.
+static IMP customHook,customOriginal;
+static SEL customSelector;
+static BOOL customBusy,customQuarantine;
+static __weak UIViewController *customMain;
+static NSArray *customSource,*customApplied;
+static NSSet<NSString *> *customHidden;
+static void InvalidateCustomization(void){
+    customMain=nil;customSource=nil;customApplied=nil;customHidden=nil;
+}
+static BOOL SameItems(id a,id b){
+    if(![a isKindOfClass:NSArray.class] || ![b isKindOfClass:NSArray.class] || [a count]!=[b count])return NO;
+    for(NSUInteger i=0;i<[a count];i++)if([a objectAtIndex:i]!=[b objectAtIndex:i])return NO;
+    return YES;
+}
+static AresStatus CustomStatus(void){
+    if(!NSThread.isMainThread)return ARES_INIT_FAILED;
+    if(customQuarantine)return ARES_QUARANTINED;
+    Method m=NULL;AresStatus s=Own(Main,@"setItems:animated:",@"v28@0:8@16B24",UIViewController.class,&m);
+    if(s!=ARES_READY)return s;
+    if(customHook && method_getImplementation(m)!=customHook)return ARES_QUARANTINED;
+    for(NSString *sel in @[@"currentItems",@"selectedViewController",@"viewControllers"]){
+        s=Own(Main,sel,@"@16@0:8",UIViewController.class,NULL);if(s!=ARES_READY)return s;
+    }
+    for(NSString *sel in @[@"item",@"controller"]){s=Own(Item,sel,@"@16@0:8",NSObject.class,NULL);if(s!=ARES_READY)return s;}
+    s=Own(Item,@"isStub",@"B16@0:8",NSObject.class,NULL);if(s!=ARES_READY)return s;
+    for(NSString *sel in @[@"root",@"statName"]){s=Own(Controller,sel,@"@16@0:8",NSObject.class,NULL);if(s!=ARES_READY)return s;}
+    return Own(Controller,@"isStub",@"B16@0:8",NSObject.class,NULL);
+}
+static NSArray<AresTabChoice *> *SourceChoices(NSArray *source){
+    if(![source isKindOfClass:NSArray.class] || !source.count || source.count>6)return @[];
+    NSMutableArray *out=[NSMutableArray array];NSMutableSet *identities=[NSMutableSet set],*roots=[NSMutableSet set];
+    for(id item in source){
+        if(!Exact(item,Item) || IsStub(item,Item))return @[];
+        id wrapper=Get(item,Item,@"controller",NSObject.class);
+        if(!Exact(wrapper,Controller) || IsStub(wrapper,Controller))return @[];
+        id root=Get(wrapper,Controller,@"root",NSObject.class);
+        if(![root isKindOfClass:UIViewController.class])return @[];
+        UIViewController *r=RootOf(root);if(!r)return @[];
+        NSString *identifier=AresTabIdentifier(Get(wrapper,Controller,@"statName",NSObject.class));
+        NSString *title=TitleOf(Get(item,Item,@"item",NSObject.class),r);
+        NSValue *identity=[NSValue valueWithNonretainedObject:r];
+        if(!identifier || !title || [identities containsObject:identifier] || [roots containsObject:identity])return @[];
+        [identities addObject:identifier];[roots addObject:identity];
+        AresTabChoice *choice=[AresTabChoice new];choice.identifier=identifier;choice.title=title;choice.root=r;choice.item=item;
+        [out addObject:choice];
+    }
+    return out;
+}
+static NSString *SelectedID(UIViewController *main,NSArray<AresTabChoice *> *choices){
+    id selected=Get(main,Main,@"selectedViewController",UIViewController.class);
+    if(![selected isKindOfClass:UIViewController.class])return nil;
+    UIViewController *root=RootOf(selected);if(!root)return nil;
+    NSString *found=nil;
+    for(AresTabChoice *choice in choices)if(choice.root==root){
+        if(found)return nil;found=choice.identifier;
+    }
+    return found;
+}
+static AresStatus InstallCustomization(void){
+    AresStatus s=CustomStatus();if(s!=ARES_READY)return s;
+    if(customHook)return ARES_READY;
+    Method m=NULL;s=Own(Main,@"setItems:animated:",@"v28@0:8@16B24",UIViewController.class,&m);
+    if(s!=ARES_READY)return s;
+    IMP previous=method_getImplementation(m);SEL selector=method_getName(m);if(!previous)return ARES_INIT_FAILED;
+    IMP hook=imp_implementationWithBlock(^void(UIViewController *main,id items,BOOL animated){
+        // Native rebuilds own their state. Drop our snapshot BEFORE a native change;
+        // never reuse old account/controller objects across a host rebuild.
+        if(NSThread.isMainThread && !customBusy && customMain==main)InvalidateCustomization();
+        ((void(*)(id,SEL,id,BOOL))previous)(main,selector,items,animated);
+    });
+    if(!hook)return ARES_INIT_FAILED;
+    if(!AresInstallIMP(m,previous,hook)){imp_removeBlock(hook);customQuarantine=YES;return ARES_QUARANTINED;}
+    customOriginal=previous;customSelector=selector;customHook=hook;return ARES_READY;
+}
+static BOOL ApplyCustomization(UIViewController *main,NSArray *source,NSArray *expected,NSSet<NSString *> *hidden){
+    if(!NSThread.isMainThread || customBusy || !main.viewIfLoaded.window || main.isBeingDismissed ||
+       main.transitionCoordinator || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive ||
+       InstallCustomization()!=ARES_READY || !SameItems(Get(main,Main,@"currentItems",UIViewController.class),expected))return NO;
+    NSArray<AresTabChoice *> *choices=SourceChoices(source);
+    if(choices.count!=source.count)return NO;
+    NSArray *ids=[choices valueForKey:@"identifier"];
+    NSString *selected=SelectedID(main,choices);
+    NSArray *visible=AresVisibleTabIDs(ids,hidden,selected);
+    if(!visible)return NO;
+    NSMutableArray *newItems=[NSMutableArray arrayWithCapacity:visible.count];
+    for(AresTabChoice *c in choices)if([visible containsObject:c.identifier])[newItems addObject:c.item];
+    if(newItems.count!=visible.count)return NO;
+    customBusy=YES;
+    ((void(*)(id,SEL,id,BOOL))customOriginal)(main,customSelector,[newItems copy],NO);
+    customBusy=NO;
+    id actual=Get(main,Main,@"currentItems",UIViewController.class);
+    // If the host normalized/rebuilt these objects, do not attempt a second
+    // mutation based on an unverified array. The native state remains authoritative.
+    if(!SameItems(actual,newItems)){InvalidateCustomization();return NO;}
+    if(!hidden.count){InvalidateCustomization();return YES;}
+    customMain=main;customSource=[source copy];customApplied=[actual copy];customHidden=[hidden copy];return YES;
+}
+static void PresentCustomization(UIViewController *p,UIViewController *main){
+    if(!p.viewIfLoaded.window || p.presentedViewController || CustomStatus()!=ARES_READY)return;
+    id current=Get(main,Main,@"currentItems",UIViewController.class);
+    if(customMain!=main || !SameItems(current,customApplied))InvalidateCustomization();
+    NSArray *source=customSource?:current;
+    NSArray<AresTabChoice *> *choices=SourceChoices(source);
+    NSString *selected=SelectedID(main,choices);
+    if(!selected || !choices.count || choices.count>6){Explain(p,@"Отображаемые вкладки",@"Не удалось подтвердить штатный список вкладок.");return;}
+    NSArray *expected=[current copy];NSSet *hidden=customHidden?:[NSSet set];
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Отображаемые вкладки" message:@"Выберите вкладку, чтобы скрыть или вернуть её. Текущая вкладка остаётся доступной. Изменения действуют до штатной перестройки панели или перезапуска." preferredStyle:UIAlertControllerStyleAlert];
+    __weak UIViewController *wp=p,*wm=main;
+    for(AresTabChoice *choice in choices){
+        NSString *identifier=choice.identifier;BOOL isHidden=[hidden containsObject:identifier];
+        if([identifier isEqualToString:selected])continue;
+        NSString *title=[NSString stringWithFormat:@"%@: %@",isHidden?@"Показать":@"Скрыть",choice.title];
+        [a addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
+            NSMutableSet *next=[hidden mutableCopy];if(isHidden)[next removeObject:identifier];else [next addObject:identifier];
+            dispatch_async(dispatch_get_main_queue(),^{
+                UIViewController *target=wm;
+                BOOL ok=target && ApplyCustomization(target,source,expected,next);
+                if(!ok)dispatch_after(dispatch_time(DISPATCH_TIME_NOW,350*NSEC_PER_MSEC),dispatch_get_main_queue(),^{Explain(wp,@"Вкладки",@"Штатная панель изменилась или не поддержала настройку.");});
+            });
+        }]];
+    }
+    if(hidden.count)[a addAction:[UIAlertAction actionWithTitle:@"Показать все" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
+        dispatch_async(dispatch_get_main_queue(),^{if(wm)ApplyCustomization(wm,source,expected,[NSSet set]);});
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Готово" style:UIAlertActionStyleCancel handler:nil]];
+    [p presentViewController:a animated:YES completion:nil];
+}
+static void ResetCustomization(void){
+    if(customMain && customSource && customApplied && CustomStatus()==ARES_READY)
+        ApplyCustomization(customMain,customSource,customApplied,[NSSet set]);
+    InvalidateCustomization();
+}
+static BOOL ContainsCustomizeAction(UIMenu *menu,NSUInteger depth){
+    if(depth>12)return YES;
+    for(UIMenuElement *item in menu.children){
+        if([item isKindOfClass:UIAction.class] && [((UIAction *)item).identifier isEqualToString:@"AresVK.CustomizeTabs"])return YES;
+        if([item isKindOfClass:UIMenu.class] && ContainsCustomizeAction((UIMenu *)item,depth+1))return YES;
+    }
+    return NO;
+}
+UIMenu *AresAppendTabCustomizationMenu(UIMenu *menu){
+    if(![menu isKindOfClass:UIMenu.class] || CustomStatus()!=ARES_READY || ContainsCustomizeAction(menu,0))return menu;
+    UIAction *a=[UIAction actionWithTitle:@"Настроить нижнее меню" image:[UIImage systemImageNamed:@"rectangle.split.3x1"] identifier:@"AresVK.CustomizeTabs" handler:^(UIAction *action){
+        dispatch_async(dispatch_get_main_queue(),^{UIViewController *p=AresVisiblePresenter();if(p)AresPresentHostTabSetting(@"ActiveTabs",p);});
+    }];
+    return [menu menuByReplacingChildren:[menu.children arrayByAddingObject:a]];
 }

@@ -98,7 +98,16 @@ int main(void){@autoreleasepool{
     assert([AresBadgeText(@"99+") isEqual:@"99+"]);assert([AresBadgeText(@"⭐") isEqual:@"⭐"]);
     for(id value in @[@"  ",@"\n",@42,@"12345678901234567"])assert(!AresBadgeText(value));
     for(unsigned b=0;b<32;b++)assert(AresStartupMaySwitch(!!(b&1),!!(b&2),!!(b&4),!!(b&8),!!(b&16))==(b==31));
-    puts("PASS: native tab identity, badge reset/hide text, startup selection guards");
+    extern NSArray *AresVisibleTabIDs(NSArray *,NSSet *,NSString *);
+    NSArray *tabs=@[@"feed",@"messages",@"music",@"profile"];
+    assert([AresVisibleTabIDs(tabs,[NSSet setWithObject:@"music"],@"messages") isEqual:@[@"feed",@"messages",@"profile"]]);
+    assert(!AresVisibleTabIDs(tabs,[NSSet setWithObject:@"messages"],@"messages"));
+    assert(!AresVisibleTabIDs(tabs,[NSSet setWithObject:@"unknown"],@"messages"));
+    assert(!AresVisibleTabIDs(@[@"feed",@"feed"],[NSSet set],@"feed"));
+    assert(!AresVisibleTabIDs(tabs,[NSSet set],@"unknown"));
+    assert(!AresVisibleTabIDs(@[@"a",@"b",@"c",@"d",@"e",@"f",@"g"],[NSSet set],@"a"));
+    assert([AresVisibleTabIDs(@[@"feed"],[NSSet set],@"feed") isEqual:@[@"feed"]]);
+    puts("PASS: native tab identity, badge reset/hide text, startup and visible-tab selection guards");
     TestAudioExport();
     for(NSString *s in @[@"https://example.test/a.mp3",@"https://example.test/a.M4A?x=1",@"https://example.test:443/music/a.flac"])assert(AresDirectAudioURL(s));
     for(NSString *s in @[@"http://example.test/a.mp3",@"https://example.test/a.m3u8",@"https://example.test/audio",@"https://user@example.test/a.mp3",@"https://example.test:444/a.mp3",@"https://example.test/a.mp3#fragment",@"file:///tmp/a.mp3",@"https://example.test/a.mp3\\x"])assert(!AresDirectAudioURL(s));

@@ -52,6 +52,7 @@ static void RunGuards(void){
         RequireInactive(AresRequestHostFeed(key,YES));
     for(NSString *key in @[@"ProfilePic",@"ProfileInfo",@"ShowPlatform"])
         RequireInactive(AresRequestHostProfile(key,YES));
+    assert(AresHostTabStatus(@"ActiveTabs")!=ARES_READY);AresInstallSharedTabContext();
     assert(AresHostTabStatus(@"StartupTab")!=ARES_READY);assert(AresHostTabStatus(@"MsgBadge")!=ARES_READY);
     assert(AresSettingsEntryStatus()!=ARES_READY);
     assert(method_getImplementation(before)==original);

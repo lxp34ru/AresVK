@@ -87,8 +87,9 @@ static BOOL HasAction(UIMenu *menu){
     return NO;
 }
 static id AppendAction(id result){
-    if(!NSThread.isMainThread || !AresHostLinksEnabled(@"AddCbAction") || ![result isKindOfClass:UIMenu.class])return result;
-    UIMenu *menu=result;if(HasAction(menu))return menu;
+    if(!NSThread.isMainThread || ![result isKindOfClass:UIMenu.class])return result;
+    UIMenu *menu=AresAppendTabCustomizationMenu(result);
+    if(!AresHostLinksEnabled(@"AddCbAction") || HasAction(menu))return menu;
     UIAction *a=[UIAction actionWithTitle:@"Открыть ссылку из буфера" image:[UIImage systemImageNamed:@"link"] identifier:@"AresVK.OpenClipboard" handler:^(UIAction *action){
         dispatch_async(dispatch_get_main_queue(),^{OpenClipboard();});
     }];
@@ -147,4 +148,12 @@ AresState AresRequestHostLinks(NSString *key,BOOL on){
 void AresRestoreAutoClipboardCheck(void){
     if(!NSThread.isMainThread)return;
     if([NSUserDefaults.standardUserDefaults boolForKey:AutoKey])AresRequestHostLinks(@"AutoCheckCb",YES);
+}
+
+void AresInstallSharedTabContext(void){
+    if(!NSThread.isMainThread || !AresVerifiedHost() || AresHostTabStatus(@"ActiveTabs")!=ARES_READY || Status(0)!=ARES_READY)return;
+    // Share existing native tab-menu routes. No clipboard opt-in is changed.
+    for(NSUInteger i=0;i<routeCount;i++)if(routes[i].feature==0){
+        if(Install(&routes[i])!=ARES_READY){quarantine[0]=YES;enabled[0]=NO;return;}
+    }
 }

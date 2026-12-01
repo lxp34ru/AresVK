@@ -55,3 +55,6 @@ Rechecked original FeedCopyDesc (copy post description by long press), Redesigne
 
 ## StartupTab / MsgBadge
 Original StartupTab is a tab choice; original BadgeTip explicitly says one space hides the badge. AresVK now provides a persisted native choice and a badge text field (empty resets, one space hides). Stable native statName and actual current controller identity are required; unknown layouts are left untouched. No new tabs, navigation or unread-count modifications. ActiveTabs and InactiveTabs remain planned until the native customization contract is verified.
+
+## ActiveTabs / InactiveTabs
+The original strings specify displayed/hidden tabs, at least one, up to six, and a long-press action «Настроить нижнее меню». AresVK adds that action to the shared existing tab UIMenu route and uses native setItems:animated: for exact current items. The current selected tab cannot be removed. Hidden items can be returned within the same native composition; reorder and persistence remain unfinished. No standalone duplicate settings switch is created for InactiveTabs.
