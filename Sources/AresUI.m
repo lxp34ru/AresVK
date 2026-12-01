@@ -18,10 +18,17 @@ static NSString *Reason(AresStatus s) { return [NSString stringWithUTF8String:Ar
 static BOOL IsCall(NSUInteger i){return [catalog[i].key isEqualToString:@"AudCallConfirmation"] || [catalog[i].key isEqualToString:@"VidCallConfirmation"];}
 static BOOL VideoCall(NSUInteger i){return [catalog[i].key isEqualToString:@"VidCallConfirmation"];}
 static BOOL IsVisibility(NSUInteger i){return [catalog[i].key isEqualToString:@"HideChatBanner"] || [catalog[i].key isEqualToString:@"NoDiscoverStories"];}
-static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i);}
-static AresStatus Status(NSUInteger i){return IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):catalog[i].status;}
-static BOOL Enabled(NSUInteger i){return IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):NO;}
-static AresState Request(NSUInteger i,BOOL on){return IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):AresRequest(Status(i),on);}
+static BOOL IsPlayerGesture(NSUInteger i){return [catalog[i].key isEqualToString:@"PauseGesture"];}
+static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i);}
+static BOOL IsContextEntry(NSUInteger i){
+    static NSSet<NSString *> *keys;static dispatch_once_t once;
+    dispatch_once(&once,^{keys=[NSSet setWithArray:@[
+#include "AresContextEntries.inc"
+    ]];});return [keys containsObject:catalog[i].key];
+}
+static AresStatus Status(NSUInteger i){return IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureStatus():catalog[i].status;}
+static BOOL Enabled(NSUInteger i){return IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureEnabled():NO;}
+static AresState Request(NSUInteger i,BOOL on){return IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):IsPlayerGesture(i)?AresRequestPlayerGesture(on):AresRequest(Status(i),on);}
 @interface AresPanel : UITableViewController <UIDocumentPickerDelegate>
 @property(nonatomic,strong) NSArray<NSString *> *groups;
 @property(nonatomic,strong) NSArray<NSArray<NSNumber *> *> *rows;
@@ -51,6 +58,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsCall(i)?AresRequestCall(
     BOOL show=[self.preferences.snapshot[@"showUnavailable"] boolValue];
     NSMutableDictionary *map=[NSMutableDictionary dictionary];
     for(NSUInteger i=0;i<catalogCount;i++){
+        if(IsContextEntry(i))continue;
         if(!show && Status(i)!=ARES_READY)continue;
         NSString *g=catalog[i].group;if(!map[g])map[g]=[NSMutableArray array];[map[g] addObject:@(i)];
     }
@@ -99,7 +107,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsCall(i)?AresRequestCall(
     if(!cell)cell=[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"ares"];
     AresStatus s=Status(i);cell.textLabel.text=catalog[i].title;cell.textLabel.numberOfLines=0;
     cell.textLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleBody];cell.textLabel.adjustsFontForContentSizeCategory=YES;
-    cell.detailTextLabel.text=s==ARES_READY?(IsVisibility(i)?@"После открытия экрана · тест":IsCall(i)?@"Экспериментальная функция":nil):Reason(s);
+    cell.detailTextLabel.text=s==ARES_READY?((IsVisibility(i)||IsPlayerGesture(i))?@"После открытия экрана · тест":IsCall(i)?@"Экспериментальная функция":nil):Reason(s);
     cell.detailTextLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];cell.detailTextLabel.adjustsFontForContentSizeCategory=YES;
     cell.detailTextLabel.numberOfLines=0;cell.detailTextLabel.textColor=UIColor.secondaryLabelColor;
     cell.accessoryView=nil;cell.accessoryType=UITableViewCellAccessoryNone;

@@ -14,3 +14,10 @@ for r in rows:
     if r['state']=='restricted':
         assert re.search(r'^\{\s*@"'+re.escape(r['id'])+r'".*ARES_RESTRICTED',catalog,re.M)
 print('PASS: 122 inventory entries, unique IDs, CSV/JSON/catalog agreement, exclusions and restrictions')
+
+context=(root/'Sources/AresContextEntries.inc').read_text()
+context_ids=re.findall(r'@"([^"]+)"',context)
+assert len(context_ids)==len(set(context_ids))==20
+assert set(context_ids)<=set(visible)
+assert all(next(r for r in rows if r['id']==i)['state']=='planned' for i in context_ids)
+print('PASS: contextual actions remain in inventory without duplicate settings switches')

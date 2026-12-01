@@ -30,3 +30,6 @@ The main binary extracted from the source IPA has the same SHA256 as the inspect
 | _TtC17GRAspenAlderOcean19StoriesDiscoverView | hideWithAnimated:animateCompletion: | v28@0:8B16@?20 |
 
 The new adapters are experimental and opt-in per session. A call action is not executed when a requested confirmation cannot be presented. Visibility adapters call the host first and only affect UIView visibility; no modification of data-source indices, important banners, access controls, or layout sizes. Possible blank space is a known limitation. Static metadata and CI compilation do not establish device behavior. The native audio action availability provider was identified but must not be forced to return available: no music-download adapter is enabled.
+
+## Media browser gesture
+Main executable metadata: _TtC8EDFalcon26MediaBrowserPlayerControls declares layoutSubviews and handlePlayPauseButton with ABI v16@0:8. The runtime verifies both and the UIView superclass. The adapter installs a two-finger tap recognizer only in this media browser, calls the existing player action, and removes its recognizers when switched off. It does not implement the gesture in the separate music player. Device behavior remains unverified.

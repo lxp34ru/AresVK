@@ -97,5 +97,5 @@ AresState AresRequestVisibility(NSString *feature,BOOL enable){
 }
 void AresResetHostFeatures(void){
     AresRequestCall(NO,NO);AresRequestCall(YES,NO);
-    AresRequestVisibility(@"HideChatBanner",NO);AresRequestVisibility(@"NoDiscoverStories",NO);
+    AresRequestVisibility(@"HideChatBanner",NO);AresRequestVisibility(@"NoDiscoverStories",NO);AresRequestPlayerGesture(NO);
 }

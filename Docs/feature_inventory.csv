@@ -10,8 +10,8 @@ index,id,group,title,state,source_key,description_key,note
 8,ClearCache,Общие,Очистить кеш,planned,ClearCache,,Не реализовано; требуется отдельный адаптер и тест
 9,ClipsAudioDownload,Медиа,Загрузка аудио,planned,ClipsAudioDownload,ClipsAudioDownloadDesc,Не реализовано; требуется отдельный адаптер и тест
 10,ClipsDownload,Медиа,Загрузка клипов,planned,ClipsDownload,ClipsDownloadDesc,Не реализовано; требуется отдельный адаптер и тест
-11,CopyLink,Общие,Ссылка,planned,CopyLink,,Не реализовано; требуется отдельный адаптер и тест
-12,CopyRepostsText,Лента,Скопировать текст репоста,planned,CopyRepostsText,,Не реализовано; требуется отдельный адаптер и тест
+11,CopyLink,Общие,Ссылка,planned,CopyLink,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: AddCbAction.
+12,CopyRepostsText,Лента,Скопировать текст репоста,planned,CopyRepostsText,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: FeedCopy.
 13,Developer,Прочее,Разработчик,excluded,Developer,,Исключено по запросу
 14,DisableMarusya,Приватность,Отключить Марусю,planned,DisableMarusya,DisableMarusyaDesc,Не реализовано; требуется отдельный адаптер и тест
 15,DisableSwipeToCam,Интерфейс,Отключить жест влево,planned,DisableSwipeToCam,DisableSwipeToCamDesc,Не реализовано; требуется отдельный адаптер и тест
@@ -27,16 +27,16 @@ index,id,group,title,state,source_key,description_key,note
 25,DiscNoPeople,Поиск,Скрыть «Люди»,planned,DiscNoPeople,DiscNoPeopleDesc,Не реализовано; требуется отдельный адаптер и тест
 26,DiscNoVideos,Поиск,Скрыть «Видео»,planned,DiscNoVideos,DiscNoVideosDesc,Не реализовано; требуется отдельный адаптер и тест
 27,Donate,Прочее,Поддержать копейкой,excluded,Donate,,Исключено по запросу
-28,DownloadAllImages,Медиа,Скачать все фото,planned,DownloadAllImages,,Не реализовано; требуется отдельный адаптер и тест
-29,DownloadAllStories,Медиа,Скачать все истории,planned,DownloadAllStories,,Не реализовано; требуется отдельный адаптер и тест
-30,DownloadAudio,Медиа,Скачать аудио,planned,DownloadAudio,,Не реализовано; требуется отдельный адаптер и тест
-31,DownloadChapter,Медиа,Скачать эпизод,planned,DownloadChapter,,Не реализовано; требуется отдельный адаптер и тест
-32,DownloadClip,Медиа,Скачать клип,planned,DownloadClip,,Не реализовано; требуется отдельный адаптер и тест
-33,DownloadImage,Медиа,Скачать фото,planned,DownloadImage,,Не реализовано; требуется отдельный адаптер и тест
+28,DownloadAllImages,Медиа,Скачать все фото,planned,DownloadAllImages,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: FeedDownload.
+29,DownloadAllStories,Медиа,Скачать все истории,planned,DownloadAllStories,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: DownloadStories.
+30,DownloadAudio,Медиа,Скачать аудио,planned,DownloadAudio,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: MusicDownload.
+31,DownloadChapter,Медиа,Скачать эпизод,planned,DownloadChapter,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: VideoDownload.
+32,DownloadClip,Медиа,Скачать клип,planned,DownloadClip,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: ClipsDownload.
+33,DownloadImage,Медиа,Скачать фото,planned,DownloadImage,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: FeedDownload.
 34,DownloadStories,Медиа,Загрузка историй,planned,DownloadStories,DownloadStoriesDesc,Не реализовано; требуется отдельный адаптер и тест
-35,DownloadStory,Медиа,Скачать историю,planned,DownloadStory,,Не реализовано; требуется отдельный адаптер и тест
+35,DownloadStory,Медиа,Скачать историю,planned,DownloadStory,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: DownloadStories.
 36,DownloadViaChips,Музыка,Кнопка загрузки в плеере,planned,DownloadViaChips,DownloadViaChipsDesc,Не реализовано; требуется отдельный адаптер и тест
-37,DownloadVideo,Медиа,Скачать видео,planned,DownloadVideo,,Не реализовано; требуется отдельный адаптер и тест
+37,DownloadVideo,Медиа,Скачать видео,planned,DownloadVideo,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: VideoDownload.
 38,DownloadVoice,Сообщения,Загрузка голосовых,planned,DownloadVoice,DownloadVoiceDesc,Не реализовано; требуется отдельный адаптер и тест
 39,EcoGraffities,Сообщения,Сжимать граффити,planned,EcoGraffities,EcoGraffitiesDesc,Не реализовано; требуется отдельный адаптер и тест
 40,ExportPreferences,Общие,Экспортировать настройки,local_source,ExportPreferences,,Только собственные настройки AresVK; не настройки аккаунта ВК. Не проверено на iPhone.
@@ -55,12 +55,12 @@ index,id,group,title,state,source_key,description_key,note
 53,HideWidgets,Интерфейс,Скрыть виджеты,planned,HideWidgets,HideWidgetsDesc,Не реализовано; требуется отдельный адаптер и тест
 54,ImportPreferences,Общие,Импортировать настройки,local_source,ImportPreferences,,Только собственные настройки AresVK; не настройки аккаунта ВК. Не проверено на iPhone.
 55,ImportedAudios,Музыка,Аудиозаписи,planned,ImportedAudios,,Не реализовано; требуется отдельный адаптер и тест
-56,InactiveTabs,Интерфейс,Скрытые вкладки,planned,InactiveTabs,,Не реализовано; требуется отдельный адаптер и тест
+56,InactiveTabs,Интерфейс,Скрытые вкладки,planned,InactiveTabs,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: ActiveTabs.
 57,InstantOffline,Приватность,Мгновенный офлайн,planned,InstantOffline,InstantOfflineDesc,Не реализовано; требуется отдельный адаптер и тест
 58,LanguageHeader,Общие,Язык перевода,planned,LanguageHeader,,Не реализовано; требуется отдельный адаптер и тест
-59,MarkAsPlayed,Сообщения,Прослушать,planned,MarkAsPlayed,,Не реализовано; требуется отдельный адаптер и тест
-60,MarkAsSeen,Сообщения,Просмотреть,planned,MarkAsSeen,,Не реализовано; требуется отдельный адаптер и тест
-61,MarkAsViewed,Сообщения,Просмотреть,planned,MarkAsViewed,,Не реализовано; требуется отдельный адаптер и тест
+59,MarkAsPlayed,Сообщения,Прослушать,planned,MarkAsPlayed,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: NoDmReceipt.
+60,MarkAsSeen,Сообщения,Просмотреть,planned,MarkAsSeen,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: NoDmReceipt.
+61,MarkAsViewed,Сообщения,Просмотреть,planned,MarkAsViewed,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: NoStoriesReceipt.
 62,ModifyNotch,Интерфейс,Модифицировать «Островок»,planned,ModifyNotch,ModifyNotchDesc,Не реализовано; требуется отдельный адаптер и тест
 63,MsgBadge,Интерфейс,Бейдж сообщений,planned,MsgBadge,,Не реализовано; требуется отдельный адаптер и тест
 64,MusicDownload,Музыка,Сохранение доступной музыки,planned,MusicDownload,MusicDownloadDesc,Не реализовано; требуется отдельный адаптер и тест
@@ -83,16 +83,16 @@ index,id,group,title,state,source_key,description_key,note
 81,NoVideo,Приватность,Скрыть отправку видео,planned,NoVideo,NoVideoDesc,Не реализовано; требуется отдельный адаптер и тест
 82,NoVideoCallButton,Сообщения,Скрыть кнопку «Видеозвонок»,planned,NoVideoCallButton,NoVideoCallButtonDesc,Не реализовано; требуется отдельный адаптер и тест
 83,NoVoice,Приватность,Скрыть запись аудио,planned,NoVoice,NoVoiceDesc,Не реализовано; требуется отдельный адаптер и тест
-84,NotchImage,Интерфейс,Иконка островка,planned,NotchImage,,Не реализовано; требуется отдельный адаптер и тест
-85,NotchText,Интерфейс,Текст островка,planned,NotchText,,Не реализовано; требуется отдельный адаптер и тест
+84,NotchImage,Интерфейс,Иконка островка,planned,NotchImage,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: ModifyNotch.
+85,NotchText,Интерфейс,Текст островка,planned,NotchText,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: ModifyNotch.
 86,NotifyUpdates,Общие,Проверять обновления AresVK,planned,NotifyUpdates,NotifyUpdatesDesc,Не реализовано; требуется отдельный адаптер и тест
 87,Offline,Приватность,Режим «Офлайн»,planned,Offline,OfflineDesc,Не реализовано; требуется отдельный адаптер и тест
 88,OledKeyboard,Прочее,Oled клавиатура,excluded,OledKeyboard,OledKeyboardDesc,Исключено по запросу
 89,OledTheme,Прочее,Oled режим,excluded,OledTheme,OledThemeDesc,Исключено по запросу
-90,OpenArticle,Лента,Открыть статью,planned,OpenArticle,,Не реализовано; требуется отдельный адаптер и тест
-91,OpenFromLink,Общие,Перейти по ссылке,planned,OpenFromLink,,Не реализовано; требуется отдельный адаптер и тест
+90,OpenArticle,Лента,Открыть статью,planned,OpenArticle,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: FeedCopy.
+91,OpenFromLink,Общие,Перейти по ссылке,planned,OpenFromLink,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: AddCbAction.
 92,OpenInAppSafari,Общие,Открыть в Safari,local_source,OpenInAppSafari,,"Ручной ввод HTTPS-ссылки VK, системный SafariViewController; без перехвата ссылок ВК."
-93,PauseGesture,Медиа,Пауза двумя пальцами,planned,PauseGesture,PauseGestureDesc,Не реализовано; требуется отдельный адаптер и тест
+93,PauseGesture,Медиа,Пауза двумя пальцами,host_partial,PauseGesture,PauseGestureDesc,"Экспериментально: касание двумя пальцами только в штатном медиабраузере MediaBrowserPlayerControls; штатное действие play/pause, без изменений доступа к медиа. Не музыкальный плеер; iPhone не проверен."
 94,ProfileInfo,Профили,Доступная информация о пользователе,planned,ProfileInfo,ProfileInfoDesc,Не реализовано; требуется отдельный адаптер и тест
 95,ProfilePic,Профили,Полноразмерные доступные аватарки,planned,ProfilePic,ProfilePicDesc,Не реализовано; требуется отдельный адаптер и тест
 96,RedesignedTabs,Интерфейс,Новая панель вкладок,planned,RedesignedTabs,RedesignedTabsDesc,Не реализовано; требуется отдельный адаптер и тест
@@ -106,14 +106,14 @@ index,id,group,title,state,source_key,description_key,note
 104,SafariRedirect,Общие,Открывать в Safari,planned,SafariRedirect,SafariRedirectDesc,Не реализовано; требуется отдельный адаптер и тест
 105,SendActivity,Сообщения,Имитация активности,planned,SendActivity,SendActivityDesc,Не реализовано; требуется отдельный адаптер и тест
 106,SendGraffiti,Сообщения,Отправка граффити,planned,SendGraffiti,SendGraffitiDesc,Не реализовано; требуется отдельный адаптер и тест
-107,SendSilently,Сообщения,Отправить беззвучно,planned,SendSilently,,Не реализовано; требуется отдельный адаптер и тест
+107,SendSilently,Сообщения,Отправить беззвучно,planned,SendSilently,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: SendActivity.
 108,SendVideo,Сообщения,Отправка видеосообщений,planned,SendVideo,SendVideoDesc,Не реализовано; требуется отдельный адаптер и тест
 109,SendVoice,Сообщения,Отправка голосовых,planned,SendVoice,SendVoiceDesc,Не реализовано; требуется отдельный адаптер и тест
 110,ShowPlatform,Профили,Отображать платформу,planned,ShowPlatform,ShowPlatformDesc,Не реализовано; требуется отдельный адаптер и тест
 111,ShowPollAnswers,Прочее,Показывать ответы в опросах,planned,ShowPollAnswers,ShowPollAnswersDesc,Не реализовано; требуется отдельный адаптер и тест
 112,SpecialThanks,Прочее,Особая благодарность,excluded,SpecialThanks,,Исключено по запросу
 113,StartupTab,Интерфейс,Начальная вкладка,planned,StartupTab,,Не реализовано; требуется отдельный адаптер и тест
-114,TranslateText,Сообщения,Перевести текст,planned,TranslateText,,Не реализовано; требуется отдельный адаптер и тест
+114,TranslateText,Сообщения,Перевести текст,planned,TranslateText,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: FeedTranslate.
 115,UnBlacklist,Профили,Видеть из черного списка,restricted,UnBlacklist,UnBlacklistDesc,Не переносится в виде обхода ограничений или уведомлений о приватности
 116,UnNSFW,Профили,Снять ограничения,restricted,UnNSFW,UnNSFWDesc,Не переносится в виде обхода ограничений или уведомлений о приватности
 117,UserPlatform,Профили,Отображать платформу,planned,UserPlatform,UserPlatformDesc,Не реализовано; требуется отдельный адаптер и тест

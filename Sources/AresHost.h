@@ -10,5 +10,8 @@ AresState AresRequestCall(BOOL video, BOOL enable);
 AresStatus AresVisibilityStatus(NSString *feature);
 BOOL AresVisibilityEnabled(NSString *feature);
 AresState AresRequestVisibility(NSString *feature,BOOL enable);
+AresStatus AresPlayerGestureStatus(void);
+BOOL AresPlayerGestureEnabled(void);
+AresState AresRequestPlayerGesture(BOOL enable);
 void AresResetHostFeatures(void);
 NS_ASSUME_NONNULL_END
