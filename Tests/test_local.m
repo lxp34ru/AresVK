@@ -7,6 +7,7 @@
 #import "AresCache.h"
 #import "AresVisibilityPolicy.h"
 #import "AresProfilePolicy.h"
+#import "AresTabPolicy.h"
 #include <assert.h>
 #include <limits.h>
 void TestAudioExport(void);
@@ -120,16 +121,12 @@ int main(void){@autoreleasepool{
     for(unsigned flags=0;flags<64;flags++)assert(AresProfilePhotoEligible(!!(flags&1),!!(flags&2),!!(flags&4),!!(flags&8),!!(flags&16),!!(flags&32))==(flags==1));
     puts("PASS: profile original URL, photo restriction policy, identifier and visible platform policy");
     extern void TestRuntimePolicy(void);TestRuntimePolicy();
-    extern NSString *AresTabIdentifier(id value);
-    extern NSString *AresBadgeText(id value);
-    extern BOOL AresStartupMaySwitch(BOOL,BOOL,BOOL,BOOL,BOOL);
     assert([AresTabIdentifier(@"feed.home") isEqual:@"feed.home"]);
     for(id value in @[@"",@42,@"feed home",@"feed/home",@"вкладка"])assert(!AresTabIdentifier(value));
     assert([AresBadgeText(@"") isEqual:@""]);assert([AresBadgeText(@" ") isEqual:@" "]);
     assert([AresBadgeText(@"99+") isEqual:@"99+"]);assert([AresBadgeText(@"⭐") isEqual:@"⭐"]);
     for(id value in @[@"  ",@"\n",@42,@"12345678901234567"])assert(!AresBadgeText(value));
     for(unsigned b=0;b<32;b++)assert(AresStartupMaySwitch(!!(b&1),!!(b&2),!!(b&4),!!(b&8),!!(b&16))==(b==31));
-    extern NSArray *AresVisibleTabIDs(NSArray *,NSSet *,NSString *);
     NSArray *tabs=@[@"feed",@"messages",@"music",@"profile"];
     assert(([AresVisibleTabIDs(tabs,[NSSet setWithObject:@"music"],@"messages") isEqual:@[@"feed",@"messages",@"profile"]]));
     assert(!AresVisibleTabIDs(tabs,[NSSet setWithObject:@"messages"],@"messages"));
