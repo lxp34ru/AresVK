@@ -30,3 +30,5 @@ Partial source adapters now exist for CopyRepostsText and OpenArticle under Feed
 TranslateText now has a partial FeedTranslate context action for visible plain post text via Apple's system translation UI. It is not a separate settings switch. Chat route and LanguageHeader preference remain planned.
 
 DownloadImage now has a narrow FeedDownload action saving the current verified loaded editable photo; DownloadAllImages remains planned. CopyLink now provides the reference link-field label in a manual input fallback for the existing clipboard route. Neither is a duplicate switch.
+
+The DownloadImage action now prefers the exact already-authorized originalVariant.src when available. It downloads only a verified direct HTTPS still image (JPEG/PNG/HEIC, 32 MiB/40 MP), validates actual format with ImageIO, and saves through Photos. If no original URL is exposed, the existing loaded-image fallback explicitly reports that limitation. Batch photos remain planned.

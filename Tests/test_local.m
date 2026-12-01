@@ -138,6 +138,7 @@ int main(void){@autoreleasepool{
     assert(!AresVisibleTabIDs(@[@"a",@"b",@"c",@"d",@"e",@"f",@"g"],[NSSet set],@"a"));
     assert(([AresVisibleTabIDs(@[@"feed"],[NSSet set],@"feed") isEqual:@[@"feed"]]));
     puts("PASS: native tab identity, badge reset/hide text, startup and visible-tab selection guards");
+    extern void TestPhotoPolicy(void);TestPhotoPolicy();
     TestAudioExport();
     for(NSString *s in @[@"https://example.test/a.mp3",@"https://example.test/a.M4A?x=1",@"https://example.test:443/music/a.flac"])assert(AresDirectAudioURL(s));
     for(NSString *s in @[@"http://example.test/a.mp3",@"https://example.test/a.m3u8",@"https://example.test/audio",@"https://user@example.test/a.mp3",@"https://example.test:444/a.mp3",@"https://example.test/a.mp3#fragment",@"file:///tmp/a.mp3",@"https://example.test/a.mp3\\x"])assert(!AresDirectAudioURL(s));

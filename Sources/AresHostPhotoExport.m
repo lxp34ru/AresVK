@@ -3,6 +3,7 @@
 #import "AresRuntime.h"
 #import "AresProfilePolicy.h"
 #import "AresTextPolicy.h"
+#import "AresPhotoTransfer.h"
 #import <Photos/Photos.h>
 #import <objc/runtime.h>
 static NSString *const Cedar=@"KUCedar.framework/KUCedar";
@@ -29,9 +30,12 @@ static AresStatus Check(NSInteger i,Method *out){
     for(NSString *sel in @[@"hidden",@"isPlaceholderPhoto",@"is_donut",@"isGif",@"can_edit"]){
         s=AresOwnMethod(Photo,sel,@"B16@0:8",NSObject.class,NULL);if(s!=ARES_READY)return s;
     }
-    for(NSString *sel in @[@"restriction",@"blur_mask"]){
+    for(NSString *sel in @[@"restriction",@"blur_mask",@"originalVariant"]){
         s=AresOwnMethod(Photo,sel,@"@16@0:8",NSObject.class,NULL);if(s!=ARES_READY)return s;
     }
+    Class variant=objc_lookUpClass("VKImageVariant");
+    if(!variant || !AresVerifiedClassImage(variant,Cedar,UUID))return ARES_HOST_CHANGED;
+    s=AresOwnMethod(@"VKImageVariant",@"src",@"@16@0:8",NSObject.class,NULL);if(s!=ARES_READY)return s;
     if(out)*out=m;return ARES_READY;
 }
 AresStatus AresPhotoExportStatus(void){
@@ -90,6 +94,11 @@ static UIImage *EligibleImage(UIView *view,id *photoOut){
     if(!AresPostImageSizeAllowed(CGImageGetWidth(image.CGImage),CGImageGetHeight(image.CGImage),1))return nil;
     if(photoOut)*photoOut=photo;return image;
 }
+static NSURL *OriginalURL(id photo){
+    id variant=Get(photo,Photo,@"originalVariant",NSObject.class);
+    if(!Exact(variant,@"VKImageVariant") || !AresVerifiedClassImage(object_getClass(variant),Cedar,UUID))return nil;
+    return AresProfileImageURL(Get(variant,@"VKImageVariant",@"src",NSObject.class));
+}
 static void Result(UIViewController *p,NSString *message){
     if(!p.viewIfLoaded.window || p.presentedViewController || p.isBeingDismissed || p.transitionCoordinator ||
        UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
@@ -114,8 +123,20 @@ static void Save(UIView *view,UITableViewCell *expected,NSIndexPath *expectedInd
                Cell(current,&now)!=old || ![now isEqual:expectedIndex] || EligibleImage(current,&currentPhoto)!=expectedImage || currentPhoto!=expectedPhoto){
                 finish(@"Фото изменилось. Повторите сохранение.");return;
             }
+            NSURL *url=OriginalURL(currentPhoto);
+            if(url){
+                // The native model remains the sole URL source; no guessed variants, cookies,
+                // playback caches, hidden content or access flags. Revalidate at completion.
+                BOOL started=AresStartPhotoTransfer(wp,url,^BOOL{
+                    NSIndexPath *latest=nil;id latestPhoto=nil;UIView *v=wv;UITableViewCell *c=wc;
+                    return c && AresPhotoExportEnabled() && Cell(v,&latest)==c && [latest isEqual:expectedIndex] &&
+                      EligibleImage(v,&latestPhoto)==expectedImage && latestPhoto==expectedPhoto && [OriginalURL(latestPhoto) isEqual:url];
+                },finish);
+                if(!started)finish(@"Не удалось начать загрузку оригинала. Проверьте свободное место и повторите попытку.");
+                return;
+            }
             [PHPhotoLibrary.sharedPhotoLibrary performChanges:^{[PHAssetChangeRequest creationRequestForAssetFromImage:expectedImage];}
-                completionHandler:^(BOOL success,NSError *error){finish(success?@"Фото сохранено в галерею.":@"Не удалось сохранить фото.");}];
+                completionHandler:^(BOOL success,NSError *error){finish(success?@"Загруженное изображение сохранено в галерею (оригинал недоступен).":@"Не удалось сохранить фото.");}];
         });
     };
     PHAuthorizationStatus status=[PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelAddOnly];

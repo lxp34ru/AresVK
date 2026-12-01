@@ -47,3 +47,5 @@ Direct audio download hardening checks temporary storage budget, limits transfer
 Experimental EcoGraffities adapter: bounded downscale of static UIImage passed to the exact native graffiti preview initializer; maximum 1024px longest dimension, no upscale, alpha preserved, native callback untouched. Actual upload path and compressed encoded size still require host tests.
 
 Experimental FeedDownload/DownloadImage for already-loaded editable, unrestricted static photos in two exact post-cell photo views, via add-only Photos authorization. No original file retrieval or bulk export yet. CopyLink is a manual link input fallback within the existing clipboard route; no independent switch.
+
+The photo context action now prefers an exact originalVariant.src direct HTTPS still image (JPEG/PNG/HEIC), validates actual format and dimensions with ImageIO, and imports the original file via Photos with bounded temporary storage. If no original is exposed, loaded-image fallback is explicit. No bulk or restricted-media retrieval.

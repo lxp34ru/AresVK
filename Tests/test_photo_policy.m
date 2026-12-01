@@ -1,0 +1,39 @@
+#import <Foundation/Foundation.h>
+#import <ImageIO/ImageIO.h>
+#import <CoreGraphics/CoreGraphics.h>
+#import "AresPhotoFilePolicy.h"
+#include <assert.h>
+void TestPhotoPolicy(void){
+    NSURL *url=[NSURL URLWithString:@"https://example.test/photo"];
+    for(NSString *mime in @[@"image/jpeg",@"image/png",@"image/heic"]){
+        NSHTTPURLResponse *r=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":mime,@"Content-Length":@"1024"}];
+        assert(AresPhotoResponseAllowed(r,url));
+    }
+    for(NSString *mime in @[@"text/html",@"image/gif",@"image/svg+xml",@"application/octet-stream"]){
+        NSHTTPURLResponse *r=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":mime,@"Content-Length":@"1024"}];
+        assert(!AresPhotoResponseAllowed(r,url));
+    }
+    NSHTTPURLResponse *good=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":@"image/png",@"Content-Length":@"1024"}];
+    assert(!AresPhotoResponseAllowed(good,[NSURL URLWithString:@"https://example.test/other"]));
+    NSHTTPURLResponse *huge=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":@"image/png",@"Content-Length":@"33554433"}];
+    assert(!AresPhotoResponseAllowed(huge,url));
+    assert(AresPhotoDimensionsAllowed(6000,4000));assert(!AresPhotoDimensionsAllowed(8192,8192));
+    assert(!AresPhotoDimensionsAllowed(8193,1));assert(!AresPhotoDimensionsAllowed(0,1));
+    NSURL *root=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];
+    NSFileManager *fm=NSFileManager.defaultManager;assert([fm createDirectoryAtURL:root withIntermediateDirectories:NO attributes:nil error:nil]);
+    NSURL *file=[root URLByAppendingPathComponent:@"photo.png"];
+    CGColorSpaceRef colors=CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx=CGBitmapContextCreate(NULL,2,2,8,8,colors,kCGImageAlphaPremultipliedLast);CGColorSpaceRelease(colors);assert(ctx);
+    CGContextSetRGBFillColor(ctx,1,0,0,1);CGContextFillRect(ctx,CGRectMake(0,0,2,2));
+    CGImageRef image=CGBitmapContextCreateImage(ctx);CGContextRelease(ctx);assert(image);
+    CGImageDestinationRef dest=CGImageDestinationCreateWithURL((__bridge CFURLRef)file,CFSTR("public.png"),1,NULL);assert(dest);
+    CGImageDestinationAddImage(dest,image,NULL);assert(CGImageDestinationFinalize(dest));CFRelease(dest);CGImageRelease(image);
+    assert(AresPhotoFileValid(file,@"image/png"));
+    assert(!AresPhotoFileValid(file,@"image/jpeg"));
+    NSURL *link=[root URLByAppendingPathComponent:@"link.png"];assert([fm createSymbolicLinkAtURL:link withDestinationURL:file error:nil]);
+    assert(!AresPhotoFileValid(link,@"image/png"));
+    NSURL *bad=[root URLByAppendingPathComponent:@"bad.png"];assert([@"not a photo" writeToURL:bad atomically:YES encoding:NSUTF8StringEncoding error:nil]);
+    assert(!AresPhotoFileValid(bad,@"image/png"));
+    assert([fm removeItemAtURL:root error:nil]);
+    puts("PASS: original photo response MIME/URL/size, real PNG, invalid file, symlink and pixel bounds");
+}
