@@ -17,7 +17,11 @@ static const NSUInteger catalogCount=sizeof(catalog)/sizeof(catalog[0]);
 static NSString *Reason(AresStatus s) { return [NSString stringWithUTF8String:AresReason(s)]; }
 static BOOL IsCall(NSUInteger i){return [catalog[i].key isEqualToString:@"AudCallConfirmation"] || [catalog[i].key isEqualToString:@"VidCallConfirmation"];}
 static BOOL VideoCall(NSUInteger i){return [catalog[i].key isEqualToString:@"VidCallConfirmation"];}
-static AresStatus Status(NSUInteger i){return IsCall(i)?AresCallStatus():catalog[i].status;}
+static BOOL IsVisibility(NSUInteger i){return [catalog[i].key isEqualToString:@"HideChatBanner"] || [catalog[i].key isEqualToString:@"NoDiscoverStories"];}
+static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i);}
+static AresStatus Status(NSUInteger i){return IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):catalog[i].status;}
+static BOOL Enabled(NSUInteger i){return IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):NO;}
+static AresState Request(NSUInteger i,BOOL on){return IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):AresRequest(Status(i),on);}
 @interface AresPanel : UITableViewController <UIDocumentPickerDelegate>
 @property(nonatomic,strong) NSArray<NSString *> *groups;
 @property(nonatomic,strong) NSArray<NSArray<NSNumber *> *> *rows;
@@ -95,12 +99,12 @@ static AresStatus Status(NSUInteger i){return IsCall(i)?AresCallStatus():catalog
     if(!cell)cell=[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"ares"];
     AresStatus s=Status(i);cell.textLabel.text=catalog[i].title;cell.textLabel.numberOfLines=0;
     cell.textLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleBody];cell.textLabel.adjustsFontForContentSizeCategory=YES;
-    cell.detailTextLabel.text=s==ARES_READY?(IsCall(i)?@"Экспериментальная функция":nil):Reason(s);
+    cell.detailTextLabel.text=s==ARES_READY?(IsVisibility(i)?@"После открытия экрана · тест":IsCall(i)?@"Экспериментальная функция":nil):Reason(s);
     cell.detailTextLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];cell.detailTextLabel.adjustsFontForContentSizeCategory=YES;
     cell.detailTextLabel.numberOfLines=0;cell.detailTextLabel.textColor=UIColor.secondaryLabelColor;
     cell.accessoryView=nil;cell.accessoryType=UITableViewCellAccessoryNone;
-    if(s==ARES_READY && !IsCall(i))cell.accessoryType=UITableViewCellAccessoryDisclosureIndicator;
-    else {UISwitch *sw=[UISwitch new];sw.on=IsCall(i)&&AresCallEnabled(VideoCall(i));sw.tag=(NSInteger)i;if(self.hostTint)sw.onTintColor=self.hostTint;[sw addTarget:self action:@selector(requestSwitch:) forControlEvents:UIControlEventValueChanged];cell.accessoryView=sw;}
+    if(s==ARES_READY && !IsToggle(i))cell.accessoryType=UITableViewCellAccessoryDisclosureIndicator;
+    else {UISwitch *sw=[UISwitch new];sw.on=Enabled(i);sw.tag=(NSInteger)i;if(self.hostTint)sw.onTintColor=self.hostTint;[sw addTarget:self action:@selector(requestSwitch:) forControlEvents:UIControlEventValueChanged];cell.accessoryView=sw;}
     return cell;
 }
 - (void)alert:(NSString *)title text:(NSString *)text {
@@ -110,7 +114,7 @@ static AresStatus Status(NSUInteger i){return IsCall(i)?AresCallStatus():catalog
 }
 - (void)requestSwitch:(UISwitch *)sw {
     if(sw.tag<0 || (NSUInteger)sw.tag>=catalogCount) {sw.on=NO; return;}
-    NSUInteger i=(NSUInteger)sw.tag;AresState result=IsCall(i)?AresRequestCall(VideoCall(i),sw.on):AresRequest(Status(i),sw.on);
+    NSUInteger i=(NSUInteger)sw.tag;AresState result=Request(i,sw.on);
     [sw setOn:result.enabled animated:YES];
     if(!result.enabled && result.status!=ARES_READY) [self alert:@"Не удалось включить" text:Reason(result.status)];
 }
@@ -119,13 +123,13 @@ static AresStatus Status(NSUInteger i){return IsCall(i)?AresCallStatus():catalog
     if(!self.selectedGroup){AresPanel *child=[[AresPanel alloc] initWithStyle:UITableViewStyleInsetGrouped];child.selectedGroup=self.groups[p.row];child.hostTint=self.hostTint;[self.navigationController pushViewController:child animated:YES];return;}
     if([self hasViewOption] && p.section==self.groups.count)return;
     NSUInteger i=self.rows[p.section][p.row].unsignedIntegerValue;
-    if(IsCall(i)){
-        AresState r=AresRequestCall(VideoCall(i),!AresCallEnabled(VideoCall(i)));[self rebuildRows];
+    if(IsToggle(i)){
+        AresState r=Request(i,!Enabled(i));[self rebuildRows];
         if(r.status!=ARES_READY)[self alert:@"Не удалось включить" text:Reason(r.status)];return;
     }
     if(Status(i)!=ARES_READY){ [self alert:@"Не удалось включить" text:Reason(Status(i))]; return; }
     if([catalog[i].key isEqualToString:@"LocalDiagnostics"]) {
-        [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.4\nВК: %@ (%@)\nЦелевая сборка: %@\nUUID: %@\nВход через настройки: %@\nЗвонки: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",AresHostUUID(),Reason(AresSettingsEntryStatus()),Reason(AresCallStatus())]];
+        [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.4\nВК: %@ (%@)\nЦелевая сборка: %@\nUUID: %@\nВход: %@\nАудиозвонки: %@\nВидеозвонки: %@\nПромобаннер: %@\nИстории «Интересное»: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",AresHostUUID(),Reason(AresSettingsEntryStatus()),Reason(AresCallStatusForVideo(NO)),Reason(AresCallStatusForVideo(YES)),Reason(AresVisibilityStatus(@"HideChatBanner")),Reason(AresVisibilityStatus(@"NoDiscoverStories"))]];
     } else if([catalog[i].key isEqualToString:@"LocalAudioExport"]) [self chooseLocalAudio];
     else if([catalog[i].key isEqualToString:@"ExportPreferences"]) [self exportPreferences];
     else if([catalog[i].key isEqualToString:@"ImportPreferences"]) [self importPreferences];
@@ -135,7 +139,7 @@ static AresStatus Status(NSUInteger i){return IsCall(i)?AresCallStatus():catalog
 - (void)confirmReset {
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Сбросить настройки AresVK?" message:@"Настройки ВК и данные аккаунта не изменятся." preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Отмена" style:UIAlertActionStyleCancel handler:nil]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Сбросить" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action){[self.preferences reset];[self rebuildRows];}]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Сбросить" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action){[self.preferences reset];AresResetHostFeatures();[self rebuildRows];}]];
     [self presentViewController:a animated:YES completion:nil];
 }
 - (void)openWebLink {

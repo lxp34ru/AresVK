@@ -6,12 +6,8 @@
 #include <string.h>
 
 static NSString *const SettingsClass=@"_TtC14GEFrostMistral32UserSettingsScreenViewController";
-static NSString *const CallClass=@"ChatController";
-static NSString *const CallSelector=@"callInviteViewController:didSelectStartCallForPeerId:userIds:video:";
-static IMP settingsReplacement, callReplacement;
+static IMP settingsReplacement;
 static AresStatus settingsLast=ARES_UNIMPLEMENTED;
-static BOOL audioEnabled,videoEnabled,callQuarantined;
-static BOOL confirmationPending;
 static char settingsButtonKey,settingsTargetKey;
 @interface AresSettingsButtonTarget : NSObject
 @property(nonatomic,weak) UIViewController *presenter;
@@ -25,8 +21,6 @@ static char settingsButtonKey,settingsTargetKey;
 }
 @end
 typedef void (*SettingsOriginal)(id,SEL,BOOL);
-typedef void (*CallOriginal)(id,SEL,id,int64_t,id,BOOL);
-static CallOriginal callOriginal;
 
 static Method OwnMethod(Class c,SEL s) {
     if(!c || !s)return NULL;
@@ -81,58 +75,4 @@ AresStatus AresInstallSettingsEntry(void (^openPanel)(UIViewController *)) {
     // Main-thread installation; do not overwrite a method that changed during preparation.
     if(method_getImplementation(m)!=(IMP)original){imp_removeBlock(replacement);settingsLast=ARES_QUARANTINED;return settingsLast;}
     method_setImplementation(m,replacement);settingsReplacement=replacement;return settingsLast;
-}
-AresStatus AresCallStatus(void) {
-    if(callQuarantined)return ARES_QUARANTINED;
-    Method m=NULL; AresStatus s=Probe(CallClass,CallSelector,@"v44@0:8@16q24@32B40",&m);
-    if(s!=ARES_READY)return s;
-    if(callReplacement && method_getImplementation(m)!=callReplacement)return ARES_QUARANTINED;
-    return ARES_READY;
-}
-BOOL AresCallEnabled(BOOL video) {
-    return AresCallStatus()==ARES_READY && (video?videoEnabled:audioEnabled);
-}
-static void QuarantineCall(void){audioEnabled=NO;videoEnabled=NO;callQuarantined=YES;}
-static void ConfirmCall(id target,SEL sel,id invite,int64_t peer,id users,BOOL video) {
-    if(!callOriginal)return;
-    // This adapter deliberately covers only the inspected invitation callback.
-    if(!NSThread.isMainThread){callOriginal(target,sel,invite,peer,users,video);return;}
-    if(!AresCallEnabled(video)){callOriginal(target,sel,invite,peer,users,video);return;}
-    if(confirmationPending)return;
-    UIViewController *vc=[invite isKindOfClass:UIViewController.class]?invite:target;
-    if(![vc isKindOfClass:UIViewController.class] || !vc.viewIfLoaded.window || vc.presentedViewController || vc.isBeingDismissed){
-        QuarantineCall();
-        NSLog(@"AresVK: call confirmation disabled; presenter unavailable");
-        // Do not place an unexpected call when a requested confirmation could not be shown.
-        return;
-    }
-    confirmationPending=YES;
-    UIAlertController *a=[UIAlertController alertControllerWithTitle:video?@"Начать видеозвонок?":@"Начать аудиозвонок?" message:nil preferredStyle:UIAlertControllerStyleAlert];
-    [a addAction:[UIAlertAction actionWithTitle:@"Отмена" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action){confirmationPending=NO;}]];
-    __weak UIViewController *weakVC=vc; __weak id weakTarget=target; __weak id weakInvite=invite;
-    [a addAction:[UIAlertAction actionWithTitle:@"Позвонить" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
-        confirmationPending=NO;
-        id strongTarget=weakTarget,strongInvite=weakInvite; UIViewController *presenter=weakVC;
-        if(!strongTarget || !strongInvite || !presenter.viewIfLoaded.window || !AresVerifiedHost() || AresCallStatus()!=ARES_READY){
-            QuarantineCall();return;
-        }
-        callOriginal(strongTarget,sel,strongInvite,peer,users,video);
-    }]];
-    [vc presentViewController:a animated:YES completion:nil];
-}
-AresState AresRequestCall(BOOL video,BOOL enable) {
-    AresStatus s=AresCallStatus();
-    if(!enable){if(video)videoEnabled=NO;else audioEnabled=NO;return AresRequest(s,false);}
-    if(s!=ARES_READY)return AresRequest(s,true);
-    if(!callReplacement){
-        Method m=NULL;s=Probe(CallClass,CallSelector,@"v44@0:8@16q24@32B40",&m);
-        if(s!=ARES_READY)return AresRequest(s,true);
-        IMP original=method_getImplementation(m);
-        if(!original)return AresRequest(ARES_INIT_FAILED,true);
-        callOriginal=(CallOriginal)original;
-        callReplacement=(IMP)ConfirmCall;
-        method_setImplementation(m,callReplacement);
-    }
-    if(video)videoEnabled=YES;else audioEnabled=YES;
-    return AresRequest(ARES_READY,true);
 }

@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 #import "AresPreferences.h"
 #import "AresLinks.h"
+#import "AresCategories.h"
 #include <assert.h>
 static NSData *J(NSString *s){return [s dataUsingEncoding:NSUTF8StringEncoding];}
 int main(void){@autoreleasepool{
@@ -21,6 +22,11 @@ int main(void){@autoreleasepool{
     [p reset];assert([[ud objectForKey:@"host.test"] isEqual:@"host-value"]);
     for(NSString *s in @[@"https://vk.com/id1",@"https://m.vk.ru/wall1_2",@" https://VK.com/ "])assert(AresPublicVKURL(s));
     for(NSString *s in @[@"http://vk.com",@"javascript:alert(1)",@"https://vk.com.evil.example",@"https://vk.com@evil.example",@"https://user@vk.com",@"https://vk.com:444",@"https://vk.com\\@evil.example",@"file:///tmp/x",@""])assert(!AresPublicVKURL(s));
+    assert(AresCategories().count==5);
+    NSMutableSet *groups=[NSMutableSet set];
+    for(NSString *c in AresCategories())for(NSString *g in AresSections(c)){assert(![groups containsObject:g]);[groups addObject:g];assert([AresCategoryForGroup(g) isEqual:c]);}
+    assert(groups.count==10);assert(!AresCategoryForGroup(@"unknown"));
+    puts("PASS: five categories, ten unique subgroups, no orphan group");
     [ud removePersistentDomainForName:suite];
     puts("PASS: preferences schema, rejection, roundtrip, reset isolation, URL validation");
 }return 0;}

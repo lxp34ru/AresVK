@@ -38,6 +38,8 @@ jobs:
         run: sh test-core.sh
       - name: Local feature tests
         run: sh test-local.sh
+      - name: Inventory consistency
+        run: python3 Tests/test_inventory.py
       - name: Build ARM64 iOS dylib
         run: sh build-ios.sh
       - name: Verify architecture and record build metadata

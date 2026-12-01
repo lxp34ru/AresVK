@@ -13,3 +13,20 @@ Local inspection of the supplied main executable; SHA256 ac7be5ccca37347695620d6
 Exact static method metadata does not establish semantic compatibility or runtime presence. Settings screen may use custom navigation, so the button can be absent; fallback gesture remains. Call callback covers only invitation flow and may not be used by every call route. Feature is off by default, activation is explicit and session-only. No claim of device verification. No authentication, access control, network or DRM modifications.
 
 Main executable LC_UUID: 1fb9605646003aad97c14d93bdb85ebe. The source IPA and inspected executable SHA256 matched. Core 0.4 requires this UUID in addition to bundle ID and version.
+
+## Additional verified Objective-C metadata
+The main binary extracted from the source IPA has the same SHA256 as the inspected copy. Parsed 27,411 class records, 0 class parse errors. The navigation base class resolves to UINavigationItem and PromoBannerView/StoriesDiscoverView to UIView via dyld bind entries.
+
+| Class | Selector | ABI |
+|---|---|---|
+| _TtC8EDFalcon30UserConversationNavigationItem | audioCall / videoCall | v16@0:8 |
+| _TtC8EDFalcon33ContactConversationNavigationItem | audioCall / videoCall | v16@0:8 |
+| _TtC8EDFalcon30ChatConversationNavigationItem | audioCall | v16@0:8 |
+| _TtC8EDFalcon15PromoBannerView | renderChatConversationBarWithData:widthLimit:isChatBannersVKUIEnabled: | v36@0:8@16d24B32 |
+| _TtC8EDFalcon15PromoBannerView | renderChatIterativePushBarWithUserName:widthLimit:isChatBannersVKUIEnabled: | v36@0:8@16d24B32 |
+| _TtC8EDFalcon15PromoBannerView | isImportant / isIterativeChatPush | B16@0:8 |
+| _TtC17GRAspenAlderOcean19StoriesDiscoverView | configureWith: | v24@0:8@16 |
+| _TtC17GRAspenAlderOcean19StoriesDiscoverView | showWithAnimated: | v20@0:8B16 |
+| _TtC17GRAspenAlderOcean19StoriesDiscoverView | hideWithAnimated:animateCompletion: | v28@0:8B16@?20 |
+
+The new adapters are experimental and opt-in per session. A call action is not executed when a requested confirmation cannot be presented. Visibility adapters call the host first and only affect UIView visibility; no modification of data-source indices, important banners, access controls, or layout sizes. Possible blank space is a known limitation. Static metadata and CI compilation do not establish device behavior. The native audio action availability provider was identified but must not be forced to return available: no music-download adapter is enabled.

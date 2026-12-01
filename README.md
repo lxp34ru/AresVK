@@ -10,10 +10,10 @@ Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executa
 - Local user-selected audio export via document picker. Not a VK track downloader.
 - Local diagnostic screen. No telemetry.
 
-Inventory: 122 preliminary positions (103 planned, 2 partial host adapters, 7 excluded, 4 restricted, 6 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
+Inventory: 122 preliminary positions (101 planned, 4 partial host adapters, 7 excluded, 4 restricted, 6 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
 
 ## Validation
 `sh test-core.sh`: portable C tests (ASan/UBSan).
 `sh test-local.sh`: Foundation-based macOS tests of preferences and URLs.
 `sh build-ios.sh`: Apple SDK ARM64 dylib. CI checks architecture and publishes checksums.
-A compiled dylib is not a verified IPA. Host adapters must be separately validated against exact class, selector, ABI and behavior. Never suppress native crashes globally. In-process hooks cannot be guaranteed to survive all native faults. Experimental settings entry and invitation-flow call confirmation are implemented; call switches are off by default and session-only. See Docs/host_1.0.4_29.md. Device testing pending.
+A compiled dylib is not a verified IPA. Host adapters must be separately validated against exact class, selector, ABI and behavior. Never suppress native crashes globally. In-process hooks cannot be guaranteed to survive all native faults. Experimental settings entry, direct/invitation call confirmation, selected non-important chat promotion hiding and Stories Discover visibility adapters are implemented. All host feature switches are off by default and session-only; reset clears them. These are partial, device-unverified implementations. No native VK music download or other planned adapter is claimed ready. See Docs/host_1.0.4_29.md. Device testing pending.
