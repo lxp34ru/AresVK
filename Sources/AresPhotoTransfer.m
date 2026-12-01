@@ -1,5 +1,6 @@
 #import "AresPhotoTransfer.h"
 #import "AresPhotoFilePolicy.h"
+#include "AresTransferBudget.h"
 #import "AresProfilePolicy.h"
 #import "AresRuntime.h"
 #import <Photos/Photos.h>
@@ -19,7 +20,7 @@
 @property(nonatomic,copy) BOOL (^eligible)(void);
 @property(nonatomic,copy) void (^completion)(NSString *);
 @property(nonatomic) BOOL finished,writing;
-@property(nonatomic) NSTimeInterval lastProgress;
+@property(nonatomic) NSTimeInterval lastProgress,lastCapacityCheck;
 - (void)start;
 - (void)beginNext;
 - (void)finish:(NSString *)message;
@@ -61,7 +62,7 @@ static AresPhotoTransfer *active;
        UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){
         [self finish:@"Фото изменилось. Повторите сохранение."];return;
     }
-    self.source=self.sources[self.nextIndex];self.failure=nil;self.file=nil;self.mime=nil;self.lastProgress=0;
+    self.source=self.sources[self.nextIndex];self.failure=nil;self.file=nil;self.mime=nil;self.lastProgress=0;self.lastCapacityCheck=0;
     self.progress.message=[NSString stringWithFormat:@"Загрузка фото %lu из %lu…",(unsigned long)self.nextIndex+1,(unsigned long)self.sources.count];
     NSURLSessionConfiguration *cfg=NSURLSessionConfiguration.ephemeralSessionConfiguration;
     cfg.HTTPCookieStorage=nil;cfg.HTTPShouldSetCookies=NO;cfg.URLCredentialStorage=nil;cfg.URLCache=nil;
@@ -90,6 +91,17 @@ static AresPhotoTransfer *active;
     NSTimeInterval now=NSProcessInfo.processInfo.systemUptime;
     if(self.lastProgress && now-self.lastProgress<0.25 && !(expected>0 && total>=expected))return;
     self.lastProgress=now;
+    // The completed originals remain staged until the single Photos transaction.
+    // Free space already reflects those files and the current partial download.
+    if(self.lastCapacityCheck==0 || now-self.lastCapacityCheck>=1.0){
+        self.lastCapacityCheck=now;
+        NSURL *root=[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];NSNumber *capacity=nil;
+        uint64_t limit=MIN(AresPhotoFileLimit(),AresPhotoBatchByteLimit()-self.accumulatedBytes);
+        if([root getResourceValue:&capacity forKey:NSURLVolumeAvailableCapacityKey error:nil] && capacity &&
+           !AresTransferCapacityEnough(capacity.unsignedLongLongValue,(uint64_t)total,expected,limit,1,32ULL*1024*1024)){
+            self.failure=@"Недостаточно свободного места для загрузки фотографий.";[task cancel];return;
+        }
+    }
     NSString *detail=expected>0?[NSString stringWithFormat:@"%d%%",(int)MIN(100.0,100.0*total/(double)expected)]:[NSString stringWithFormat:@"%.1f МБ",total/(1024.0*1024.0)];
     self.progress.message=[NSString stringWithFormat:@"Фото %lu из %lu: %@",(unsigned long)self.nextIndex+1,(unsigned long)self.sources.count,detail];
 }
