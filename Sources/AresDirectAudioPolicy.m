@@ -14,10 +14,14 @@ NSURL *AresDirectAudioURL(id value){
 BOOL AresDirectAudioResponse(NSHTTPURLResponse *response){
     if(![response isKindOfClass:NSHTTPURLResponse.class] || response.statusCode!=200 || !AresDirectAudioURL(response.URL))return NO;
     long long length=response.expectedContentLength;
-    if(length==0 || (length>0 && (unsigned long long)length>AresDirectAudioLimit()))return NO;
+    if(length< -1 || length==0 || (length>0 && (unsigned long long)length>AresDirectAudioLimit()))return NO;
     NSString *mime=response.MIMEType.lowercaseString;
     if(!mime.length || [mime containsString:@"mpegurl"] || [mime containsString:@"playlist"])return NO;
     return [mime hasPrefix:@"audio/"] || [mime isEqualToString:@"application/octet-stream"];
+}
+
+BOOL AresDirectAudioResponseForSource(NSHTTPURLResponse *response,NSURL *source){
+    return AresDirectAudioURL(source)!=nil && AresDirectAudioResponse(response) && [response.URL isEqual:source];
 }
 
 #include <math.h>
