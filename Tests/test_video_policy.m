@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #import "AresVideoFilePolicy.h"
+#import "AresVideoExportFile.h"
 #include <assert.h>
 #include <stdio.h>
 static BOOL Probe(NSURL *url){
@@ -8,6 +9,15 @@ static BOOL Probe(NSURL *url){
     AresProbeVideoFile(url,^(BOOL playable){
         assert(!NSThread.isMainThread);result=playable;dispatch_semaphore_signal(done);
     });
+    assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC))==0);
+    return result;
+}
+static AresVideoExportFile *Stage(NSURL *url,NSURL *root){
+    dispatch_semaphore_t done=dispatch_semaphore_create(0);
+    __block AresVideoExportFile *result=nil;
+    [AresVideoExportFile stageVideoAtURL:url temporaryRoot:root completion:^(AresVideoExportFile *file){
+        assert(!NSThread.isMainThread);result=file;dispatch_semaphore_signal(done);
+    }];
     assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC))==0);
     return result;
 }
@@ -77,6 +87,23 @@ void TestVideoPolicy(void){
     assert(Probe(real));
     assert(!Probe(file)); // valid outer boxes but no playable video track
     assert(!Probe(bad));assert(!Probe(link));assert(!Probe(mp4));
+    AresVideoExportFile *first=Stage(real,root),*second=Stage(real,root);
+    assert(first && second && ![first.fileURL isEqual:second.fileURL]);
+    assert([[NSData dataWithContentsOfURL:first.fileURL] isEqualToData:movie]);
+    assert([[NSData dataWithContentsOfURL:second.fileURL] isEqualToData:movie]);
+    assert(!Stage(file,root));assert(!Stage(bad,root));assert(!Stage(link,root));
+    assert(!Stage(mp4,root));assert(!Stage(real,file));
+    NSURL *rootLink=[root URLByAppendingPathComponent:@"root-link"];
+    assert([fm createSymbolicLinkAtURL:rootLink withDestinationURL:root error:nil]);
+    assert(!Stage(real,rootLink));
+    NSURL *firstURL=first.fileURL,*secondURL=second.fileURL;
+    [first discard];[first discard];
+    assert(![fm fileExistsAtPath:firstURL.path] && [fm fileExistsAtPath:secondURL.path]);
+    [second discard];assert(![fm fileExistsAtPath:secondURL.path]);
+    assert([[NSData dataWithContentsOfURL:real] isEqualToData:movie]);
+    for(NSURL *item in [fm contentsOfDirectoryAtURL:root includingPropertiesForKeys:nil options:0 error:nil])
+        assert(![item.lastPathComponent hasPrefix:@"AresVK-video-"]);
+    puts("PASS: bounded async video staging, unique copies, rejection cleanup and original preservation");
     assert([fm removeItemAtURL:root error:nil]);
     puts("PASS: video export eligibility, exact HTTPS source, response status/size/MIME, bounded container structure and asynchronous AVFoundation metadata probe");
 }

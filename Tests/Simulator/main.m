@@ -13,6 +13,7 @@
 #include <dlfcn.h>
 
 void TestRuntimePolicy(void);
+void TestVideoPolicy(void);
 NSDictionary *RunAccountlessFixture(UIViewController *parent,NSString *launchID);
 // Deliberately similar class name inside a DIFFERENT bundle. The production guard
 // must reject it even with an otherwise matching method signature.
@@ -180,13 +181,19 @@ static void RunUIKit(UIViewController *controller){
         RunUIKit(root);
         NSString *launchID=NSUUID.UUID.UUIDString;
         NSDictionary *accountless=RunAccountlessFixture(root,launchID);
+        // AVFoundation and staged file tests run off the main UI thread.
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+        TestVideoPolicy();
+        NSMutableDictionary *extended=[accountless mutableCopy];
+        extended[@"cases"]=[accountless[@"cases"] arrayByAddingObject:@"generated H264 video validation and staging"];
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":launchID,
-          @"accountless":accountless,
+          @"accountless":extended,
           @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha"]};
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
         NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
         assert(data && documents);
         assert([data writeToURL:[documents URLByAppendingPathComponent:@"ares-test-result.json"] options:NSDataWritingAtomic error:nil]);
+        });
     });
 }
 @end
