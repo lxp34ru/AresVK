@@ -154,10 +154,10 @@
     "id": "DisableSwipeToCam",
     "group": "Интерфейс",
     "title": "Отключить жест влево",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "DisableSwipeToCam",
     "description_key": "DisableSwipeToCamDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментально: предотвращение запуска интерактивного перехода только через объект leftCameraTransitionManager точного VKMMainController при жесте UIPanGestureRecognizer в его представлении. Обычное открытие камеры и другие переходы сохраняются; iPhone не проверен."
   },
   {
     "index": 16,
@@ -524,10 +524,10 @@
     "id": "HidePeerBanner",
     "group": "Сообщения",
     "title": "Скрыть баннер в сообщениях",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "HidePeerBanner",
     "description_key": "HidePeerBannerDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментально: только неважное push-промопредложение MessagesBannerView внутри PeerListBannerCell, с восстановлением при переиспользовании. Не скрывает предупреждения; возможен пустой слот. iPhone не проверен."
   },
   {
     "index": 53,
@@ -804,10 +804,10 @@
     "id": "NoTyping",
     "group": "Приватность",
     "title": "Скрыть «Печатает...»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "NoTyping",
     "description_key": "NoTypingDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментально: отключение положительных отчётов о наборе собственного текста через точный MessagesService reportTypingWithTextLength:forPeer:. Нулевые/отрицательные отчёты и отмена активности проходят штатно; другие маршруты набора не подтверждены. iPhone не проверен."
   },
   {
     "index": 81,

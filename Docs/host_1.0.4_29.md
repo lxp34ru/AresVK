@@ -54,3 +54,17 @@ Only the exact top-level flag and exact create-story model are used; no enum gue
 
 ## Native link interactions
 Rechecked own selectors: VKMMainController tabBarController:menuForItemAt:viewController: and tabBarController:contextMenuForItemAt:viewController: (@40@0:8@16q24@32); VKTextLinkHandler handleURL: (B24@0:8@16). Only actual UIMenu returns are augmented. Existing menu children are preserved. System browser choice is respected. No clipboard access during menu construction. Universal link resolution for this re-signed bundle and runtime behavior require device verification.
+
+
+## Own typing and scoped interface controls
+Rechecked the existing extracted 27,411-class metadata:
+| Class | Selector | ABI |
+|---|---|---|
+| _TtC8EDFalcon15MessagesService | reportTypingWithTextLength:forPeer: | v32@0:8q16@24 |
+| SideTransitionManager | initiateInteractiveSwipeToSideWithRecognizer: | v24@0:8@16 |
+| SideTransitionManager | mainController | @16@0:8 |
+| VKMMainController | leftCameraTransitionManager | @16@0:8 |
+| _TtC8EDFalcon18PeerListBannerCell | layoutSubviews / prepareForReuse | v16@0:8 |
+| _TtC8EDFalcon18MessagesBannerView | isImportant / isIterativeChatPush | B16@0:8 |
+
+NoTyping is explicit opt-in and limited to positive-length reports of the user's own typing, preserving zero/negative reports, message sending and cancelActivity. Camera suppression requires exact manager identity from the main controller, a pan recognizer and an attached view in the main controller. The peer-banner adapter only hides the exact non-important push promotion view within the exact peer-list cell; it does not remove models or warnings. These are session-only prototypes, not device-verified. Screenshot listener metadata alone does not distinguish chat notifications from other screenshot functionality; no blanket screenshot listener suppression was installed.

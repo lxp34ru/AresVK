@@ -25,3 +25,5 @@ const char *AresReason(AresStatus s) {
         default: return "Неизвестная ошибка совместимости.";
     }
 }
+
+bool AresSuppressTypingReport(bool enabled,bool exactClass,int64_t textLength){return enabled && exactClass && textLength>0;}

@@ -14,7 +14,7 @@ index,id,group,title,state,source_key,description_key,note
 12,CopyRepostsText,Лента,Скопировать текст репоста,planned,CopyRepostsText,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: FeedCopy.
 13,Developer,Прочее,Разработчик,excluded,Developer,,Исключено по запросу
 14,DisableMarusya,Приватность,Отключить Марусю,planned,DisableMarusya,DisableMarusyaDesc,Не реализовано; требуется отдельный адаптер и тест
-15,DisableSwipeToCam,Интерфейс,Отключить жест влево,planned,DisableSwipeToCam,DisableSwipeToCamDesc,Не реализовано; требуется отдельный адаптер и тест
+15,DisableSwipeToCam,Интерфейс,Отключить жест влево,host_partial,DisableSwipeToCam,DisableSwipeToCamDesc,Экспериментально: предотвращение запуска интерактивного перехода только через объект leftCameraTransitionManager точного VKMMainController при жесте UIPanGestureRecognizer в его представлении. Обычное открытие камеры и другие переходы сохраняются; iPhone не проверен.
 16,DisableTracking,Приватность,Отключить трекинг,planned,DisableTracking,,Не реализовано; требуется отдельный адаптер и тест
 17,DiscNoAudios,Поиск,Скрыть «Музыка»,planned,DiscNoAudios,DiscNoAudiosDesc,Не реализовано; требуется отдельный адаптер и тест
 18,DiscNoClips,Поиск,Скрыть «Клипы»,planned,DiscNoClips,DiscNoClipsDesc,Не реализовано; требуется отдельный адаптер и тест
@@ -51,7 +51,7 @@ index,id,group,title,state,source_key,description_key,note
 49,FeedPostAsImage,Лента,Сохранить как фото,planned,FeedPostAsImage,FeedPostAsImageDesc,Не реализовано; требуется отдельный адаптер и тест
 50,FeedTranslate,Лента,Перевод постов,planned,FeedTranslate,FeedTranslateDesc,Не реализовано; требуется отдельный адаптер и тест
 51,HideChatBanner,Сообщения,Скрыть баннер в чатах,host_partial,HideChatBanner,HideChatBannerDesc,"Частично: только неважное промопредложение push в PromoBannerView; обязательные предупреждения не скрываются. Изменение визуальное, размеры и источник данных неизменны; требуется проверка на iPhone."
-52,HidePeerBanner,Сообщения,Скрыть баннер в сообщениях,planned,HidePeerBanner,HidePeerBannerDesc,Не реализовано; требуется отдельный адаптер и тест
+52,HidePeerBanner,Сообщения,Скрыть баннер в сообщениях,host_partial,HidePeerBanner,HidePeerBannerDesc,"Экспериментально: только неважное push-промопредложение MessagesBannerView внутри PeerListBannerCell, с восстановлением при переиспользовании. Не скрывает предупреждения; возможен пустой слот. iPhone не проверен."
 53,HideWidgets,Интерфейс,Скрыть виджеты,planned,HideWidgets,HideWidgetsDesc,Не реализовано; требуется отдельный адаптер и тест
 54,ImportPreferences,Общие,Импортировать настройки,local_source,ImportPreferences,,Только собственные настройки AresVK; не настройки аккаунта ВК. Не проверено на iPhone.
 55,ImportedAudios,Музыка,Аудиозаписи,excluded,ImportedAudios,,Исключено по уточнению пользователя: без отдельной медиатеки и ручного импорта локальных аудиофайлов.
@@ -79,7 +79,7 @@ index,id,group,title,state,source_key,description_key,note
 77,NoSsDetection,Приватность,Не оповещать о скриншоте,restricted,NoSsDetection,NoSsDetectionDesc,OrwellVK 1.2: подавление уведомления собеседнику о снимке экрана в чате. Не реализовано.
 78,NoStoriesEye,Интерфейс,Скрыть «Глаз»,planned,NoStoriesEye,NoStoriesEyeDesc,Не реализовано; требуется отдельный адаптер и тест
 79,NoStoriesReceipt,Приватность,Анонимный просмотр историй,planned,NoStoriesReceipt,NoStoriesReceiptDesc,Не реализовано; требуется отдельный адаптер и тест
-80,NoTyping,Приватность,Скрыть «Печатает...»,planned,NoTyping,NoTypingDesc,Не реализовано; требуется отдельный адаптер и тест
+80,NoTyping,Приватность,Скрыть «Печатает...»,host_partial,NoTyping,NoTypingDesc,Экспериментально: отключение положительных отчётов о наборе собственного текста через точный MessagesService reportTypingWithTextLength:forPeer:. Нулевые/отрицательные отчёты и отмена активности проходят штатно; другие маршруты набора не подтверждены. iPhone не проверен.
 81,NoVideo,Приватность,Скрыть отправку видео,planned,NoVideo,NoVideoDesc,Не реализовано; требуется отдельный адаптер и тест
 82,NoVideoCallButton,Сообщения,Скрыть кнопку «Видеозвонок»,host_partial,NoVideoCallButton,NoVideoCallButtonDesc,Частично: только штатные UIBarButtonItem с точным target/action известных классов звонков после navigationItemDidUpdate. Без вмешательства в customView или меню; iPhone не проверен.
 83,NoVoice,Приватность,Скрыть запись аудио,planned,NoVoice,NoVoiceDesc,Не реализовано; требуется отдельный адаптер и тест

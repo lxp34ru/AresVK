@@ -19,5 +19,12 @@ int main(void) {
     a.host_verified=false;
     assert(AresEvaluate(a)==ARES_HOST_CHANGED);
     assert(!AresRequest(AresEvaluate(a),true).enabled);
+    for(int enabled=0;enabled<=1;enabled++)for(int exact=0;exact<=1;exact++){
+        assert(!AresSuppressTypingReport(enabled,exact,0));
+        assert(!AresSuppressTypingReport(enabled,exact,-1));
+        assert(AresSuppressTypingReport(enabled,exact,1)==(enabled && exact));
+        assert(AresSuppressTypingReport(enabled,exact,INT64_MAX)==(enabled && exact));
+    }
+    puts("PASS: typing opt-out only suppresses positive-length reports on exact route");
     printf("PASS: %u probe combinations, enable/disable, module independence and update gate\n",n);
 }

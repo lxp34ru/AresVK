@@ -181,4 +181,5 @@ void AresResetHostFeatures(void){
     AresRequestVisibility(@"HideChatBanner",NO);AresRequestVisibility(@"NoDiscoverStories",NO);AresRequestPlayerGesture(NO);
     AresRequestStoryVisibility(@"FeedNoStoryBanner",NO);AresRequestStoryVisibility(@"NoCreateStory",NO);AresRequestMusicDownload(NO);
     AresRequestHostLinks(@"AddCbAction",NO);AresRequestHostLinks(@"SafariRedirect",NO);
+    AresRequestHostControls(@"NoTyping",NO);AresRequestHostControls(@"DisableSwipeToCam",NO);AresRequestHostControls(@"HidePeerBanner",NO);
 }

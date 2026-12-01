@@ -30,6 +30,7 @@ static NSString *SafeStem(NSString *name){
     // Limit UTF-8 bytes, not UTF-16 code units; keep whole grapheme clusters.
     __block NSMutableString *out=[NSMutableString string];
     [clean enumerateSubstringsInRange:NSMakeRange(0,clean.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString *part,NSRange r,NSRange enclosing,BOOL *stop){
+        (void)r;(void)enclosing;
         if([out lengthOfBytesUsingEncoding:NSUTF8StringEncoding]+[part lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>160){*stop=YES;return;}
         [out appendString:part];
     }];

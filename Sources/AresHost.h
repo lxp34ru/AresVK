@@ -25,5 +25,8 @@ AresState AresRequestMusicDownload(BOOL enable);
 AresStatus AresHostLinksStatus(NSString *key);
 BOOL AresHostLinksEnabled(NSString *key);
 AresState AresRequestHostLinks(NSString *key,BOOL enable);
+AresStatus AresHostControlsStatus(NSString *key);
+BOOL AresHostControlsEnabled(NSString *key);
+AresState AresRequestHostControls(NSString *key,BOOL enable);
 void AresResetHostFeatures(void);
 NS_ASSUME_NONNULL_END
