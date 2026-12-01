@@ -27,11 +27,13 @@ Verified from Russian localization in the supplied OrwellVK_1.2_LocalCleanup_TES
 
 User override: no separate downloaded-music collection or import/player. AudioDeleteConfirmation is a localized message, not a standalone settings feature. Preserve existing exclusions and do not bypass access restrictions.
 
-## Four restricted entries — actual upstream description
+## Four required planned entries — actual upstream description
 Russian localization rechecked: NoMusicRestricts removes music limits except regional ones; NoSsDetection suppresses the chat partner's screenshot notification; UnBlacklist allows seeing profiles of people who blocked the user; UnNSFW removes age restrictions. These are not verified cosmetic-only functions. The four remain explicitly tracked, not removed, without pretending that access or privacy bypass is implemented.
 
 ## NoSsDetection implementation note
-A native chat-scoped protectWithoutNotificationsWithView: route has been introduced as a partial and device-unverified prototype. It is not proof of the full OrwellVK behavior or suppression of notifications to the other participant. Three access/entitlement entries remain restricted, not silently simulated.
+A native chat-scoped protectWithoutNotificationsWithView: route has been introduced as a partial and device-unverified prototype. It is not proof of the full OrwellVK behavior or suppression of notifications to the other participant. All four entries are now planned at the user's request. The existing NoSsDetection prototype is retained but its full behavior is not established.
 
 ## AutoCheckCb interaction
 The opt-in launch check is implemented with UIPasteboard pattern detection, then an explicit confirmation before reading a VK link. No automatic navigation or silent clipboard content reads. The on/off preference persists outside the schema-1 settings export; reset disables it. This is a deliberate privacy-preserving difference from older clipboard implementations; native host behavior is still device-unverified.
+
+Backlog classification records user-requested scope, not feasibility, authorization or working implementation. All four entries must be evaluated against the reference behavior; unverified prototypes must not be described as finished.
