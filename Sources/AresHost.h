@@ -77,5 +77,8 @@ AresState AresRequestWidgets(BOOL enable);
 AresStatus AresTrackingStatus(void);
 BOOL AresTrackingEnabled(void);
 AresState AresRequestTracking(BOOL enable);
+AresStatus AresGraffitiStatus(void);
+BOOL AresGraffitiEnabled(void);
+AresState AresRequestGraffiti(BOOL enable);
 void AresResetHostFeatures(void);
 NS_ASSUME_NONNULL_END

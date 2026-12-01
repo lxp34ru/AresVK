@@ -5,6 +5,7 @@
 #import "AresHostProbe.h"
 #import "AresCategories.h"
 #import "AresTextPolicy.h"
+#import "AresGraffitiImage.h"
 #import "AresTranslationBridge.h"
 #import "AresFeedPolicy.h"
 #import "AresVisibilityPolicy.h"
@@ -74,7 +75,7 @@ static void RunGuards(void){
     RequireInactive(AresRequestHostExtras(@"FeedTranslate",YES));
     RequireInactive(AresRequestHostExtras(@"DisableMarusya",YES));
     RequireInactive(AresRequestWidgets(YES));
-    RequireInactive(AresRequestTracking(YES));
+    RequireInactive(AresRequestTracking(YES));RequireInactive(AresRequestGraffiti(YES));
     RequireInactive(AresRequestCall(NO,YES));RequireInactive(AresRequestCall(YES,YES));
     RequireInactive(AresRequestCallButton(NO,YES));RequireInactive(AresRequestCallButton(YES,YES));
     RequireInactive(AresRequestVisibility(@"HideChatBanner",YES));
@@ -127,6 +128,16 @@ static void RunUIKit(UIViewController *controller){
         [ud setObject:bad forKey:key];assert(!AresPreferredTranslationLanguage());
     }
     AresResetTranslationLanguage();assert(![ud objectForKey:key]);
+    UIGraphicsImageRendererFormat *gf=[UIGraphicsImageRendererFormat defaultFormat];
+    gf.scale=1;gf.opaque=NO;
+    UIImage *large=[[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(2048,1024) format:gf] imageWithActions:^(UIGraphicsImageRendererContext *ctx){
+        [UIColor.redColor setFill];UIRectFill(CGRectMake(256,128,1024,512));
+    }];
+    UIImage *compact=AresCompactGraffitiImage(large);
+    assert(compact!=large && CGImageGetWidth(compact.CGImage)==1024 && CGImageGetHeight(compact.CGImage)==512);
+    assert(AresCompactGraffitiImage(compact)==compact);
+    CGImageAlphaInfo alpha=CGImageGetAlphaInfo(compact.CGImage);
+    assert(alpha==kCGImageAlphaPremultipliedFirst || alpha==kCGImageAlphaPremultipliedLast || alpha==kCGImageAlphaFirst || alpha==kCGImageAlphaLast);
     // Actual UIKit objects, not a re-signed or simulated copy of the VK client.
     UITextView *text=[[UITextView alloc] initWithFrame:CGRectMake(12,40,300,100)];
     text.editable=NO;text.text=@"Проверка текста";
@@ -167,7 +178,7 @@ static void RunUIKit(UIViewController *controller){
         UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
         RunUIKit(root);
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":NSUUID.UUID.UUIDString,
-          @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller"]};
+          @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha"]};
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
         NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
         assert(data && documents);

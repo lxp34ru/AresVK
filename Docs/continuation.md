@@ -1,5 +1,5 @@
 # Development checkpoint
-Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 61 partial, 46 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
+Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 62 partial, 45 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
 
 Latest source work: scoped plain-post copy, main-tab redesign getter, Services assistant icon update; fix ARC init-family trampoline, stale profile-menu identity, runtime method lookup and wrong-host startup guard. Added isolated iOS simulator fixture and CI stage, plus persisted initial tab and message badge prototypes. Portable C tests ran locally with ASan/UBSan on eight exact Git-blob-verified files; all passed. No real host device test has been performed. Do not claim a green build until checking the workflow for the actual current HEAD.
 
@@ -36,3 +36,5 @@ CI 46749869542: local/core/inventory/preflight tests and device ARM64 compilatio
 Added LanguageHeader with actual Apple-supported language list on iOS 18+, strict stored language identifier, explicit target translation session, reset and isolated fixture tests. No automatic translation/download on launch. Real translation, chat route and target-host acceptance are not established. Recheck CI.
 
 Music export hardening: conservative storage budget, single active transfer, bounded foreground retry on transient transport errors only, throttled progress, stale task guards, background cancellation when not opted in, and native context-menu/gesture preservation. Expanded portable Foundation tests. No new inventory status, host/device validation still required.
+
+Added EcoGraffities partial preview-image adapter with exact initializer ABI, ARC ownership, bounded resize geometry and actual UIKit fixture image/alpha checks. No proof yet that this reduces the native upload or handles the doc route. Verify current CI, language and audio changes first.

@@ -70,5 +70,16 @@ int main(void) {
         assert(!AresSuppressPostTextTelemetry(flags&1,flags&2,NULL));
     }
     puts("PASS: exact optional post-text telemetry routes; unknown events unchanged");
+    unsigned gw=0,gh=0;
+    assert(AresGraffitiResizePlan(2048,1024,&gw,&gh) && gw==1024 && gh==512);
+    assert(AresGraffitiResizePlan(768,2048,&gw,&gh) && gw==384 && gh==1024);
+    assert(AresGraffitiResizePlan(4096,1,&gw,&gh) && gw==1024 && gh==1);
+    assert(!AresGraffitiResizePlan(1024,1024,&gw,&gh) && gw==0 && gh==0);
+    assert(!AresGraffitiResizePlan(4097,1024,&gw,&gh));
+    assert(!AresGraffitiResizePlan(0,1024,&gw,&gh));
+    for(unsigned w=1;w<=4096;w+=31)for(unsigned h=1;h<=4096;h+=37){
+        if(AresGraffitiResizePlan(w,h,&gw,&gh))assert(gw && gh && gw<=w && gh<=h && (gw==1024 || gh==1024));
+    }
+    puts("PASS: graffiti resize geometry, no upscale and bounded inputs");
     printf("PASS: %u probe combinations, enable/disable, module independence and update gate\n",n);
 }

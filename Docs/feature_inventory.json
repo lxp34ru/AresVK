@@ -394,10 +394,10 @@
     "id": "EcoGraffities",
     "group": "Сообщения",
     "title": "Сжимать граффити",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "EcoGraffities",
     "description_key": "EcoGraffitiesDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный адаптер точного VKAPLegoGraffitiPreviewController initWithImage:onSend:. Только обычное статическое UIImage в главном потоке, длинная сторона 1025–4096 px уменьшается до 1024 с пропорциями и прозрачностью; маленькие/неизвестные/слишком большие изображения сохраняются. Штатный callback не меняется. Фактический upload и связь его данных с preview-аргументом пока не подтверждены."
   },
   {
     "index": 40,

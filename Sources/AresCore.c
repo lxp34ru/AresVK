@@ -50,3 +50,18 @@ bool AresSuppressPostTextTelemetry(bool enabled,bool exactClass,const char *sele
     if(!enabled || !exactClass || !selector)return false;
     return !strcmp(selector,"didSelectText") || !strcmp(selector,"didSelectAllText") || !strcmp(selector,"didCopyText");
 }
+
+bool AresGraffitiResizePlan(unsigned width,unsigned height,unsigned *outWidth,unsigned *outHeight){
+    if(outWidth)*outWidth=0;
+    if(outHeight)*outHeight=0;
+    if(!outWidth || !outHeight || !width || !height || width>4096 || height>4096)return false;
+    unsigned longest=width>height?width:height;
+    if(longest<=1024)return false;
+    // Integer aspect-ratio calculation, round to closest pixel without upscaling.
+    unsigned w=(width*1024u+longest/2u)/longest;
+    unsigned h=(height*1024u+longest/2u)/longest;
+    if(!w)w=1;
+    if(!h)h=1;
+    *outWidth=w;*outHeight=h;
+    return true;
+}

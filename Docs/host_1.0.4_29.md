@@ -107,3 +107,6 @@ Extracted additional framework CMGarnet from supplied IPA: UUID bdc065a8e69b3190
 
 ## Post translation
 Reuses the verified _TtC14GEFrostMistral12PostTextView layout and text route. Only noneditable visible plain text, snapshot match and verified foreground presenter are eligible. Public SwiftUI Translation presentation is provided by AresTranslationBridge, with system language choice and no custom translation endpoint. The fixture checks the bridge's real hosting controller and invalid input, not a completed system translation. Native chat translation exists in metadata but its action context is not established; not hooked. Device validation and persistent language selection remain pending.
+
+## Graffiti preview image
+Rechecked actual classes.json: VKAPLegoGraffitiPreviewController inherits UIViewController and owns initWithImage:onSend: (@32@0:8@16@?24), alongside distinct initWithDoc:onSend:. The exact main-image initializer uses a consumed-self/retained-result C trampoline. Only eligible static UIImage inputs are resized, with a 1024px maximum and 4096px input bound, preserving alpha and aspect. Native callback identity and ordinary image routes unchanged. Fixture tests rendered UIImage dimensions and alpha; whether the actual upload uses the preview argument remains unverified.

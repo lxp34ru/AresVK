@@ -15,4 +15,5 @@ bool AresShouldRouteMusicButton(bool enabled,bool exactCallback,bool presenterRe
 bool AresShouldDeferMediaExport(bool backgroundAllowed,bool appActive);
 bool AresMayHideSearchTab(unsigned count,unsigned selected,unsigned candidate,bool requested,bool controlSelected);
 bool AresSuppressPostTextTelemetry(bool enabled,bool exactClass,const char *selector);
+bool AresGraffitiResizePlan(unsigned width,unsigned height,unsigned *outWidth,unsigned *outHeight);
 #endif
