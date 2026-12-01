@@ -66,8 +66,18 @@ void AresProbeVideoFile(NSURL *url,void (^completion)(BOOL)){
         // target. No synchronous asset property load is performed on the UI thread.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        // Serialize delivery and timeout; an AVFoundation callback after the
+        // deadline cannot report success or invoke completion a second time.
+        dispatch_queue_t resultQueue=dispatch_queue_create("org.aresvk.video.probe",DISPATCH_QUEUE_SERIAL);
+        __block BOOL delivered=NO;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,10*NSEC_PER_SEC),resultQueue,^{
+            if(delivered)return;
+            delivered=YES;[asset cancelLoading];completion(NO);
+        });
         [asset loadValuesAsynchronouslyForKeys:keys completionHandler:^{
-            dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+            dispatch_async(resultQueue,^{
+                if(delivered)return;
+                delivered=YES;
                 for(NSString *key in keys)
                     if([asset statusOfValueForKey:key error:nil]!=AVKeyValueStatusLoaded){completion(NO);return;}
                 double duration=CMTimeGetSeconds(asset.duration);

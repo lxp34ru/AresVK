@@ -21,6 +21,21 @@ static AresVideoExportFile *Stage(NSURL *url,NSURL *root){
     assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC))==0);
     return result;
 }
+static void TestCancelledStage(NSURL *url,NSURL *root,BOOL preCancelled){
+    NSProgress *progress=[NSProgress progressWithTotalUnitCount:1];
+    if(preCancelled)[progress cancel];
+    dispatch_semaphore_t done=dispatch_semaphore_create(0);
+    __block unsigned chunks=0;
+    [AresVideoExportFile stageVideoAtURL:url temporaryRoot:root progress:progress didCopy:^(uint64_t copied,uint64_t total){
+        assert(!NSThread.isMainThread && copied>0 && copied<=total);
+        chunks++;[progress cancel];
+    } completion:^(AresVideoExportFile *file){
+        assert(!NSThread.isMainThread && !file && progress.cancelled);
+        dispatch_semaphore_signal(done);
+    }];
+    assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC))==0);
+    assert(chunks==(preCancelled?0:1));
+}
 void TestVideoPolicy(void){
     for(unsigned flags=0;flags<16;flags++)
         assert(AresVideoExportEligible(!!(flags&1),!!(flags&2),!!(flags&4),!!(flags&8))==(flags==3));
@@ -100,10 +115,11 @@ void TestVideoPolicy(void){
     [first discard];[first discard];
     assert(![fm fileExistsAtPath:firstURL.path] && [fm fileExistsAtPath:secondURL.path]);
     [second discard];assert(![fm fileExistsAtPath:secondURL.path]);
+    TestCancelledStage(real,root,YES);TestCancelledStage(real,root,NO);
     assert([[NSData dataWithContentsOfURL:real] isEqualToData:movie]);
     for(NSURL *item in [fm contentsOfDirectoryAtURL:root includingPropertiesForKeys:nil options:0 error:nil])
         assert(![item.lastPathComponent hasPrefix:@"AresVK-video-"]);
-    puts("PASS: bounded async video staging, unique copies, rejection cleanup and original preservation");
+    puts("PASS: bounded async video staging, pre/mid-copy cancellation, unique copies, rejection cleanup and original preservation");
     assert([fm removeItemAtURL:root error:nil]);
     puts("PASS: video export eligibility, exact HTTPS source, response status/size/MIME, bounded container structure and asynchronous AVFoundation metadata probe");
 }

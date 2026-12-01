@@ -9,6 +9,7 @@
 #import "AresTranslationBridge.h"
 #import "AresFeedPolicy.h"
 #import "AresVisibilityPolicy.h"
+#import "AresVideoPhotosExport.h"
 #include <assert.h>
 #include <dlfcn.h>
 
@@ -67,6 +68,11 @@ static void RunGuards(void){
     assert(dladdr((const void *)&AresVerifiedHost,&image) && image.dli_fname);
     assert([[[NSString stringWithUTF8String:image.dli_fname] lastPathComponent] isEqualToString:@"AresVK.dylib"]);
     assert(!AresVerifiedHost());
+    // A matching test UI may not start a production video Photos transaction.
+    __block BOOL invoked=NO;
+    assert(!AresStartAuthorizedVideoPhotosExport([UIViewController new],[NSURL fileURLWithPath:@"/fixture.mp4"],^BOOL{invoked=YES;return YES;},^(BOOL saved,NSString *error){invoked=YES;}));
+    assert(!invoked);
+    AresCancelAuthorizedVideoPhotosExport();
     Method before=class_getInstanceMethod(VKMMainController.class,@selector(isTabBarRedesignEnabled));
     IMP original=method_getImplementation(before);Method out=NULL;
     assert(AresOwnMethod(@"VKMMainController",@"isTabBarRedesignEnabled",[NSString stringWithUTF8String:method_getTypeEncoding(before)],UIViewController.class,&out)==ARES_HOST_CHANGED);
