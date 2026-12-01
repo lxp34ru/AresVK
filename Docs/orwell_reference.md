@@ -29,3 +29,6 @@ User override: no separate downloaded-music collection or import/player. AudioDe
 
 ## Four restricted entries — actual upstream description
 Russian localization rechecked: NoMusicRestricts removes music limits except regional ones; NoSsDetection suppresses the chat partner's screenshot notification; UnBlacklist allows seeing profiles of people who blocked the user; UnNSFW removes age restrictions. These are not verified cosmetic-only functions. The four remain explicitly tracked, not removed, without pretending that access or privacy bypass is implemented.
+
+## NoSsDetection implementation note
+A native chat-scoped protectWithoutNotificationsWithView: route has been introduced as a partial and device-unverified prototype. It is not proof of the full OrwellVK behavior or suppression of notifications to the other participant. Three access/entitlement entries remain restricted, not silently simulated.

@@ -28,5 +28,8 @@ AresState AresRequestHostLinks(NSString *key,BOOL enable);
 AresStatus AresHostControlsStatus(NSString *key);
 BOOL AresHostControlsEnabled(NSString *key);
 AresState AresRequestHostControls(NSString *key,BOOL enable);
+AresStatus AresScreenshotPrivacyStatus(void);
+BOOL AresScreenshotPrivacyEnabled(void);
+AresState AresRequestScreenshotPrivacy(BOOL enable);
 void AresResetHostFeatures(void);
 NS_ASSUME_NONNULL_END

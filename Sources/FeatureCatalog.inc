@@ -69,7 +69,7 @@
 { @"NoMusicRestricts", @"Музыка", @"Снять ограничения", ARES_RESTRICTED },
 { @"NoPicture", @"Приватность", @"Скрыть отправку фото", ARES_UNIMPLEMENTED },
 { @"NoRecording", @"Приватность", @"Скрыть запись видео", ARES_UNIMPLEMENTED },
-{ @"NoSsDetection", @"Приватность", @"Не оповещать о скриншоте", ARES_RESTRICTED },
+{ @"NoSsDetection", @"Приватность", @"Не оповещать о скриншоте", ARES_UNIMPLEMENTED },
 { @"NoStoriesEye", @"Интерфейс", @"Скрыть «Глаз»", ARES_UNIMPLEMENTED },
 { @"NoStoriesReceipt", @"Приватность", @"Анонимный просмотр историй", ARES_UNIMPLEMENTED },
 { @"NoTyping", @"Приватность", @"Скрыть «Печатает...»", ARES_UNIMPLEMENTED },

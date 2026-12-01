@@ -774,10 +774,10 @@
     "id": "NoSsDetection",
     "group": "Приватность",
     "title": "Не оповещать о скриншоте",
-    "state": "restricted",
+    "state": "host_partial",
     "source_key": "NoSsDetection",
     "description_key": "NoSsDetectionDesc",
-    "note": "OrwellVK 1.2: подавление уведомления собеседнику о снимке экрана в чате. Не реализовано."
+    "note": "Экспериментально: в активном ChatController вместо подписки его собственного ViewScreenshotProtector на уведомления о скриншоте вызывается штатный protectWithoutNotificationsWithView:. Сохраняет защиту отображения; ранее зарегистрированные наблюдатели и иные маршруты не затрагиваются. Не гарантирует отсутствия уведомления у собеседника; iPhone не проверен."
   },
   {
     "index": 78,
