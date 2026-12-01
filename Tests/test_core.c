@@ -1,4 +1,5 @@
 #include "AresCore.h"
+#include "AresFeedPolicy.h"
 #include <assert.h>
 #include <stdio.h>
 #include <math.h>
@@ -47,5 +48,17 @@ int main(void) {
         assert(AresMayHideSearchTab(count,selected,candidate,flags&1,flags&2)==expected);
     }
     puts("PASS: search tabs retain selected and at least one visible tab; reject invalid indices");
+    assert(AresFeedClassMask("VKFeedFriends")==ARES_FEED_FRIENDS);
+    assert(AresFeedClassMask("VKFeedAds")==ARES_FEED_ADS);
+    assert(AresFeedClassMask("_TtC7KUCedar14FeedClipsBlock")==ARES_FEED_CLIPS);
+    assert(AresFeedClassMask("_TtC7KUCedar26FeedVideosRecommendedBlock")==ARES_FEED_VIDEOS);
+    assert(AresFeedClassMask("_TtC7KUCedar14VKFeedAdsBlock")==ARES_FEED_ADS);
+    assert(!AresFeedClassMask("VKFeedClip"));assert(!AresFeedClassMask("VKPost"));
+    assert(!AresFeedClassMask("_TtC7KUCedar16VKFeedClipsBlock"));assert(!AresFeedClassMask("VKFeedWebApp"));
+    assert(!AresFeedClassMask(NULL));assert(!AresFeedClassMask("VKFeedFriendsSubclass"));
+    for(size_t n=0;n<12;n++)for(size_t removed=0;removed<12;removed++)for(int verified=0;verified<2;verified++)
+        assert(AresFeedCanFilter(n,removed,verified)==(verified && n>1 && removed>0 && removed<n));
+    assert(!AresFeedCanFilter(2049,1,true));
+    puts("PASS: exact feed model classification, ordinary content retained, no empty/unknown pages");
     printf("PASS: %u probe combinations, enable/disable, module independence and update gate\n",n);
 }

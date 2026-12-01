@@ -48,5 +48,10 @@ AresStatus AresHostListsStatus(NSString *key);
 BOOL AresHostListsEnabled(NSString *key);
 AresState AresRequestHostLists(NSString *key,BOOL enabled);
 void AresResetHostLists(void);
+BOOL AresHostFeedFeature(NSString *key);
+AresStatus AresHostFeedStatus(NSString *key);
+BOOL AresHostFeedEnabled(NSString *key);
+AresState AresRequestHostFeed(NSString *key,BOOL enabled);
+void AresResetHostFeed(void);
 void AresResetHostFeatures(void);
 NS_ASSUME_NONNULL_END

@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
-${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Sources/AresCore.c Tests/test_core.c -o "$OUT/test"
+${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Sources/AresCore.c Sources/AresFeedPolicy.c Tests/test_core.c -o "$OUT/test"
 "$OUT/test"
 
 ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Sources/AresImageGuard.c Tests/test_image_guard.c -o "$OUT/test-image"
