@@ -12,7 +12,18 @@ static IMP settingsReplacement, callReplacement;
 static AresStatus settingsLast=ARES_UNIMPLEMENTED;
 static BOOL audioEnabled,videoEnabled,callQuarantined;
 static BOOL confirmationPending;
-static char settingsButtonKey;
+static char settingsButtonKey,settingsTargetKey;
+@interface AresSettingsButtonTarget : NSObject
+@property(nonatomic,weak) UIViewController *presenter;
+@property(nonatomic,copy) void (^openPanel)(UIViewController *);
+- (void)open:(id)sender;
+@end
+@implementation AresSettingsButtonTarget
+- (void)open:(id)sender {
+    UIViewController *p=self.presenter;
+    if(p && p.viewIfLoaded.window && self.openPanel)self.openPanel(p);
+}
+@end
 typedef void (*SettingsOriginal)(id,SEL,BOOL);
 typedef void (*CallOriginal)(id,SEL,id,int64_t,id,BOOL);
 static CallOriginal callOriginal;
@@ -59,12 +70,10 @@ AresStatus AresInstallSettingsEntry(void (^openPanel)(UIViewController *)) {
         UIBarButtonItem *existing=objc_getAssociatedObject(vc,&settingsButtonKey);
         NSArray<UIBarButtonItem *> *items=vc.navigationItem.rightBarButtonItems?:@[];
         if(existing && [items containsObject:existing])return;
-        __weak UIViewController *weakVC=vc;
-        UIAction *action=[UIAction actionWithTitle:@"AresVK" image:nil identifier:nil handler:^(UIAction *a){
-            UIViewController *presenter=weakVC;
-            if(presenter && presenter.viewIfLoaded.window)openPanel(presenter);
-        }];
-        UIBarButtonItem *button=[[UIBarButtonItem alloc] initWithTitle:@"AresVK" primaryAction:action menu:nil];
+        AresSettingsButtonTarget *target=[AresSettingsButtonTarget new];
+        target.presenter=vc;target.openPanel=openPanel;
+        UIBarButtonItem *button=[[UIBarButtonItem alloc] initWithTitle:@"AresVK" style:UIBarButtonItemStylePlain target:target action:@selector(open:)];
+        objc_setAssociatedObject(vc,&settingsTargetKey,target,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(vc,&settingsButtonKey,button,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         vc.navigationItem.rightBarButtonItems=[items arrayByAddingObject:button];
     });
