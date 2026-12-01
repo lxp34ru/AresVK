@@ -19,17 +19,18 @@ context=(root/'Sources/AresContextEntries.inc').read_text()
 context_ids=re.findall(r'@"([^"]+)"',context)
 assert len(context_ids)==len(set(context_ids))==20
 assert set(context_ids)<=set(visible)
-assert all(next(r for r in rows if r['id']==i)['state']=='planned' for i in context_ids)
+assert all(next(r for r in rows if r['id']==i)['state'] in {'planned','host_partial'} for i in context_ids)
 print('PASS: contextual actions remain in inventory without duplicate settings switches')
 
 partial={r['id'] for r in rows if r['state']=='host_partial'}
-assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','NoDiscoverStories','PauseGesture','NoCallButton','NoVideoCallButton','FeedNoStoryBanner','NoCreateStory'}
-assert sum(r['state']=='planned' for r in rows)==94
-print('PASS: nine partial adapters, 94 planned entries; no premature promotion to ready')
+assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','NoDiscoverStories','PauseGesture','NoCallButton','NoVideoCallButton','FeedNoStoryBanner','NoCreateStory','MusicDownload','DownloadAudio'}
+assert sum(r['state']=='planned' for r in rows)==92
+print('PASS: eleven partial entries, 92 planned entries; no premature promotion to ready')
 
 assert {r['id'] for r in rows if r['state']=='local_source'}=={'ExportPreferences','ImportPreferences','OpenInAppSafari','ResetSettings','LocalDiagnostics'}
 assert {'ImportedAudios','LocalAudioExport','AudioDeleteConfirmation'}<={r['id'] for r in rows if r['state']=='excluded'}
-assert next(r for r in rows if r['id']=='MusicDownload')['state']=='planned'
+assert next(r for r in rows if r['id']=='MusicDownload')['state']=='host_partial'
+assert next(r for r in rows if r['id']=='DownloadViaChips')['state']=='planned'
 assert 'AresAudioLibrary' not in (root/'Sources/AresUI.m').read_text()
 assert 'chooseLocalAudio' not in (root/'Sources/AresUI.m').read_text()
 print('PASS: standalone audio library and local import removed; track integration not misreported')

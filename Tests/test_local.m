@@ -2,6 +2,7 @@
 #import "AresPreferences.h"
 #import "AresLinks.h"
 #import "AresCategories.h"
+#import "AresDirectAudioPolicy.h"
 #include <assert.h>
 void TestAudioExport(void);
 static NSData *J(NSString *s){return [s dataUsingEncoding:NSUTF8StringEncoding];}
@@ -31,4 +32,18 @@ int main(void){@autoreleasepool{
     [ud removePersistentDomainForName:suite];
     puts("PASS: preferences schema, rejection, roundtrip, reset isolation, URL validation");
     TestAudioExport();
+    for(NSString *s in @[@"https://example.test/a.mp3",@"https://example.test/a.M4A?x=1",@"https://example.test:443/music/a.flac"])assert(AresDirectAudioURL(s));
+    for(NSString *s in @[@"http://example.test/a.mp3",@"https://example.test/a.m3u8",@"https://example.test/audio",@"https://user@example.test/a.mp3",@"https://example.test:444/a.mp3",@"https://example.test/a.mp3#fragment",@"file:///tmp/a.mp3",@"https://example.test/a.mp3\\x"])assert(!AresDirectAudioURL(s));
+    NSURL *url=AresDirectAudioURL(@"https://example.test/a.mp3");
+    NSHTTPURLResponse *good=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":@"audio/mpeg",@"Content-Length":@"1024"}];
+    assert(AresDirectAudioResponse(good));
+    for(NSString *type in @[@"application/vnd.apple.mpegurl",@"audio/mpegurl",@"text/html",@"video/mp4"]){
+        NSHTTPURLResponse *bad=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":type,@"Content-Length":@"1024"}];
+        assert(!AresDirectAudioResponse(bad));
+    }
+    NSHTTPURLResponse *denied=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:403 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":@"audio/mpeg"}];
+    assert(!AresDirectAudioResponse(denied));
+    NSHTTPURLResponse *huge=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":@"audio/mpeg",@"Content-Length":@"536870913"}];
+    assert(!AresDirectAudioResponse(huge));
+    puts("PASS: direct HTTPS audio URL/response policy, no playlist, credentials, restrictions or oversized downloads");
 }return 0;}

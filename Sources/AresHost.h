@@ -19,5 +19,8 @@ AresState AresRequestCallButton(BOOL video, BOOL enable);
 AresStatus AresStoryVisibilityStatus(NSString *key);
 BOOL AresStoryVisibilityEnabled(NSString *key);
 AresState AresRequestStoryVisibility(NSString *key,BOOL enable);
+AresStatus AresMusicDownloadStatus(void);
+BOOL AresMusicDownloadEnabled(void);
+AresState AresRequestMusicDownload(BOOL enable);
 void AresResetHostFeatures(void);
 NS_ASSUME_NONNULL_END

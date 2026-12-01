@@ -35,3 +35,22 @@ AresStatus AresCheckMethod(NSString *className, NSString *selectorName,
     if (!encoding || strcmp(encoding,expectedEncoding.UTF8String)) return ARES_ABI_CHANGED;
     return ARES_READY;
 }
+
+BOOL AresVerifiedClassImage(Class cls,NSString *frameworkSuffix,NSString *expectedUUID){
+    if(!AresVerifiedHost() || !cls || !frameworkSuffix.length || expectedUUID.length!=32)return NO;
+    const char *path=class_getImageName(cls);if(!path)return NO;
+    NSString *name=[NSString stringWithUTF8String:path];
+    if(![name hasSuffix:[@"/" stringByAppendingString:frameworkSuffix]])return NO;
+    for(uint32_t i=0;i<_dyld_image_count();i++){
+        const char *image=_dyld_get_image_name(i);
+        if(!image || strcmp(image,path))continue;
+        const struct mach_header *h=_dyld_get_image_header(i);
+        if(!h || h->magic!=MH_MAGIC_64 || h->sizeofcmds>1048576)return NO;
+        uint8_t uuid[16];
+        if(!AresReadImageUUID((const uint8_t *)h,sizeof(struct mach_header_64)+(size_t)h->sizeofcmds,uuid))return NO;
+        NSMutableString *s=[NSMutableString stringWithCapacity:32];
+        for(unsigned j=0;j<16;j++)[s appendFormat:@"%02x",(unsigned)uuid[j]];
+        return [s isEqualToString:expectedUUID];
+    }
+    return NO;
+}
