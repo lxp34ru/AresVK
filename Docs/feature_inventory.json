@@ -534,10 +534,10 @@
     "id": "HideWidgets",
     "group": "Интерфейс",
     "title": "Скрыть виджеты",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "HideWidgets",
     "description_key": "HideWidgetsDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Скрытие точной TopContentWidgetCell только в проверенной menuCollectionView контроллера VKSAShowcaseMenuViewController, принадлежащего SuperappMenuViewController. Не меняет массив данных, индексы, системные иконки и другие экраны. Восстановление перед reuse/layout и при отключении. Возможны пустые места; все разновидности виджетов и iPhone не проверены."
   },
   {
     "index": 54,

@@ -95,3 +95,6 @@ Rechecked current main-image metadata: VKMMainController owns setItems:animated:
 
 ## Feed post image
 Rechecked original OrwellVK ru.lproj FeedPostAsImageDesc and supplied Hvosty Info.plist NSPhotoLibraryAddUsageDescription («Доступ нужен, чтобы сохранить фото записи в вашу галерею.»). The exact PostListTableViewCell owns contentView (@16@0:8); _TtC14GEFrostMistral12PostTextView owns layoutSubviews and text, as documented above. User action is gated by a complete visible cell, current cell/index/text, foreground and verified host. UIImage rendering is bounded to 8 megapixels; Photos uses add-only permission. Does not override screenshot/display protections. No claim of whole-post composition or device verification.
+
+## Services widgets
+Rechecked actual classes.json: _TtC17XBNorthReefZephyr20TopContentWidgetCell is UICollectionViewCell with own layoutSubviews/prepareForReuse (v16@0:8); VKSAShowcaseMenuViewController owns menuCollectionView (@16@0:8); SuperappMenuViewController owns menuViewController (@16@0:8). The adapter requires exact identities, current collection cell/index membership and verified owner relationship before hiding. Does not infer other widget models. Reuse and disabling restore original visibility/accessibility/interaction flags. Scope, empty slots and actual host behavior are device-unverified.

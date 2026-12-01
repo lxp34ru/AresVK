@@ -70,5 +70,8 @@ void AresRestoreHostTabSettings(void);
 void AresResetHostTabSettings(void);
 UIMenu *AresAppendTabCustomizationMenu(UIMenu *menu);
 void AresInstallSharedTabContext(void);
+AresStatus AresWidgetsStatus(void);
+BOOL AresWidgetsEnabled(void);
+AresState AresRequestWidgets(BOOL enable);
 void AresResetHostFeatures(void);
 NS_ASSUME_NONNULL_END

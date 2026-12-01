@@ -1,5 +1,5 @@
 # Development checkpoint
-Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 54 partial, 53 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
+Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 55 partial, 52 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
 
 Latest source work: scoped plain-post copy, main-tab redesign getter, Services assistant icon update; fix ARC init-family trampoline, stale profile-menu identity, runtime method lookup and wrong-host startup guard. Added isolated iOS simulator fixture and CI stage, plus persisted initial tab and message badge prototypes. Portable C tests ran locally with ASan/UBSan on eight exact Git-blob-verified files; all passed. No real host device test has been performed. Do not claim a green build until checking the workflow for the actual current HEAD.
 
@@ -18,3 +18,5 @@ Verified prior CI 46741646259 at a2c353a: ARM64 build, core/local/inventory chec
 Visual preference schema 2 persists 30 explicitly selected UI switches and accepts legacy schema 1 (legacy import leaves existing visual choices intact). Restoration occurs once after verified foreground activation, and import reconciles only allowlisted adapters. Privacy, network/background and media download opt-ins are not imported. The schema does not yet include all AresVK settings; remaining settings must be audited and migrated deliberately.
 
 CI 46743536892 failed in Objective-C test compilation (assert macro and array literal commas); fixed in db133af. Added the bounded visible-cell FeedPostAsImage action with shared post layout hook and add-only Photos export. Actual whole-post composition and host UI remain unverified. Recheck new HEAD CI.
+
+CI 46744534349 at 9a152b7 completed successfully, including isolated simulator. Added experimental HideWidgets exact scoped native cell adapter. This does not establish full Services widget coverage or real host behavior.

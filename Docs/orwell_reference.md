@@ -61,3 +61,6 @@ The original strings specify displayed/hidden tabs, at least one, up to six, and
 
 ## FeedPostAsImage
 The original Russian description explicitly says saving a post as a photo to the gallery. The partial action now uses the existing post context interaction and Apple's Photos add-only API. It captures only the fully visible exact native cell; assembling entire multi-cell or long posts is not implemented. FeedCopy and FeedPostAsImage share one native layout hook, with independent toggles.
+
+## HideWidgets
+Original description: hides widgets below the system icons in Services. The partial adapter hides only exact TopContentWidgetCell inside the confirmed native Services showcase collection. System icons, unknown cell types, model counts and navigation remain unchanged. Other widget types and collapsing unused space require real host validation.
