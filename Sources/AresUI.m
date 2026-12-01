@@ -67,6 +67,29 @@ static BOOL IsContextEntry(NSUInteger i){
 static AresStatus Status(NSUInteger i){return IsHostTabSetting(i)?AresHostTabStatus(catalog[i].key):IsHostExtras(i)?AresHostExtrasStatus(catalog[i].key):IsHostProfile(i)?AresHostProfileStatus(catalog[i].key):IsHostFeed(i)?AresHostFeedStatus(catalog[i].key):IsHostLists(i)?AresHostListsStatus(catalog[i].key):(IsAutoCache(i)||IsClearCache(i))?AresHostCacheStatus():IsBackgroundSupport(i)?AresBackgroundSupportStatus():IsMusicButton(i)?AresMusicButtonStatus():IsScreenshotPrivacy(i)?AresScreenshotPrivacyStatus():IsHostControls(i)?AresHostControlsStatus(catalog[i].key):IsHostLinks(i)?AresHostLinksStatus(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadStatus():IsStoryVisibility(i)?AresStoryVisibilityStatus(catalog[i].key):IsCallButton(i)?AresCallButtonStatus(VideoButton(i)):IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureStatus():catalog[i].status;}
 static BOOL Enabled(NSUInteger i){return IsHostExtras(i)?AresHostExtrasEnabled(catalog[i].key):IsHostProfile(i)?AresHostProfileEnabled(catalog[i].key):IsHostFeed(i)?AresHostFeedEnabled(catalog[i].key):IsHostLists(i)?AresHostListsEnabled(catalog[i].key):IsAutoCache(i)?AresAutoCacheEnabled():IsBackgroundSupport(i)?AresBackgroundSupportEnabled():IsMusicButton(i)?AresMusicButtonEnabled():IsScreenshotPrivacy(i)?AresScreenshotPrivacyEnabled():IsHostControls(i)?AresHostControlsEnabled(catalog[i].key):IsHostLinks(i)?AresHostLinksEnabled(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadEnabled():IsStoryVisibility(i)?AresStoryVisibilityEnabled(catalog[i].key):IsCallButton(i)?AresCallButtonEnabled(VideoButton(i)):IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureEnabled():NO;}
 static AresState Request(NSUInteger i,BOOL on){return IsHostExtras(i)?AresRequestHostExtras(catalog[i].key,on):IsHostProfile(i)?AresRequestHostProfile(catalog[i].key,on):IsHostFeed(i)?AresRequestHostFeed(catalog[i].key,on):IsHostLists(i)?AresRequestHostLists(catalog[i].key,on):IsAutoCache(i)?AresRequestAutoCache(on):IsBackgroundSupport(i)?AresRequestBackgroundSupport(on):IsMusicButton(i)?AresRequestMusicButton(on):IsScreenshotPrivacy(i)?AresRequestScreenshotPrivacy(on):IsHostControls(i)?AresRequestHostControls(catalog[i].key,on):IsHostLinks(i)?AresRequestHostLinks(catalog[i].key,on):IsMusicDownload(i)?AresRequestMusicDownload(on):IsStoryVisibility(i)?AresRequestStoryVisibility(catalog[i].key,on):IsCallButton(i)?AresRequestCallButton(VideoButton(i),on):IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):IsPlayerGesture(i)?AresRequestPlayerGesture(on):AresRequest(Status(i),on);}
+static BOOL PersistedVisual(NSUInteger i){
+    return [AresPersistedVisualFeatureKeys() containsObject:catalog[i].key];
+}
+static AresState RequestAndStore(NSUInteger i,BOOL on){
+    AresState result=Request(i,on);
+    if(PersistedVisual(i) && (!on || result.enabled)){
+        AresPreferences *prefs=[[AresPreferences alloc] initWithDefaults:NSUserDefaults.standardUserDefaults];
+        [prefs setVisualFeature:catalog[i].key enabled:on && result.enabled];
+    }
+    return result;
+}
+static void ReconcileVisualPreferences(void){
+    if(!NSThread.isMainThread || !AresVerifiedHost() || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
+    AresPreferences *prefs=[[AresPreferences alloc] initWithDefaults:NSUserDefaults.standardUserDefaults];
+    NSSet *wanted=prefs.visualFeatures;
+    for(NSUInteger i=0;i<catalogCount;i++){
+        if(!PersistedVisual(i) || !IsToggle(i))continue;
+        BOOL enable=[wanted containsObject:catalog[i].key];
+        // An unavailable saved preference remains recorded, but never appears on
+        // or claims success until its native adapter passes the current guard.
+        if(Enabled(i)!=enable)Request(i,enable);
+    }
+}
 @interface AresPanel : UITableViewController <UIDocumentPickerDelegate>
 @property(nonatomic,strong) NSArray<NSString *> *groups;
 @property(nonatomic,strong) NSArray<NSArray<NSNumber *> *> *rows;
@@ -108,8 +131,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsHostExtras(i)?AresReques
 }
 - (BOOL)hasViewOption {return [self.selectedGroup isEqualToString:@"Общие"];}
 - (void)changeViewOption:(UISwitch *)sw {
-    NSData *data=[NSJSONSerialization dataWithJSONObject:@{@"schema":@1,@"showUnavailable":@(sw.on)} options:0 error:nil];
-    if([self.preferences applyJSONData:data error:nil])[self rebuildRows];
+    [self.preferences setShowUnavailable:sw.on];[self rebuildRows];
 }
 - (void)closePanel {if(!self.exporting)[self dismissViewControllerAnimated:YES completion:nil];}
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t {return self.selectedGroup?self.groups.count+([self hasViewOption]?1:0):1;}
@@ -160,7 +182,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsHostExtras(i)?AresReques
 }
 - (void)requestSwitch:(UISwitch *)sw {
     if(sw.tag<0 || (NSUInteger)sw.tag>=catalogCount) {sw.on=NO; return;}
-    NSUInteger i=(NSUInteger)sw.tag;AresState result=Request(i,sw.on);
+    NSUInteger i=(NSUInteger)sw.tag;AresState result=RequestAndStore(i,sw.on);
     [sw setOn:result.enabled animated:YES];
     if(IsMusicButton(i) || IsMusicDownload(i))[self rebuildRows];
     if(!result.enabled && result.status!=ARES_READY) [self alert:@"Не удалось включить" text:Reason(result.status)];
@@ -171,7 +193,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsHostExtras(i)?AresReques
     if([self hasViewOption] && p.section==(NSInteger)self.groups.count)return;
     NSUInteger i=self.rows[p.section][p.row].unsignedIntegerValue;
     if(IsToggle(i)){
-        AresState r=Request(i,!Enabled(i));[self rebuildRows];
+        AresState r=RequestAndStore(i,!Enabled(i));[self rebuildRows];
         if(r.status!=ARES_READY)[self alert:@"Не удалось включить" text:Reason(r.status)];return;
     }
     if(Status(i)!=ARES_READY){ [self alert:@"Не удалось включить" text:Reason(Status(i))]; return; }
@@ -266,7 +288,8 @@ static AresState Request(NSUInteger i,BOOL on){return IsHostExtras(i)?AresReques
             NSData *d=valid?[NSData dataWithContentsOfURL:input options:NSDataReadingMappedIfSafe error:nil]:nil;
             if(scoped)[input stopAccessingSecurityScopedResource];
             dispatch_async(dispatch_get_main_queue(),^{
-                BOOL ok=d && [self.preferences applyJSONData:d error:nil];[self cleanup];[self rebuildRows];
+                BOOL ok=d && [self.preferences applyJSONData:d error:nil];
+                if(ok)ReconcileVisualPreferences();[self cleanup];[self rebuildRows];
                 [self importResult:ok attempts:12];
             });
         });return;
@@ -276,7 +299,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsHostExtras(i)?AresReques
 - (void)importResult:(BOOL)ok attempts:(NSUInteger)attempts {
     if(!self.view.window)return;
     if(self.presentedViewController){if(attempts)dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self importResult:ok attempts:attempts-1];});return;}
-    [self alert:ok?@"Готово":@"Не удалось импортировать" text:ok?@"Настройки AresVK восстановлены.":@"Неподдерживаемый файл настроек."];
+    [self alert:ok?@"Готово":@"Не удалось импортировать" text:ok?@"Настройки интерфейса восстановлены. Недоступные адаптеры остаются выключенными; остальные параметры и разрешения не импортируются.":@"Неподдерживаемый файл настроек."];
 }
 - (void)presentExportWhenReady:(NSURL *)url attempts:(NSUInteger)attempts {
     if(!self.view.window || !self.exporting){[self cleanup];return;}
@@ -312,6 +335,8 @@ static void AresOpenPanel(UIViewController *p) {
         if(![scene isKindOfClass:UIWindowScene.class] || scene.activationState!=UISceneActivationStateForegroundActive) continue;
         for(UIWindow *w in ((UIWindowScene *)scene).windows) {
             if(!w.isKeyWindow || !w.rootViewController) continue;
+            static BOOL restored;
+            if(!restored && UIApplication.sharedApplication.applicationState==UIApplicationStateActive){restored=YES;ReconcileVisualPreferences();}
             static char installed; if(objc_getAssociatedObject(w,&installed)) continue;
             UILongPressGestureRecognizer *g=[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(open:)]; g.numberOfTouchesRequired=2; g.minimumPressDuration=1.2; g.cancelsTouchesInView=NO; g.delegate=self; [w addGestureRecognizer:g]; objc_setAssociatedObject(w,&installed,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }

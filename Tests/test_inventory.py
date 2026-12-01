@@ -40,3 +40,13 @@ assert required<={r['id'] for r in rows if r['state']=='planned'}
 assert not any(r['state']=='restricted' for r in rows)
 assert all(re.search(r'^\{\s*@"'+re.escape(i)+r'".*ARES_UNIMPLEMENTED',catalog,re.M) for i in required)
 print('PASS: all four requested features remain planned; no false readiness')
+
+
+prefs=(root/'Sources/AresPreferences.m').read_text()
+body=prefs.split('dispatch_once(&once,^{keys=@[',1)[1].split('];',1)[0]
+persisted=set(re.findall(r'@"([^"]+)"',body))
+assert len(persisted)==30 and persisted<=partial
+assert not persisted&required
+assert not persisted&set(context_ids)
+assert not persisted&{'AutoCheckCb','AutoClearCache','BackgroundSupport','MusicDownload','DownloadViaChips','NoTyping'}
+print('PASS: persisted visual allowlist consists only of existing independent partial UI adapters')

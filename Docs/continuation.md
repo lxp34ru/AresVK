@@ -14,3 +14,5 @@ Next work:
 No credentials or closed binaries are included. Restore point is the git history; never force-push over concurrent changes.
 
 Verified prior CI 46741646259 at a2c353a: ARM64 build, core/local/inventory checks, and actual isolated simulator PASS on iPhone Duo / iOS 27.2. This was not the actual Hvosty binary or the requested iPhone 14 Pro Max. Current HEAD must be separately verified.
+
+Visual preference schema 2 persists 30 explicitly selected UI switches and accepts legacy schema 1 (legacy import leaves existing visual choices intact). Restoration occurs once after verified foreground activation, and import reconciles only allowlisted adapters. Privacy, network/background and media download opt-ins are not imported. The schema does not yet include all AresVK settings; remaining settings must be audited and migrated deliberately.

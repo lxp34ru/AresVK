@@ -25,6 +25,34 @@ int main(void){@autoreleasepool{
     [p reset];assert([p.snapshot[@"showUnavailable"] boolValue]);
     assert([p applyJSONData:round error:nil]);assert(![p.snapshot[@"showUnavailable"] boolValue]);
     [p reset];assert([[ud objectForKey:@"host.test"] isEqual:@"host-value"]);
+    assert([p.snapshot[@"schema"] isEqual:@2] && p.visualFeatures.count==0);
+    assert([p setVisualFeature:@"FeedCopy" enabled:YES]);
+    assert([p setVisualFeature:@"DiscNoAudios" enabled:YES]);
+    assert(![p setVisualFeature:@"NoSsDetection" enabled:YES]);
+    assert(![p setVisualFeature:@"AutoCheckCb" enabled:YES]);
+    assert(![p setVisualFeature:@"NoMusicRestricts" enabled:YES]);
+    [p setShowUnavailable:NO];
+    assert([p.visualFeatures isEqual:[NSSet setWithArray:@[@"FeedCopy",@"DiscNoAudios"]]]);
+    AresPreferences *reopened=[[AresPreferences alloc] initWithDefaults:ud];
+    assert([reopened.visualFeatures isEqual:p.visualFeatures]);
+    assert(![reopened.snapshot[@"showUnavailable"] boolValue]);
+    assert([p applyJSONData:J(@"{\"schema\":1,\"showUnavailable\":true}") error:nil]);
+    assert(p.visualFeatures.count==2);
+    NSData *visualRound=[p exportJSON:nil];assert(visualRound);
+    NSDictionary *before=p.snapshot;
+    for(NSString *bad in @[
+      @"{\"schema\":2,\"showUnavailable\":true,\"visualFeatures\":[\"NoSsDetection\"]}",
+      @"{\"schema\":2,\"showUnavailable\":true,\"visualFeatures\":[\"FeedCopy\",\"FeedCopy\"]}",
+      @"{\"schema\":2,\"showUnavailable\":true,\"visualFeatures\":[1]}",
+      @"{\"schema\":2,\"showUnavailable\":true,\"visualFeatures\":{},\"token\":\"secret\"}",
+      @"{\"schema\":2,\"showUnavailable\":true,\"visualFeatures\":[],\"token\":\"secret\"}"]){
+        assert(![p applyJSONData:J(bad) error:nil]);assert([p.snapshot isEqual:before]);
+    }
+    assert([p setVisualFeature:@"FeedCopy" enabled:NO]);assert(![p.visualFeatures containsObject:@"FeedCopy"]);
+    [p reset];assert(!p.visualFeatures.count);
+    assert([p applyJSONData:visualRound error:nil]);assert(p.visualFeatures.count==2);
+    [p reset];assert(!p.visualFeatures.count && [[ud objectForKey:@"host.test"] isEqual:@"host-value"]);
+    puts("PASS: schema 2 visual preferences, legacy compatibility, restart persistence, strict import allowlist and reset");
     for(NSString *s in @[@"https://vk.com/id1",@"https://m.vk.ru/wall1_2",@" https://VK.com/ "])assert(AresPublicVKURL(s));
     for(NSString *s in @[@"http://vk.com",@"javascript:alert(1)",@"https://vk.com.evil.example",@"https://vk.com@evil.example",@"https://user@vk.com",@"https://vk.com:444",@"https://vk.com\\@evil.example",@"file:///tmp/x",@""])assert(!AresPublicVKURL(s));
     assert(AresCategories().count==5);
