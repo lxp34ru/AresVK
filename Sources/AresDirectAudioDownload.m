@@ -77,7 +77,11 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     if(self.finished)return;self.finished=YES;
     [self.network invalidateAndCancel];self.network=nil;self.task=nil;
     [self clearForegroundWait];[self endBackgroundAllowance];
-    if(UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){[self clean];return;}
+    if(UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){
+        UIAlertController *alert=self.progress;self.progress=nil;
+        if(alert.presentingViewController && !alert.isBeingDismissed)[alert dismissViewControllerAnimated:NO completion:nil];
+        [self clean];return;
+    }
     [self afterProgress:^{[self clean];[self showError:error];}];
 }
 - (void)cancel{if(!self.exporting)[self finishError:nil];}
