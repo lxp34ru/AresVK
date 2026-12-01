@@ -46,7 +46,7 @@ static uint32_t Mask(NSString *key){
     if([key isEqualToString:@"NoAds"])return ARES_FEED_ADS;
     return 0;
 }
-BOOL AresHostFeedFeature(NSString *key){return Mask(key)!=0;}
+BOOL AresHostFeedFeature(NSString *key){return [key isEqualToString:@"FeedNoCreators"] || Mask(key)!=0;}
 static AresStatus Check(Route *r,Method *out){
     Method m=NULL;AresStatus s=AresOwnMethod(r->cls,r->selector,r->abi,NSObject.class,&m);
     if(s!=ARES_READY)return s;
@@ -71,8 +71,8 @@ static AresStatus Status(uint32_t mask){
     }
     return ARES_READY;
 }
-AresStatus AresHostFeedStatus(NSString *key){return Status(Mask(key));}
-BOOL AresHostFeedEnabled(NSString *key){uint32_t mask=Mask(key);return mask && (atomic_load(&enabled)&mask) && Status(mask)==ARES_READY;}
+AresStatus AresHostFeedStatus(NSString *key){return [key isEqualToString:@"FeedNoCreators"]?AresCreatorsStatus():Status(Mask(key));}
+BOOL AresHostFeedEnabled(NSString *key){if([key isEqualToString:@"FeedNoCreators"])return AresCreatorsEnabled();uint32_t mask=Mask(key);return mask && (atomic_load(&enabled)&mask) && Status(mask)==ARES_READY;}
 static uint32_t KnownType(id obj){
     if(!obj)return 0;
     Class cls=object_getClass(obj);
@@ -142,6 +142,7 @@ static AresStatus Install(Route *r){
     r->hook=hook;return ARES_READY;
 }
 AresState AresRequestHostFeed(NSString *key,BOOL on){
+    if([key isEqualToString:@"FeedNoCreators"])return AresRequestCreators(on);
     uint32_t mask=Mask(key);if(!mask)return AresRequest(ARES_UNIMPLEMENTED,false);
     if(!NSThread.isMainThread)return AresRequest(ARES_INIT_FAILED,false);
     if(!on){atomic_fetch_and(&enabled,~mask);return AresRequest(Status(mask),false);}
@@ -164,4 +165,4 @@ AresState AresRequestHostFeed(NSString *key,BOOL on){
     }
     atomic_fetch_or(&enabled,mask);return AresRequest(ARES_READY,true);
 }
-void AresResetHostFeed(void){atomic_store(&enabled,0);}
+void AresResetHostFeed(void){atomic_store(&enabled,0);AresRequestCreators(NO);}

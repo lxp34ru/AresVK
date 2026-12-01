@@ -86,3 +86,5 @@ DownloadAllImages uses the original catalog label «Скачать все фот
 DownloadStoriesDesc in supplied OrwellVK: «Добавляет кнопку загрузки в контекстное меню историй». DownloadStory is «Скачать историю», DownloadAllStories is «Скачать все истории». The initial adaptation uses a preview context action inside the exact native context controller, not a proven replacement of the original menu-row placement. Only eligible editable photo stories; no video or batch story claim.
 
 DownloadAllStories now reuses the native panel menu and original «Скачать все истории» label when an exact own-story container qualifies. No new standalone menu or automatic downloads.
+
+FeedNoCreators original RU description «Скрывает блок с рекомендуемыми авторами», label «Скрыть “Авторы для вас”»; EN «Hide \"Creators for You\"». Partial visual-only adapter requires exact author-list and sibling header classes plus the exact title in a native UILabel within the current main feed. No equivalence to recommended channels is assumed.

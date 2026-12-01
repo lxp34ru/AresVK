@@ -23,7 +23,7 @@ Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executa
 - Experimental DisableTracking: opt-out of exact post-text selection/copy analytics only. No global request interception or account/security changes. Session-only, all other tracking routes remain unverified.
 - Local diagnostic screen. No telemetry.
 
-Inventory: 122 preliminary positions (38 planned, 69 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
+Inventory: 122 preliminary positions (37 planned, 70 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
 
 ## Validation
 `sh test-core.sh`: portable C tests (ASan/UBSan).
@@ -55,3 +55,5 @@ Experimental DownloadAllImages: 2–10 verified editable visible original photos
 Experimental DownloadStories/DownloadStory: verified visible editable static story photo in exact native story context controller, original URL and shared bounded Photos transfer. Rejects restricted/one-time/expired/deleted/video/best-friends and other known ineligible routes. Adds a preview context action only when no native conflict exists; native menu-row integration and batch/video stories remain unverified.
 
 Experimental DownloadAllStories in an existing native panel UIMenu: only own exact story item, matching visible preview cell, no uploading elements and 2–10 eligible still photos in the exact ProfileStoriesContainer. Shared sequential Photos transfer, strict group identity revalidation and explicit confirmation. Unknown menus/models remain unchanged.
+
+Experimental FeedNoCreators: hide only a verified native author-list view plus its exact adjacent recommendation header in the current main-feed cell, using reference RU/EN titles. Other author lists/channels/ordinary posts and native arrays remain unchanged. Actual hierarchy and gap-free layout are unverified.

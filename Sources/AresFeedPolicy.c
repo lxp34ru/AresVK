@@ -12,3 +12,7 @@ uint32_t AresFeedClassMask(const char *name){
 bool AresFeedCanFilter(size_t originalCount,size_t removedCount,bool allWrappersVerified){
     return allWrappersVerified && originalCount>1 && originalCount<=2048 && removedCount>0 && removedCount<originalCount;
 }
+
+bool AresCreatorHeaderMatches(const char *title){
+    return title && (!strcmp(title,"Авторы для вас") || !strcmp(title,"Creators for You"));
+}

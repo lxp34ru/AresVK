@@ -95,7 +95,7 @@ static void RunGuards(void){
     assert(!AresClearHostResponseCache(nil));
     for(NSString *key in [AresVisibilityKeys(YES) arrayByAddingObjectsFromArray:AresVisibilityKeys(NO)])
         RequireInactive(AresRequestHostLists(key,YES));
-    for(NSString *key in @[@"FeedNoFriends",@"FeedNoMiniApps",@"FeedNoClips",@"FeedNoVKVids",@"NoAds"])
+    for(NSString *key in @[@"FeedNoFriends",@"FeedNoMiniApps",@"FeedNoClips",@"FeedNoVKVids",@"NoAds",@"FeedNoCreators"])
         RequireInactive(AresRequestHostFeed(key,YES));
     for(NSString *key in @[@"ProfilePic",@"ProfileInfo",@"ShowPlatform"])
         RequireInactive(AresRequestHostProfile(key,YES));

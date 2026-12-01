@@ -54,7 +54,7 @@ static NSString *PartialScope(NSUInteger i){
     if(IsHostTabSetting(i))return [catalog[i].key isEqualToString:@"StartupTab"]?@"При следующем запуске · тест":[catalog[i].key isEqualToString:@"ActiveTabs"]?@"Штатные вкладки · тест":@"Текст штатного бейджа · тест";
     if(IsHostExtras(i))return [catalog[i].key isEqualToString:@"FeedTranslate"]?@"Системный перевод текста · тест":[catalog[i].key isEqualToString:@"FeedPostAsImage"]?@"Видимая запись в галерею · тест":[catalog[i].key isEqualToString:@"FeedCopy"]?@"Долгое нажатие текста · тест":[catalog[i].key isEqualToString:@"RedesignedTabs"]?@"Штатный флаг дизайна · тест":@"Кнопка помощника в «Сервисах» · тест";
     if(IsHostProfile(i))return @"Контекстное меню аватара · тест";
-    if(IsHostFeed(i))return @"Новые элементы ленты · тест";
+    if(IsHostFeed(i))return [catalog[i].key isEqualToString:@"FeedNoCreators"]?@"Подтверждённый блок авторов · тест":@"Новые элементы ленты · тест";
     if(IsHostLists(i))return @"Видимость штатного элемента · тест";
     if(IsAutoCache(i) || IsClearCache(i))return @"Общий сетевой кеш · тест";
     if(IsBackgroundSupport(i))return @"Фоновое время iOS для музыки · тест";

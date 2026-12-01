@@ -1,5 +1,5 @@
 # Development checkpoint
-Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 69 partial, 38 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
+Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 70 partial, 37 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
 
 Latest source work: scoped plain-post copy, main-tab redesign getter, Services assistant icon update; fix ARC init-family trampoline, stale profile-menu identity, runtime method lookup and wrong-host startup guard. Added isolated iOS simulator fixture and CI stage, plus persisted initial tab and message badge prototypes. Portable C tests ran locally with ASan/UBSan on eight exact Git-blob-verified files; all passed. No real host device test has been performed. Do not claim a green build until checking the workflow for the actual current HEAD.
 
@@ -50,3 +50,5 @@ Added DownloadAllImages same-cell batch originals. Shared transfer now handles s
 Added DownloadStories/DownloadStory narrow editable still-photo story route using verified native context controller and KUCedar model. Shared original photo transfer cancels only when its own eligibility is invalidated (not unrelated feature toggles). Added story policy matrix and wrong-host fixture check. Current head CI and actual host validation required. DownloadAllStories and video stories remain planned.
 
 CI 46760269602 at f618e49 completed successfully including isolated simulator. Added optional DownloadAllStories own still-photo container adapter to existing panel UIMenu, reusing original transfer and restrictions. Video model distinguishes canDownloadToDevice from canDownloadForOfflineView; offline cache is not treated as export permission. Verify current CI, host return shapes and actual UI before claiming readiness.
+
+Added FeedNoCreators scoped visual adapter to exact authors-list and sibling header, with reference-title policy tests and reuse restoration. Does not conflate creators with channels. Actual sibling/active-feed hierarchy and layout gaps remain unverified. Current head CI needed.

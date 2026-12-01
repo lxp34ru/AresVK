@@ -81,5 +81,12 @@ int main(void) {
         if(AresGraffitiResizePlan(w,h,&gw,&gh))assert(gw && gh && gw<=w && gh<=h && (gw==1024 || gh==1024));
     }
     puts("PASS: graffiti resize geometry, no upscale and bounded inputs");
+    assert(AresCreatorHeaderMatches("Авторы для вас"));
+    assert(AresCreatorHeaderMatches("Creators for You"));
+    assert(!AresCreatorHeaderMatches("Рекомендованные каналы"));
+    assert(!AresCreatorHeaderMatches("Авторы"));
+    assert(!AresCreatorHeaderMatches("Creators for You!"));
+    assert(!AresCreatorHeaderMatches(NULL));
+    puts("PASS: exact recommended creators header, unrelated labels unchanged");
     printf("PASS: %u probe combinations, enable/disable, module independence and update gate\n",n);
 }
