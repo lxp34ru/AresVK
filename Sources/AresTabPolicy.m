@@ -1,5 +1,6 @@
 #import "AresTabPolicy.h"
 #include "AresTabOrder.h"
+#import <CoreFoundation/CoreFoundation.h>
 NSString *AresTabIdentifier(id value){
     if(![value isKindOfClass:NSString.class])return nil;
     NSString *s=value;if(!s.length || s.length>96)return nil;
@@ -49,3 +50,45 @@ NSArray<NSString *> *AresOrderedVisibleTabIDs(NSArray *source,NSArray *order,NSS
 NSArray<NSString *> *AresVisibleTabIDs(NSArray *source,NSSet *hidden,NSString *selected){
     return AresOrderedVisibleTabIDs(source,source,hidden,selected);
 }
+
+static NSString *const LayoutKey=@"AresVK.TabLayout.v1";
+static NSDictionary *NormalizeTabLayout(id value){
+    if(![value isKindOfClass:NSDictionary.class] || [value count]!=3)return nil;
+    NSDictionary *d=value;
+    id schema=d[@"schema"],order=d[@"order"],hidden=d[@"hidden"];
+    if(![schema isKindOfClass:NSNumber.class] || CFGetTypeID((__bridge CFTypeRef)schema)==CFBooleanGetTypeID() ||
+       ![schema isEqualToNumber:@1] || ![order isKindOfClass:NSArray.class] ||
+       ![hidden isKindOfClass:NSArray.class] || ![order count] || [order count]>6 || [hidden count]>=[order count])return nil;
+    NSMutableArray *ordered=[NSMutableArray arrayWithCapacity:[order count]];
+    NSMutableSet *known=[NSMutableSet set],*hiddenIDs=[NSMutableSet set];
+    for(id item in order){
+        NSString *identifier=AresTabIdentifier(item);
+        if(!identifier || [known containsObject:identifier])return nil;
+        [known addObject:identifier];[ordered addObject:identifier];
+    }
+    for(id item in hidden){
+        NSString *identifier=AresTabIdentifier(item);
+        if(!identifier || ![known containsObject:identifier] || [hiddenIDs containsObject:identifier])return nil;
+        [hiddenIDs addObject:identifier];
+    }
+    return @{@"schema":@1,@"order":[ordered copy],@"hidden":[[hiddenIDs allObjects] sortedArrayUsingSelector:@selector(compare:)]};
+}
+NSDictionary *AresReadTabLayout(NSUserDefaults *defaults){
+    return NormalizeTabLayout([defaults objectForKey:LayoutKey]);
+}
+NSDictionary *AresTabLayoutForSource(id value,NSArray *source,NSString *selected){
+    NSDictionary *layout=NormalizeTabLayout(value);
+    if(!layout)return nil;
+    if(!AresOrderedVisibleTabIDs(source,layout[@"order"],[NSSet setWithArray:layout[@"hidden"]],selected))return nil;
+    return layout;
+}
+BOOL AresStoreTabLayout(NSUserDefaults *defaults,NSArray *source,NSArray *order,NSSet *hidden,NSString *selected){
+    if(!defaults || ![hidden isKindOfClass:NSSet.class])return NO;
+    NSDictionary *layout=AresTabLayoutForSource(@{@"schema":@1,@"order":order?:@[],@"hidden":[hidden allObjects]},source,selected);
+    if(!layout)return NO;
+    if(![layout[@"hidden"] count] && [layout[@"order"] isEqualToArray:source]){
+        [defaults removeObjectForKey:LayoutKey];return YES;
+    }
+    [defaults setObject:layout forKey:LayoutKey];return YES;
+}
+void AresResetTabLayout(NSUserDefaults *defaults){[defaults removeObjectForKey:LayoutKey];}
