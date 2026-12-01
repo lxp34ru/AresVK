@@ -114,6 +114,19 @@ static void RunUIKit(UIViewController *controller){
     assert(translation && translation.modalPresentationStyle==UIModalPresentationPageSheet);
     assert(!AresMakeTranslationController(@" "));
     assert(!AresMakeTranslationController([@"" stringByPaddingToLength:12001 withString:@"x" startingAtIndex:0]));
+    assert(AresTranslationLanguageAvailable());
+    assert(AresMakeLanguageSettingsController());
+    NSUserDefaults *ud=NSUserDefaults.standardUserDefaults;
+    NSString *key=@"AresVK.TranslationLanguage.v1";
+    AresResetTranslationLanguage();assert(!AresPreferredTranslationLanguage());
+    [ud setObject:@"ru" forKey:key];
+    assert([AresPreferredTranslationLanguage() isEqualToString:@"ru"]);
+    assert(AresMakeTranslationController(@"Hello"));
+    [ud setObject:@"zh-Hans" forKey:key];assert([AresPreferredTranslationLanguage() isEqualToString:@"zh-Hans"]);
+    for(id bad in @[@42,@"",@"/ru",@"en--US",@"123",@"x",@"a b"]){
+        [ud setObject:bad forKey:key];assert(!AresPreferredTranslationLanguage());
+    }
+    AresResetTranslationLanguage();assert(![ud objectForKey:key]);
     // Actual UIKit objects, not a re-signed or simulated copy of the VK client.
     UITextView *text=[[UITextView alloc] initWithFrame:CGRectMake(12,40,300,100)];
     text.editable=NO;text.text=@"Проверка текста";
@@ -154,7 +167,7 @@ static void RunUIKit(UIViewController *controller){
         UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
         RunUIKit(root);
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":NSUUID.UUID.UUIDString,
-          @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection"]};
+          @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller"]};
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
         NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
         assert(data && documents);

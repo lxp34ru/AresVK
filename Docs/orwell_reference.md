@@ -73,3 +73,5 @@ Original RU labels are «Скопировать текст репоста» and 
 
 ## FeedTranslate / TranslateText
 The original description explicitly specifies translating post text/descriptions by long press. Technical adaptation uses Apple's public Translation framework rather than an invented native VK post translation selector or a third-party endpoint. Existing context menu and separate FeedTranslate toggle, system language choice; the persisted LanguageHeader choice and chat route are not implemented. Reference: https://developer.apple.com/documentation/translation and https://developer.apple.com/documentation/translation/translating-text-within-your-app .
+
+LanguageHeader is an existing OrwellVK Russian label («Язык перевода»), not an invented feature. The adaptation uses the languages actually returned by Apple LanguageAvailability rather than an invented fixed list, with an explicit target through TranslationSession.Configuration on iOS 18+. The automatic system sheet remains available. No persistent language preference is included in the visual JSON import.

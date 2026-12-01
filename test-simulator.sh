@@ -83,7 +83,7 @@ python3 - "$OUT/result-first.json" "$OUT/result-relaunch.json" <<'PY'
 import json,sys,uuid
 reports=[json.load(open(p)) for p in sys.argv[1:]]
 for r in reports:
-    assert r["result"]=="PASS" and len(r["tests"])==9
+    assert r["result"]=="PASS" and len(r["tests"])==10
     uuid.UUID(r["launch_id"])
 assert reports[0]["launch_id"]!=reports[1]["launch_id"]
 print(json.dumps({"result":"PASS","scope":"isolated dylib fixture; two fresh process launches","runs":reports},ensure_ascii=False,indent=2))

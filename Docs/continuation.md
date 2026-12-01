@@ -1,5 +1,5 @@
 # Development checkpoint
-Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 60 partial, 47 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
+Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 61 partial, 46 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
 
 Latest source work: scoped plain-post copy, main-tab redesign getter, Services assistant icon update; fix ARC init-family trampoline, stale profile-menu identity, runtime method lookup and wrong-host startup guard. Added isolated iOS simulator fixture and CI stage, plus persisted initial tab and message badge prototypes. Portable C tests ran locally with ASan/UBSan on eight exact Git-blob-verified files; all passed. No real host device test has been performed. Do not claim a green build until checking the workflow for the actual current HEAD.
 
@@ -32,3 +32,5 @@ CI 46747705609 at eb4819f completed successfully. Added two subordinate FeedCopy
 Added FeedTranslate/TranslateText partial public Apple system translation bridge for the exact existing post route. Added shared device/simulator build with Swift driver; check compiler/linker and simulator results before claiming readiness. LanguageHeader persistent preference and chat translation remain planned. Fixture checks hosting controller construction only, not actual language download/translation.
 
 CI 46749869542: local/core/inventory/preflight tests and device ARM64 compilation passed. Simulator fixture executable linker failed on non-exported Swift class metadata _OBJC_CLASS_$_AresTranslationBridge. Replaced external class reference with public C/Objective-C entry functions implemented in the dylib; removed duplicate Swift runtime rpath. New CI must verify the fix.
+
+Added LanguageHeader with actual Apple-supported language list on iOS 18+, strict stored language identifier, explicit target translation session, reset and isolated fixture tests. No automatic translation/download on launch. Real translation, chat route and target-host acceptance are not established. Recheck CI.
