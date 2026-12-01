@@ -138,6 +138,15 @@ int main(void){@autoreleasepool{
     assert(!AresVisibleTabIDs(tabs,[NSSet set],@"unknown"));
     assert(!AresVisibleTabIDs(@[@"a",@"b",@"c",@"d",@"e",@"f",@"g"],[NSSet set],@"a"));
     assert(([AresVisibleTabIDs(@[@"feed"],[NSSet set],@"feed") isEqual:@[@"feed"]]));
+    NSArray *ordered=@[@"profile",@"music",@"messages",@"feed"];
+    assert(([AresOrderedVisibleTabIDs(tabs,ordered,[NSSet setWithObject:@"music"],@"messages") isEqual:@[@"profile",@"messages",@"feed"]]));
+    assert(([AresOrderedVisibleTabIDs(tabs,ordered,[NSSet set],@"messages") isEqual:ordered]));
+    assert(!AresOrderedVisibleTabIDs(tabs,@[@"feed",@"feed",@"music",@"profile"],[NSSet set],@"feed"));
+    assert(!AresOrderedVisibleTabIDs(tabs,@[@"feed",@"messages",@"music",@"unknown"],[NSSet set],@"feed"));
+    assert(!AresOrderedVisibleTabIDs(tabs,@[@"feed",@"messages"],[NSSet set],@"feed"));
+    assert(!AresOrderedVisibleTabIDs(tabs,ordered,[NSSet setWithObject:@"messages"],@"messages"));
+    assert(!AresOrderedVisibleTabIDs(tabs,ordered,[NSSet setWithObject:@"unknown"],@"messages"));
+    assert(!AresOrderedVisibleTabIDs(tabs,nil,[NSSet set],@"messages"));
     puts("PASS: native tab identity, badge reset/hide text, startup and visible-tab selection guards");
     extern void TestPhotoPolicy(void);TestPhotoPolicy();
     TestAudioExport();
