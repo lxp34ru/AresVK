@@ -114,13 +114,13 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     }];
 }
 @end
-void AresStartDirectAudioDownload(UIViewController *presenter,NSURL *url,NSString *trackName){
+BOOL AresStartDirectAudioDownload(UIViewController *presenter,NSURL *url,NSString *trackName){
     if(!NSThread.isMainThread || !AresVerifiedHost() || !AresDirectAudioURL(url) || !presenter.viewIfLoaded.window ||
        presenter.presentedViewController || presenter.isBeingDismissed || objc_getAssociatedObject(presenter,&SessionKey) ||
-       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
+       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return NO;
     if(!activeDownloads)activeDownloads=[NSHashTable weakObjectsHashTable];
     AresDirectAudioSession *s=[AresDirectAudioSession new];s.presenter=presenter;s.trackName=trackName;
-    objc_setAssociatedObject(presenter,&SessionKey,s,OBJC_ASSOCIATION_RETAIN_NONATOMIC);[activeDownloads addObject:s];[s start:url];
+    objc_setAssociatedObject(presenter,&SessionKey,s,OBJC_ASSOCIATION_RETAIN_NONATOMIC);[activeDownloads addObject:s];[s start:url];return YES;
 }
 void AresCancelDirectAudioDownloads(void){
     if(!NSThread.isMainThread)return;

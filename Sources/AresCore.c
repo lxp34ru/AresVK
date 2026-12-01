@@ -34,3 +34,7 @@ bool AresIsCompactBanner(double width,double height,double windowWidth,double wi
     if(width<=0 || height<=0 || windowWidth<=0 || windowHeight<=0)return false;
     return width>=windowWidth*0.2 && width<=windowWidth*1.1 && height<=windowHeight*0.4;
 }
+
+bool AresShouldRouteMusicButton(bool enabled,bool exactCallback,bool presenterReady,bool directURL){
+    return enabled && exactCallback && presenterReady && directURL;
+}

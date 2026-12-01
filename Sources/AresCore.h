@@ -11,4 +11,5 @@ const char *AresReason(AresStatus status);
 bool AresSuppressTypingReport(bool enabled,bool exactClass,int64_t textLength);
 // Pure, conservative geometry guard for embedded story banners.
 bool AresIsCompactBanner(double width,double height,double windowWidth,double windowHeight);
+bool AresShouldRouteMusicButton(bool enabled,bool exactCallback,bool presenterReady,bool directURL);
 #endif

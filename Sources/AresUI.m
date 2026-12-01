@@ -23,11 +23,12 @@ static BOOL IsPlayerGesture(NSUInteger i){return [catalog[i].key isEqualToString
 static BOOL IsCallButton(NSUInteger i){return [catalog[i].key isEqualToString:@"NoCallButton"] || [catalog[i].key isEqualToString:@"NoVideoCallButton"];}
 static BOOL VideoButton(NSUInteger i){return [catalog[i].key isEqualToString:@"NoVideoCallButton"];}
 static BOOL IsStoryVisibility(NSUInteger i){return [catalog[i].key isEqualToString:@"FeedNoStoryBanner"] || [catalog[i].key isEqualToString:@"NoCreateStory"];}
+static BOOL IsMusicButton(NSUInteger i){return [catalog[i].key isEqualToString:@"DownloadViaChips"];}
 static BOOL IsMusicDownload(NSUInteger i){return [catalog[i].key isEqualToString:@"MusicDownload"];}
 static BOOL IsHostLinks(NSUInteger i){return [catalog[i].key isEqualToString:@"AddCbAction"] || [catalog[i].key isEqualToString:@"SafariRedirect"] || [catalog[i].key isEqualToString:@"AutoCheckCb"];}
 static BOOL IsHostControls(NSUInteger i){return [catalog[i].key isEqualToString:@"NoTyping"] || [catalog[i].key isEqualToString:@"DisableSwipeToCam"] || [catalog[i].key isEqualToString:@"HidePeerBanner"];}
 static BOOL IsScreenshotPrivacy(NSUInteger i){return [catalog[i].key isEqualToString:@"NoSsDetection"];}
-static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i)||IsCallButton(i)||IsStoryVisibility(i)||IsMusicDownload(i)||IsHostLinks(i)||IsHostControls(i)||IsScreenshotPrivacy(i);}
+static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i)||IsCallButton(i)||IsStoryVisibility(i)||IsMusicDownload(i)||IsMusicButton(i)||IsHostLinks(i)||IsHostControls(i)||IsScreenshotPrivacy(i);}
 static NSString *PartialScope(NSUInteger i){
     if(IsScreenshotPrivacy(i))return @"Защита чата без подписки на снимки · тест";
     if(IsHostControls(i))return [catalog[i].key isEqualToString:@"NoTyping"]?@"Отправка статуса набора · тест":[catalog[i].key isEqualToString:@"DisableSwipeToCam"]?@"Только жест камеры · тест":@"Промобаннер сообщений · тест";
@@ -35,6 +36,7 @@ static NSString *PartialScope(NSUInteger i){
     if(IsPlayerGesture(i))return @"Медиабраузер · тест";
     if(IsCallButton(i))return @"Штатные кнопки чата · тест";
     if(IsStoryVisibility(i))return @"Видимость штатного элемента · тест";
+    if(IsMusicButton(i))return @"Штатная кнопка · прямые аудиофайлы · тест";
     if(IsMusicDownload(i))return @"Прямые аудиофайлы · тест";
     if(IsHostLinks(i))return [catalog[i].key isEqualToString:@"AddCbAction"]?@"Контекстное меню вкладок · тест":[catalog[i].key isEqualToString:@"AutoCheckCb"]?@"Проверка при запуске · с подтверждением":@"Системный браузер · тест";
     if([catalog[i].key isEqualToString:@"HideChatBanner"])return @"Только промопредложения · тест";
@@ -47,9 +49,9 @@ static BOOL IsContextEntry(NSUInteger i){
 #include "AresContextEntries.inc"
     ]];});return [keys containsObject:catalog[i].key];
 }
-static AresStatus Status(NSUInteger i){return IsScreenshotPrivacy(i)?AresScreenshotPrivacyStatus():IsHostControls(i)?AresHostControlsStatus(catalog[i].key):IsHostLinks(i)?AresHostLinksStatus(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadStatus():IsStoryVisibility(i)?AresStoryVisibilityStatus(catalog[i].key):IsCallButton(i)?AresCallButtonStatus(VideoButton(i)):IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureStatus():catalog[i].status;}
-static BOOL Enabled(NSUInteger i){return IsScreenshotPrivacy(i)?AresScreenshotPrivacyEnabled():IsHostControls(i)?AresHostControlsEnabled(catalog[i].key):IsHostLinks(i)?AresHostLinksEnabled(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadEnabled():IsStoryVisibility(i)?AresStoryVisibilityEnabled(catalog[i].key):IsCallButton(i)?AresCallButtonEnabled(VideoButton(i)):IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureEnabled():NO;}
-static AresState Request(NSUInteger i,BOOL on){return IsScreenshotPrivacy(i)?AresRequestScreenshotPrivacy(on):IsHostControls(i)?AresRequestHostControls(catalog[i].key,on):IsHostLinks(i)?AresRequestHostLinks(catalog[i].key,on):IsMusicDownload(i)?AresRequestMusicDownload(on):IsStoryVisibility(i)?AresRequestStoryVisibility(catalog[i].key,on):IsCallButton(i)?AresRequestCallButton(VideoButton(i),on):IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):IsPlayerGesture(i)?AresRequestPlayerGesture(on):AresRequest(Status(i),on);}
+static AresStatus Status(NSUInteger i){return IsMusicButton(i)?AresMusicButtonStatus():IsScreenshotPrivacy(i)?AresScreenshotPrivacyStatus():IsHostControls(i)?AresHostControlsStatus(catalog[i].key):IsHostLinks(i)?AresHostLinksStatus(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadStatus():IsStoryVisibility(i)?AresStoryVisibilityStatus(catalog[i].key):IsCallButton(i)?AresCallButtonStatus(VideoButton(i)):IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureStatus():catalog[i].status;}
+static BOOL Enabled(NSUInteger i){return IsMusicButton(i)?AresMusicButtonEnabled():IsScreenshotPrivacy(i)?AresScreenshotPrivacyEnabled():IsHostControls(i)?AresHostControlsEnabled(catalog[i].key):IsHostLinks(i)?AresHostLinksEnabled(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadEnabled():IsStoryVisibility(i)?AresStoryVisibilityEnabled(catalog[i].key):IsCallButton(i)?AresCallButtonEnabled(VideoButton(i)):IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureEnabled():NO;}
+static AresState Request(NSUInteger i,BOOL on){return IsMusicButton(i)?AresRequestMusicButton(on):IsScreenshotPrivacy(i)?AresRequestScreenshotPrivacy(on):IsHostControls(i)?AresRequestHostControls(catalog[i].key,on):IsHostLinks(i)?AresRequestHostLinks(catalog[i].key,on):IsMusicDownload(i)?AresRequestMusicDownload(on):IsStoryVisibility(i)?AresRequestStoryVisibility(catalog[i].key,on):IsCallButton(i)?AresRequestCallButton(VideoButton(i),on):IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):IsPlayerGesture(i)?AresRequestPlayerGesture(on):AresRequest(Status(i),on);}
 @interface AresPanel : UITableViewController <UIDocumentPickerDelegate>
 @property(nonatomic,strong) NSArray<NSString *> *groups;
 @property(nonatomic,strong) NSArray<NSArray<NSNumber *> *> *rows;
@@ -145,6 +147,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsScreenshotPrivacy(i)?Are
     if(sw.tag<0 || (NSUInteger)sw.tag>=catalogCount) {sw.on=NO; return;}
     NSUInteger i=(NSUInteger)sw.tag;AresState result=Request(i,sw.on);
     [sw setOn:result.enabled animated:YES];
+    if(IsMusicButton(i) || IsMusicDownload(i))[self rebuildRows];
     if(!result.enabled && result.status!=ARES_READY) [self alert:@"Не удалось включить" text:Reason(result.status)];
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
@@ -158,7 +161,7 @@ static AresState Request(NSUInteger i,BOOL on){return IsScreenshotPrivacy(i)?Are
     }
     if(Status(i)!=ARES_READY){ [self alert:@"Не удалось включить" text:Reason(Status(i))]; return; }
     if([catalog[i].key isEqualToString:@"LocalDiagnostics"]) {
-        [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.4\nВК: %@ (%@)\nЦелевая сборка: %@\nUUID: %@\nВход: %@\nАудиозвонки: %@\nВидеозвонки: %@\nПромобаннер: %@\nИстории «Интересное»: %@\nПауза двумя пальцами: %@\nСкрытие аудиокнопки: %@\nСкрытие видеокнопки: %@\nБаннер историй: %@\nСоздание историй: %@\nЗагрузка музыки: %@\nСтатус набора: %@\nЖест камеры: %@\nБаннер сообщений: %@\nУведомления о скриншоте: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",AresHostUUID(),Reason(AresSettingsEntryStatus()),Reason(AresCallStatusForVideo(NO)),Reason(AresCallStatusForVideo(YES)),Reason(AresVisibilityStatus(@"HideChatBanner")),Reason(AresVisibilityStatus(@"NoDiscoverStories")),Reason(AresPlayerGestureStatus()),Reason(AresCallButtonStatus(NO)),Reason(AresCallButtonStatus(YES)),Reason(AresStoryVisibilityStatus(@"FeedNoStoryBanner")),Reason(AresStoryVisibilityStatus(@"NoCreateStory")),Reason(AresMusicDownloadStatus()),Reason(AresHostControlsStatus(@"NoTyping")),Reason(AresHostControlsStatus(@"DisableSwipeToCam")),Reason(AresHostControlsStatus(@"HidePeerBanner")),Reason(AresScreenshotPrivacyStatus())]];
+        [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.4\nВК: %@ (%@)\nЦелевая сборка: %@\nUUID: %@\nВход: %@\nАудиозвонки: %@\nВидеозвонки: %@\nПромобаннер: %@\nИстории «Интересное»: %@\nПауза двумя пальцами: %@\nСкрытие аудиокнопки: %@\nСкрытие видеокнопки: %@\nБаннер историй: %@\nСоздание историй: %@\nЗагрузка музыки: %@\nСтатус набора: %@\nЖест камеры: %@\nБаннер сообщений: %@\nУведомления о скриншоте: %@\nКнопка загрузки музыки: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",AresHostUUID(),Reason(AresSettingsEntryStatus()),Reason(AresCallStatusForVideo(NO)),Reason(AresCallStatusForVideo(YES)),Reason(AresVisibilityStatus(@"HideChatBanner")),Reason(AresVisibilityStatus(@"NoDiscoverStories")),Reason(AresPlayerGestureStatus()),Reason(AresCallButtonStatus(NO)),Reason(AresCallButtonStatus(YES)),Reason(AresStoryVisibilityStatus(@"FeedNoStoryBanner")),Reason(AresStoryVisibilityStatus(@"NoCreateStory")),Reason(AresMusicDownloadStatus()),Reason(AresHostControlsStatus(@"NoTyping")),Reason(AresHostControlsStatus(@"DisableSwipeToCam")),Reason(AresHostControlsStatus(@"HidePeerBanner")),Reason(AresScreenshotPrivacyStatus()),Reason(AresMusicButtonStatus())]];
     } else if([catalog[i].key isEqualToString:@"ExportPreferences"]) [self exportPreferences];
     else if([catalog[i].key isEqualToString:@"ImportPreferences"]) [self importPreferences];
     else if([catalog[i].key isEqualToString:@"ResetSettings"]) [self confirmReset];

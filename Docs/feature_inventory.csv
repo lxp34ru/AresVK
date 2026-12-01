@@ -35,7 +35,7 @@ index,id,group,title,state,source_key,description_key,note
 33,DownloadImage,Медиа,Скачать фото,planned,DownloadImage,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: FeedDownload.
 34,DownloadStories,Медиа,Загрузка историй,planned,DownloadStories,DownloadStoriesDesc,Не реализовано; требуется отдельный адаптер и тест
 35,DownloadStory,Медиа,Скачать историю,planned,DownloadStory,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: DownloadStories.
-36,DownloadViaChips,Музыка,Кнопка загрузки в плеере,planned,DownloadViaChips,DownloadViaChipsDesc,Не реализовано; требуется отдельный адаптер и тест
+36,DownloadViaChips,Музыка,Кнопка загрузки в плеере,host_partial,DownloadViaChips,DownloadViaChipsDesc,"Экспериментально: штатный AudioActionNestedViewController executeBlock: с точным совпадением callback onDownload. Включение активирует MusicDownload; отключение родительской функции отключает кнопку. Только доступный прямой HTTPS-аудиофайл, при несовпадении callback или недоступном экране сохраняется оригинальное действие. Не проверено на iPhone."
 37,DownloadVideo,Медиа,Скачать видео,planned,DownloadVideo,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: VideoDownload.
 38,DownloadVoice,Сообщения,Загрузка голосовых,planned,DownloadVoice,DownloadVoiceDesc,Не реализовано; требуется отдельный адаптер и тест
 39,EcoGraffities,Сообщения,Сжимать граффити,planned,EcoGraffities,EcoGraffitiesDesc,Не реализовано; требуется отдельный адаптер и тест

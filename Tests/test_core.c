@@ -37,5 +37,8 @@ int main(void) {
     assert(!AresIsCompactBanner(NAN,100,390,844));
     assert(!AresIsCompactBanner(390,INFINITY,390,844));
     puts("PASS: compact story-banner geometry, full-screen guard and invalid values");
+    for(unsigned bits=0;bits<16;bits++)
+        assert(AresShouldRouteMusicButton(bits&1,bits&2,bits&4,bits&8)==(bits==15));
+    puts("PASS: native music button route requires all four conditions");
     printf("PASS: %u probe combinations, enable/disable, module independence and update gate\n",n);
 }

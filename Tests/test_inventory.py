@@ -23,14 +23,14 @@ assert all(next(r for r in rows if r['id']==i)['state'] in {'planned','host_part
 print('PASS: contextual actions remain in inventory without duplicate settings switches')
 
 partial={r['id'] for r in rows if r['state']=='host_partial'}
-assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','NoDiscoverStories','PauseGesture','NoCallButton','NoVideoCallButton','FeedNoStoryBanner','NoCreateStory','MusicDownload','DownloadAudio','AddCbAction','OpenFromLink','SafariRedirect','NoTyping','DisableSwipeToCam','HidePeerBanner','NoSsDetection','AutoCheckCb'}
-assert sum(r['state']=='planned' for r in rows)==85
-print('PASS: nineteen partial entries, 85 planned entries; no premature promotion to ready')
+assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','NoDiscoverStories','PauseGesture','NoCallButton','NoVideoCallButton','FeedNoStoryBanner','NoCreateStory','MusicDownload','DownloadAudio','AddCbAction','OpenFromLink','SafariRedirect','NoTyping','DisableSwipeToCam','HidePeerBanner','NoSsDetection','AutoCheckCb','DownloadViaChips'}
+assert sum(r['state']=='planned' for r in rows)==84
+print('PASS: twenty partial entries, 84 planned entries; no premature promotion to ready')
 
 assert {r['id'] for r in rows if r['state']=='local_source'}=={'ExportPreferences','ImportPreferences','OpenInAppSafari','ResetSettings','LocalDiagnostics'}
 assert {'ImportedAudios','LocalAudioExport','AudioDeleteConfirmation'}<={r['id'] for r in rows if r['state']=='excluded'}
 assert next(r for r in rows if r['id']=='MusicDownload')['state']=='host_partial'
-assert next(r for r in rows if r['id']=='DownloadViaChips')['state']=='planned'
+assert next(r for r in rows if r['id']=='DownloadViaChips')['state']=='host_partial'
 assert 'AresAudioLibrary' not in (root/'Sources/AresUI.m').read_text()
 assert 'chooseLocalAudio' not in (root/'Sources/AresUI.m').read_text()
 print('PASS: standalone audio library and local import removed; track integration not misreported')

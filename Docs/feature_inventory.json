@@ -364,10 +364,10 @@
     "id": "DownloadViaChips",
     "group": "Музыка",
     "title": "Кнопка загрузки в плеере",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "DownloadViaChips",
     "description_key": "DownloadViaChipsDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментально: штатный AudioActionNestedViewController executeBlock: с точным совпадением callback onDownload. Включение активирует MusicDownload; отключение родительской функции отключает кнопку. Только доступный прямой HTTPS-аудиофайл, при несовпадении callback или недоступном экране сохраняется оригинальное действие. Не проверено на iPhone."
   },
   {
     "index": 37,

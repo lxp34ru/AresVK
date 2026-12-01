@@ -7,7 +7,8 @@
 
 static NSString *const Controller=@"AudioActionNestedViewController";
 static NSString *const Model=@"VKAudio";
-static IMP layoutReplacement;
+static IMP layoutReplacement,downloadActionReplacement;
+static BOOL buttonEnabled,buttonQuarantined;
 static BOOL enabled,quarantined;
 static char InteractionKey;
 static NSHashTable<UIView *> *controls;
@@ -103,7 +104,7 @@ static void Attach(UIViewController *vc){
 }
 AresState AresRequestMusicDownload(BOOL on){
     if(!NSThread.isMainThread)return AresRequest(ARES_INIT_FAILED,false);
-    if(!on){enabled=NO;RemoveAll();AresCancelDirectAudioDownloads();return AresRequest(AresMusicDownloadStatus(),false);}
+    if(!on){enabled=NO;buttonEnabled=NO;RemoveAll();AresCancelDirectAudioDownloads();return AresRequest(AresMusicDownloadStatus(),false);}
     AresStatus s=AresMusicDownloadStatus();if(s!=ARES_READY)return AresRequest(s,true);
     if(!layoutReplacement){
         Method m=NULL;s=AresOwnMethod(Controller,@"viewDidLoad",@"v16@0:8",UIViewController.class,&m);
@@ -117,4 +118,68 @@ AresState AresRequestMusicDownload(BOOL on){
     enabled=YES;UIViewController *p=AresVisiblePresenter();
     if([NSStringFromClass(object_getClass(p)) isEqualToString:Controller])Attach(p);
     return AresRequest(ARES_READY,true);
+}
+
+
+// The metadata identifies onDownload as a block getter, not a button action.
+// Only the exact native download block passed to executeBlock: is eligible.
+// All other callbacks are forwarded unchanged and no private block is invoked directly.
+AresStatus AresMusicButtonStatus(void){
+    if(!NSThread.isMainThread)return ARES_INIT_FAILED;
+    if(buttonQuarantined)return ARES_QUARANTINED;
+    AresStatus s=AresMusicDownloadStatus();if(s!=ARES_READY)return s;
+    Method execute=NULL;
+    s=AresOwnMethod(Controller,@"executeBlock:",@"v24@0:8@?16",UIViewController.class,&execute);
+    if(s!=ARES_READY)return s;
+    if(downloadActionReplacement && method_getImplementation(execute)!=downloadActionReplacement)return ARES_QUARANTINED;
+    return AresOwnMethod(Controller,@"onDownload",@"@?16@0:8",UIViewController.class,NULL);
+}
+BOOL AresMusicButtonEnabled(void){
+    return buttonEnabled && AresMusicDownloadEnabled() && AresMusicButtonStatus()==ARES_READY;
+}
+static BOOL IsDownloadCallback(UIViewController *vc,id callback){
+    if(!callback || ![NSStringFromClass(object_getClass(vc)) isEqualToString:Controller])return NO;
+    Method getter=NULL;
+    if(AresOwnMethod(Controller,@"onDownload",@"@?16@0:8",UIViewController.class,&getter)!=ARES_READY)return NO;
+    id native=((id(*)(id,SEL))method_getImplementation(getter))(vc,method_getName(getter));
+    // A copy or wrapper with a different identity is deliberately not intercepted.
+    return native && native==callback;
+}
+static UIViewController *DownloadPresenter(UIViewController *vc){
+    UIViewController *p=AresVisiblePresenter();
+    if(!p || p.presentedViewController || p.isBeingDismissed || [p isKindOfClass:UIAlertController.class] || !p.viewIfLoaded.window)return nil;
+    UIView *view=vc.viewIfLoaded;
+    if(!view || view.window!=p.viewIfLoaded.window)return nil;
+    return (p==vc || [view isDescendantOfView:p.viewIfLoaded])?p:nil;
+}
+AresState AresRequestMusicButton(BOOL on){
+    if(!NSThread.isMainThread)return AresRequest(ARES_INIT_FAILED,false);
+    if(!on){buttonEnabled=NO;return AresRequest(AresMusicButtonStatus(),false);}
+    AresStatus s=AresMusicButtonStatus();if(s!=ARES_READY)return AresRequest(s,true);
+    if(!downloadActionReplacement){
+        Method method=NULL;
+        s=AresOwnMethod(Controller,@"executeBlock:",@"v24@0:8@?16",UIViewController.class,&method);
+        if(s!=ARES_READY)return AresRequest(s,true);
+        IMP previous=method_getImplementation(method);SEL selector=method_getName(method);
+        if(!previous)return AresRequest(ARES_INIT_FAILED,true);
+        IMP hook=imp_implementationWithBlock(^void(UIViewController *vc,id callback){
+            if(NSThread.isMainThread && AresMusicButtonEnabled()){
+                BOOL match=IsDownloadCallback(vc,callback);
+                UIViewController *p=match?DownloadPresenter(vc):nil;
+                NSString *name=nil;NSURL *url=p?Track(vc,&name):nil;
+                if(AresShouldRouteMusicButton(YES,match,p!=nil,url!=nil) &&
+                   AresStartDirectAudioDownload(p,url,name))return;
+            }
+            ((void(*)(id,SEL,id))previous)(vc,selector,callback);
+        });
+        if(!hook)return AresRequest(ARES_INIT_FAILED,true);
+        if(!AresInstallIMP(method,previous,hook)){
+            imp_removeBlock(hook);buttonQuarantined=YES;return AresRequest(ARES_QUARANTINED,true);
+        }
+        downloadActionReplacement=hook;
+    }
+    // Enabling this subordinate option enables its parent; disabling the parent disables both.
+    AresState parent=AresRequestMusicDownload(YES);
+    if(!parent.enabled)return AresRequest(parent.status,false);
+    buttonEnabled=YES;return AresRequest(ARES_READY,true);
 }
