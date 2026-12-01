@@ -145,6 +145,11 @@ int main(void){@autoreleasepool{
     NSURL *url=AresDirectAudioURL(@"https://example.test/a.mp3");
     NSHTTPURLResponse *good=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":@"audio/mpeg",@"Content-Length":@"1024"}];
     assert(AresDirectAudioResponse(good));
+    assert(AresDirectAudioResponseForSource(good,url));
+    assert(!AresDirectAudioResponseForSource(good,nil));
+    assert(!AresDirectAudioResponseForSource(nil,url));
+    assert(!AresDirectAudioResponseForSource(good,[NSURL URLWithString:@"https://example.test/other.mp3"]));
+    assert(!AresDirectAudioResponseForSource(good,[NSURL URLWithString:@"https://example.test/a.mp3?other=1"]));
     const unsigned long long reserve=32ULL*1024*1024, size=1024*1024;
     assert(AresAudioCapacityEnough(reserve+2*size,size,2));
     assert(!AresAudioCapacityEnough(reserve+2*size-1,size,2));
