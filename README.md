@@ -23,7 +23,7 @@ Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executa
 - Experimental DisableTracking: opt-out of exact post-text selection/copy analytics only. No global request interception or account/security changes. Session-only, all other tracking routes remain unverified.
 - Local diagnostic screen. No telemetry.
 
-Inventory: 122 preliminary positions (41 planned, 66 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
+Inventory: 122 preliminary positions (39 planned, 68 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
 
 ## Validation
 `sh test-core.sh`: portable C tests (ASan/UBSan).
@@ -51,3 +51,5 @@ Experimental FeedDownload/DownloadImage for already-loaded editable, unrestricte
 The photo context action now prefers an exact originalVariant.src direct HTTPS still image (JPEG/PNG/HEIC), validates actual format and dimensions with ImageIO, and imports the original file via Photos with bounded temporary storage. If no original is exposed, loaded-image fallback is explicit. No bulk or restricted-media retrieval.
 
 Experimental DownloadAllImages: 2–10 verified editable visible original photos from one current native post cell. Explicit count confirmation, sequential bounded transfers (32 MiB each/96 MiB aggregate), unchanged identities, validate every file before a single Photos transaction, cancellation and staging cleanup. No multi-cell/album support or device verification.
+
+Experimental DownloadStories/DownloadStory: verified visible editable static story photo in exact native story context controller, original URL and shared bounded Photos transfer. Rejects restricted/one-time/expired/deleted/video/best-friends and other known ineligible routes. Adds a preview context action only when no native conflict exists; native menu-row integration and batch/video stories remain unverified.

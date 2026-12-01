@@ -66,3 +66,7 @@ BOOL AresPhotoBatchCanAppend(unsigned long long accumulated,unsigned long long n
     return next>0 && next<=AresPhotoFileLimit() && accumulated<=AresPhotoBatchByteLimit() &&
         next<=AresPhotoBatchByteLimit()-accumulated;
 }
+
+BOOL AresStoryPhotoPolicy(BOOL canSee,BOOL canEdit,BOOL hasPhoto,BOOL hasVideo,unsigned prohibitedFlags){
+    return canSee && canEdit && hasPhoto && !hasVideo && !prohibitedFlags;
+}

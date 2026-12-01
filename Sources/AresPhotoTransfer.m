@@ -161,6 +161,6 @@ BOOL AresStartPhotoBatchTransfer(UIViewController *presenter,NSArray<NSURL *> *u
     AresPhotoTransfer *s=[AresPhotoTransfer new];s.presenter=presenter;s.sources=[urls copy];s.validatedFiles=[NSMutableArray array];s.eligible=eligible;s.completion=completion;
     active=s;[s start];return YES;
 }
-void AresCancelPhotoTransfer(void){
-    if(NSThread.isMainThread && active && !active.writing)[active finish:@"Загрузка отменена."];
+void AresCancelIneligiblePhotoTransfer(void){
+    if(NSThread.isMainThread && active && !active.writing && (!active.eligible || !active.eligible()))[active finish:@"Загрузка отменена."];
 }

@@ -9,4 +9,5 @@ NSUInteger AresPhotoBatchLimit(void);
 unsigned long long AresPhotoBatchByteLimit(void);
 BOOL AresPhotoBatchURLsAllowed(NSArray * _Nullable urls);
 BOOL AresPhotoBatchCanAppend(unsigned long long accumulated,unsigned long long next);
+BOOL AresStoryPhotoPolicy(BOOL canSee,BOOL canEdit,BOOL hasPhoto,BOOL hasVideo,unsigned prohibitedFlags);
 NS_ASSUME_NONNULL_END

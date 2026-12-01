@@ -4,5 +4,5 @@ NS_ASSUME_NONNULL_BEGIN
 // Does not alter access restrictions or follow redirects.
 BOOL AresStartPhotoTransfer(UIViewController *presenter,NSURL *url,BOOL (^stillEligible)(void),void (^completion)(NSString *message));
 BOOL AresStartPhotoBatchTransfer(UIViewController *presenter,NSArray<NSURL *> *urls,BOOL (^stillEligible)(void),void (^completion)(NSString *message));
-void AresCancelPhotoTransfer(void);
+void AresCancelIneligiblePhotoTransfer(void);
 NS_ASSUME_NONNULL_END

@@ -34,3 +34,5 @@ DownloadImage now has a narrow FeedDownload action saving the current verified l
 The DownloadImage action now prefers the exact already-authorized originalVariant.src when available. It downloads only a verified direct HTTPS still image (JPEG/PNG/HEIC, 32 MiB/40 MP), validates actual format with ImageIO, and saves through Photos. If no original URL is exposed, the existing loaded-image fallback explicitly reports that limitation. Batch photos remain planned.
 
 DownloadAllImages now has a partial same-cell original-photo batch path under FeedDownload. The action appears only when all recognized exact visible photo views in that cell have unique eligible original URLs (2–10). Confirmation discloses cell scope; all files must validate before one Photos transaction. Other cells/album routes remain unverified.
+
+DownloadStories/DownloadStory have a partial original still-photo route via the exact native story context controller's visible interactive preview, only with native see/edit permission and no known restrictions. The native menu-row placement, video and DownloadAllStories remain planned/unverified.

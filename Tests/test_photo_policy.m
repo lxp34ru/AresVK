@@ -50,6 +50,10 @@ void TestPhotoPolicy(void){
     assert(!AresPhotoBatchCanAppend(0,AresPhotoFileLimit()+1));
     assert(!AresPhotoBatchCanAppend(0,0));
     assert(!AresPhotoBatchCanAppend(~0ULL,1));
+    for(unsigned flags=0;flags<32;flags++)
+        assert(AresStoryPhotoPolicy(!!(flags&1),!!(flags&2),!!(flags&4),!!(flags&8),flags&16)==(flags==7));
+    for(unsigned bit=0;bit<32;bit++)assert(!AresStoryPhotoPolicy(YES,YES,YES,NO,1u<<bit));
+    puts("PASS: story photo eligibility rejects absent access/edit permission, video and all prohibited flags");
     puts("PASS: unique authorized photo URL list, batch count and overflow-safe aggregate byte budget");
     puts("PASS: original photo response MIME/URL/size, real PNG, invalid file, symlink and pixel bounds");
 }

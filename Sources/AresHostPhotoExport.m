@@ -272,7 +272,7 @@ static AresStatus Install(NSInteger i){
 }
 AresState AresRequestPhotoExport(BOOL on){
     if(!NSThread.isMainThread)return AresRequest(ARES_INIT_FAILED,false);
-    if(!on){enabled=NO;AresCancelPhotoTransfer();for(UIView *v in views.allObjects)Remove(v);return AresRequest(AresPhotoExportStatus(),false);}
+    if(!on){enabled=NO;AresCancelIneligiblePhotoTransfer();for(UIView *v in views.allObjects)Remove(v);return AresRequest(AresPhotoExportStatus(),false);}
     AresStatus s=AresPhotoExportStatus();if(s!=ARES_READY)return AresRequest(s,true);
     if(!views)views=[NSHashTable weakObjectsHashTable];
     for(NSInteger i=0;i<2;i++){s=Install(i);if(s!=ARES_READY){enabled=NO;quarantine=YES;return AresRequest(s,true);}}
