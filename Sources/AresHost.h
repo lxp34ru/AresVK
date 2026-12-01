@@ -73,5 +73,8 @@ void AresInstallSharedTabContext(void);
 AresStatus AresWidgetsStatus(void);
 BOOL AresWidgetsEnabled(void);
 AresState AresRequestWidgets(BOOL enable);
+AresStatus AresTrackingStatus(void);
+BOOL AresTrackingEnabled(void);
+AresState AresRequestTracking(BOOL enable);
 void AresResetHostFeatures(void);
 NS_ASSUME_NONNULL_END

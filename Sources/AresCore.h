@@ -14,4 +14,5 @@ bool AresIsCompactBanner(double width,double height,double windowWidth,double wi
 bool AresShouldRouteMusicButton(bool enabled,bool exactCallback,bool presenterReady,bool directURL);
 bool AresShouldDeferMediaExport(bool backgroundAllowed,bool appActive);
 bool AresMayHideSearchTab(unsigned count,unsigned selected,unsigned candidate,bool requested,bool controlSelected);
+bool AresSuppressPostTextTelemetry(bool enabled,bool exactClass,const char *selector);
 #endif

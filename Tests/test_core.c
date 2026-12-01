@@ -60,5 +60,15 @@ int main(void) {
         assert(AresFeedCanFilter(n,removed,verified)==(verified && n>1 && removed>0 && removed<n));
     assert(!AresFeedCanFilter(2049,1,true));
     puts("PASS: exact feed model classification, ordinary content retained, no empty/unknown pages");
+    for(unsigned flags=0;flags<4;flags++){
+        bool expected=flags==3;
+        assert(AresSuppressPostTextTelemetry(flags&1,flags&2,"didSelectText")==expected);
+        assert(AresSuppressPostTextTelemetry(flags&1,flags&2,"didSelectAllText")==expected);
+        assert(AresSuppressPostTextTelemetry(flags&1,flags&2,"didCopyText")==expected);
+        assert(!AresSuppressPostTextTelemetry(flags&1,flags&2,"didCopyText:"));
+        assert(!AresSuppressPostTextTelemetry(flags&1,flags&2,"login"));
+        assert(!AresSuppressPostTextTelemetry(flags&1,flags&2,NULL));
+    }
+    puts("PASS: exact optional post-text telemetry routes; unknown events unchanged");
     printf("PASS: %u probe combinations, enable/disable, module independence and update gate\n",n);
 }

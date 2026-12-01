@@ -64,3 +64,6 @@ The original Russian description explicitly says saving a post as a photo to the
 
 ## HideWidgets
 Original description: hides widgets below the system icons in Services. The partial adapter hides only exact TopContentWidgetCell inside the confirmed native Services showcase collection. System icons, unknown cell types, model counts and navigation remain unchanged. Other widget types and collapsing unused space require real host validation.
+
+## DisableTracking
+Rechecked original RU RemoveTrackingDesc («Запрещает запросы трекинга по приложению») and EN counterpart. Current partial adapter suppresses only three exact post-text analytics callbacks. This is intentionally narrower than app-wide tracking requests; no global network mutation, account/security or media accounting interception. Do not equate this with complete tracking protection.

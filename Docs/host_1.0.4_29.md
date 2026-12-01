@@ -98,3 +98,6 @@ Rechecked original OrwellVK ru.lproj FeedPostAsImageDesc and supplied Hvosty Inf
 
 ## Services widgets
 Rechecked actual classes.json: _TtC17XBNorthReefZephyr20TopContentWidgetCell is UICollectionViewCell with own layoutSubviews/prepareForReuse (v16@0:8); VKSAShowcaseMenuViewController owns menuCollectionView (@16@0:8); SuperappMenuViewController owns menuViewController (@16@0:8). The adapter requires exact identities, current collection cell/index membership and verified owner relationship before hiding. Does not infer other widget models. Reuse and disabling restore original visibility/accessibility/interaction flags. Scope, empty slots and actual host behavior are device-unverified.
+
+## Post text telemetry (DisableTracking)
+Rechecked actual classes.json: _TtC14SNPrairieBrook24PostTextAnalyticsTracker inherits NSObject and owns didSelectText, didSelectAllText, didCopyText (each v16@0:8). The adapter additionally checks class image path against the main executable, enables all three routes only after successful installation, forwards every other event and subclasses, and disables on reset. It does not assert these callbacks are all network tracking; native behavior and coverage remain device-unverified.

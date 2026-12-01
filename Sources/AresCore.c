@@ -44,3 +44,9 @@ bool AresShouldDeferMediaExport(bool backgroundAllowed,bool appActive){return ba
 bool AresMayHideSearchTab(unsigned count,unsigned selected,unsigned candidate,bool requested,bool controlSelected){
     return count>=2 && count<=10 && selected<count && candidate<count && candidate!=selected && requested && !controlSelected;
 }
+
+#include <string.h>
+bool AresSuppressPostTextTelemetry(bool enabled,bool exactClass,const char *selector){
+    if(!enabled || !exactClass || !selector)return false;
+    return !strcmp(selector,"didSelectText") || !strcmp(selector,"didSelectAllText") || !strcmp(selector,"didCopyText");
+}

@@ -35,6 +35,7 @@ static void RunGuards(void){
     RequireInactive(AresRequestHostExtras(@"FeedPostAsImage",YES));
     RequireInactive(AresRequestHostExtras(@"DisableMarusya",YES));
     RequireInactive(AresRequestWidgets(YES));
+    RequireInactive(AresRequestTracking(YES));
     RequireInactive(AresRequestCall(NO,YES));RequireInactive(AresRequestCall(YES,YES));
     RequireInactive(AresRequestCallButton(NO,YES));RequireInactive(AresRequestCallButton(YES,YES));
     RequireInactive(AresRequestVisibility(@"HideChatBanner",YES));

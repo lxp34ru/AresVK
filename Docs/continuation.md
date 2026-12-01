@@ -1,5 +1,5 @@
 # Development checkpoint
-Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 55 partial, 52 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
+Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 56 partial, 51 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
 
 Latest source work: scoped plain-post copy, main-tab redesign getter, Services assistant icon update; fix ARC init-family trampoline, stale profile-menu identity, runtime method lookup and wrong-host startup guard. Added isolated iOS simulator fixture and CI stage, plus persisted initial tab and message badge prototypes. Portable C tests ran locally with ASan/UBSan on eight exact Git-blob-verified files; all passed. No real host device test has been performed. Do not claim a green build until checking the workflow for the actual current HEAD.
 
@@ -22,3 +22,5 @@ CI 46743536892 failed in Objective-C test compilation (assert macro and array li
 CI 46744534349 at 9a152b7 completed successfully, including isolated simulator. Added experimental HideWidgets exact scoped native cell adapter. This does not establish full Services widget coverage or real host behavior.
 
 User added mandatory full assembled application simulator acceptance. Read-only inspection of actual supplied IPA: 85 Mach-O images, 83 platform 2, two unspecified, none verified platform 7 on ARM64. Full-app simulation BLOCKED by device-only host/dependencies; no legitimate simulator-target build supplied. Added Tools/ipa_preflight.py, synthetic unit tests, and separately built dynamic-library fixture. Do not mark full-app stage complete; keep it distinct from fixture PASS.
+
+CI 46746093374 at 2b4d8a8 completed successfully, including independently linked dylib simulator stage. Added partial DisableTracking for three exact post text analytics callbacks. Remaining tracking routes and actual network behavior remain unverified.

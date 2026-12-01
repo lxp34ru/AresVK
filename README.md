@@ -20,9 +20,10 @@ Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executa
 - Experimental native visible/hidden tab customization, via the existing settings row and long-press native tab menu. Keeps the selected tab, verifies unique exact item identities and native result, restores within the same composition; native rebuild invalidates snapshot. Session-only, no reordering yet.
 - Experimental FeedPostAsImage action on the existing plain post text context menu. Renders only a complete visible exact native cell with bounded image dimensions; uses explicit add-only Photos authorization. Does not render off-screen content or override protected display. Multi-cell/long post composition remains unfinished.
 - Experimental HideWidgets for exact TopContentWidgetCell in the verified Services showcase collection only. Preserves native data and restores leased visibility before reuse/layout or on disable. Other widget types and gap-free layout remain unfinished.
+- Experimental DisableTracking: opt-out of exact post-text selection/copy analytics only. No global request interception or account/security changes. Session-only, all other tracking routes remain unverified.
 - Local diagnostic screen. No telemetry.
 
-Inventory: 122 preliminary positions (52 planned, 55 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
+Inventory: 122 preliminary positions (51 planned, 56 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
 
 ## Validation
 `sh test-core.sh`: portable C tests (ASan/UBSan).
