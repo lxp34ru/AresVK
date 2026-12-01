@@ -80,3 +80,5 @@ EcoGraffitiesDesc says compress graffiti for fast sending, useful for sticker im
 
 ## FeedDownload / DownloadImage / CopyLink
 The original strings describe media download and a «Скачать фото» action; the initial adapter saves an already-loaded editable photo only, not the original network file or all media. The reference label «Ссылка» is reused for a manual input fallback of «Перейти по ссылке» when the clipboard is invalid; exact original field placement was not established. No new settings categories or independent switches.
+
+DownloadAllImages uses the original catalog label «Скачать все фото» within FeedDownload. Current partial scope is the confirmed visible native cell only, not a whole arbitrary publication. No separate settings switch.

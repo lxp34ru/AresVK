@@ -1,5 +1,5 @@
 # Development checkpoint
-Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 65 partial, 42 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
+Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 66 partial, 41 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
 
 Latest source work: scoped plain-post copy, main-tab redesign getter, Services assistant icon update; fix ARC init-family trampoline, stale profile-menu identity, runtime method lookup and wrong-host startup guard. Added isolated iOS simulator fixture and CI stage, plus persisted initial tab and message badge prototypes. Portable C tests ran locally with ASan/UBSan on eight exact Git-blob-verified files; all passed. No real host device test has been performed. Do not claim a green build until checking the workflow for the actual current HEAD.
 
@@ -44,3 +44,5 @@ CI 46752036569 at f7e67ad completed successfully for combined language/audio/gra
 Expanded initial FeedDownload/DownloadImage to the original native photo URL if present, with bounded ephemeral transfer, current identity revalidation, Photos file import, cancellation/background cleanup and portable ImageIO tests. Existing image fallback explicitly states lower-resolution possibility. Current HEAD CI required; no new inventory status.
 
 CI 46758078680: core, local (including real PNG validation), inventory and preflight all passed; ARM64 compile found five Objective-C message syntax errors in new photo transfer, fixed along with explicit CGBitmapInfo cast. New CI must verify the combined source.
+
+Added DownloadAllImages same-cell batch originals. Shared transfer now handles single and sequential group transfers, with unique HTTPS URLs, per-file and aggregate limits, all-file validation before one Photos transaction, explicit count and cancellation on disable. Unknown views/other cells not assumed. Current head needs CI verification and actual host validation.

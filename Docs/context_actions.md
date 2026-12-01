@@ -32,3 +32,5 @@ TranslateText now has a partial FeedTranslate context action for visible plain p
 DownloadImage now has a narrow FeedDownload action saving the current verified loaded editable photo; DownloadAllImages remains planned. CopyLink now provides the reference link-field label in a manual input fallback for the existing clipboard route. Neither is a duplicate switch.
 
 The DownloadImage action now prefers the exact already-authorized originalVariant.src when available. It downloads only a verified direct HTTPS still image (JPEG/PNG/HEIC, 32 MiB/40 MP), validates actual format with ImageIO, and saves through Photos. If no original URL is exposed, the existing loaded-image fallback explicitly reports that limitation. Batch photos remain planned.
+
+DownloadAllImages now has a partial same-cell original-photo batch path under FeedDownload. The action appears only when all recognized exact visible photo views in that cell have unique eligible original URLs (2–10). Confirmation discloses cell scope; all files must validate before one Photos transaction. Other cells/album routes remain unverified.

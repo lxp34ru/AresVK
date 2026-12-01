@@ -7,6 +7,10 @@
 @property(nonatomic,weak) UIViewController *presenter;
 @property(nonatomic,weak) UIAlertController *progress;
 @property(nonatomic,strong) NSURL *source;
+@property(nonatomic,copy) NSArray<NSURL *> *sources;
+@property(nonatomic,strong) NSMutableArray<NSURL *> *validatedFiles;
+@property(nonatomic) NSUInteger nextIndex;
+@property(nonatomic) unsigned long long accumulatedBytes;
 @property(nonatomic,strong) NSURL *directory,*file;
 @property(nonatomic,copy) NSString *mime,*failure;
 @property(nonatomic,strong) NSURLSession *session;
@@ -17,6 +21,7 @@
 @property(nonatomic) BOOL finished,writing;
 @property(nonatomic) NSTimeInterval lastProgress;
 - (void)start;
+- (void)beginNext;
 - (void)finish:(NSString *)message;
 @end
 static AresPhotoTransfer *active;
@@ -30,7 +35,7 @@ static AresPhotoTransfer *active;
     [self.session invalidateAndCancel];self.session=nil;self.task=nil;
     if(self.backgroundObserver){[NSNotificationCenter.defaultCenter removeObserver:self.backgroundObserver];self.backgroundObserver=nil;}
     if(self.directory)[NSFileManager.defaultManager removeItemAtURL:self.directory error:nil];
-    self.directory=nil;self.file=nil;self.source=nil;self.eligible=nil;
+    self.directory=nil;self.file=nil;self.source=nil;self.sources=nil;self.validatedFiles=nil;self.eligible=nil;
     void (^done)(NSString *)=self.completion;self.completion=nil;
     UIAlertController *a=self.progress;self.progress=nil;
     // Keep ownership through dismissal so a new session cannot race the old alert.
@@ -48,17 +53,23 @@ static AresPhotoTransfer *active;
         AresPhotoTransfer *s=weak;if(s && !s.writing)[s finish:@"Загрузка отменена."];
     }]];
     self.progress=a;
+    [self.presenter presentViewController:a animated:YES completion:^{[self beginNext];}];
+}
+- (void)beginNext{
+    if(self.finished)return;
+    if(self.nextIndex>=self.sources.count || !self.eligible || !self.eligible() ||
+       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){
+        [self finish:@"Фото изменилось. Повторите сохранение."];return;
+    }
+    self.source=self.sources[self.nextIndex];self.failure=nil;self.file=nil;self.mime=nil;self.lastProgress=0;
+    self.progress.message=[NSString stringWithFormat:@"Загрузка фото %lu из %lu…",(unsigned long)self.nextIndex+1,(unsigned long)self.sources.count];
     NSURLSessionConfiguration *cfg=NSURLSessionConfiguration.ephemeralSessionConfiguration;
     cfg.HTTPCookieStorage=nil;cfg.HTTPShouldSetCookies=NO;cfg.URLCredentialStorage=nil;cfg.URLCache=nil;
     cfg.requestCachePolicy=NSURLRequestReloadIgnoringLocalCacheData;cfg.timeoutIntervalForRequest=30;cfg.timeoutIntervalForResource=120;
     self.session=[NSURLSession sessionWithConfiguration:cfg delegate:self delegateQueue:NSOperationQueue.mainQueue];
     NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:self.source];request.HTTPMethod=@"GET";request.HTTPShouldHandleCookies=NO;
     self.task=[self.session downloadTaskWithRequest:request];
-    [self.presenter presentViewController:a animated:YES completion:^{
-        if(self.finished)return;
-        if(!self.eligible || !self.eligible() || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){[self finish:@"Фото изменилось. Повторите сохранение."];return;}
-        [self.task resume];
-    }];
+    [self.task resume];
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request completionHandler:(void (^)(NSURLRequest *))completionHandler{
     if(!self.finished && task==self.task)self.failure=@"Перенаправление оригинального файла не поддерживается.";
@@ -71,33 +82,37 @@ static AresPhotoTransfer *active;
 }
 - (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)task didWriteData:(int64_t)delta totalBytesWritten:(int64_t)total totalBytesExpectedToWrite:(int64_t)expected{
     if(self.finished || task!=self.task)return;
-    if(total<0 || (uint64_t)total>AresPhotoFileLimit() || (expected>0 && (uint64_t)expected>AresPhotoFileLimit()) ||
+    if(total<0 || (total>0 && !AresPhotoBatchCanAppend(self.accumulatedBytes,(uint64_t)total)) ||
+       (expected>0 && !AresPhotoBatchCanAppend(self.accumulatedBytes,(uint64_t)expected)) ||
        !AresPhotoResponseAllowed((NSHTTPURLResponse *)task.response,self.source)){
         self.failure=@"Источник не предоставил поддерживаемый оригинальный файл до 32 МБ.";[task cancel];return;
     }
     NSTimeInterval now=NSProcessInfo.processInfo.systemUptime;
     if(self.lastProgress && now-self.lastProgress<0.25 && !(expected>0 && total>=expected))return;
     self.lastProgress=now;
-    self.progress.message=expected>0?[NSString stringWithFormat:@"Загрузка оригинала: %d%%",(int)MIN(100.0,100.0*total/(double)expected)]:[NSString stringWithFormat:@"Загружено %.1f МБ",total/(1024.0*1024.0)];
+    NSString *detail=expected>0?[NSString stringWithFormat:@"%d%%",(int)MIN(100.0,100.0*total/(double)expected)]:[NSString stringWithFormat:@"%.1f МБ",total/(1024.0*1024.0)];
+    self.progress.message=[NSString stringWithFormat:@"Фото %lu из %lu: %@",(unsigned long)self.nextIndex+1,(unsigned long)self.sources.count,detail];
 }
 - (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)task didFinishDownloadingToURL:(NSURL *)location{
     if(self.finished || task!=self.task || self.failure)return;
     NSHTTPURLResponse *r=(NSHTTPURLResponse *)task.response;
     if(!AresPhotoResponseAllowed(r,self.source)){self.failure=@"Получен неподдерживаемый ответ сервера.";return;}
     NSNumber *size=nil,*regular=nil,*link=nil;
-    if(![location getResourceValue:&size forKey:NSURLFileSizeKey error:nil] || !size.unsignedLongLongValue || size.unsignedLongLongValue>AresPhotoFileLimit() ||
+    if(![location getResourceValue:&size forKey:NSURLFileSizeKey error:nil] || !AresPhotoBatchCanAppend(self.accumulatedBytes,size.unsignedLongLongValue) ||
        ![location getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil] || !regular.boolValue ||
        ![location getResourceValue:&link forKey:NSURLIsSymbolicLinkKey error:nil] || link.boolValue){
         self.failure=@"Получен недопустимый временный файл.";return;
     }
     NSString *ext=AresPhotoFileExtension(r.MIMEType);if(!ext){self.failure=@"Формат фотографии не поддерживается.";return;}
-    NSURL *directory=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[@"AresVK-photo-" stringByAppendingString:NSUUID.UUID.UUIDString]] isDirectory:YES];
     NSFileManager *fm=NSFileManager.defaultManager;
-    if(![fm createDirectoryAtURL:directory withIntermediateDirectories:NO attributes:nil error:nil]){self.failure=@"Не удалось создать временную папку.";return;}
-    self.directory=directory;
-    NSURL *file=[directory URLByAppendingPathComponent:[@"photo" stringByAppendingPathExtension:ext]];
+    if(!self.directory){
+        NSURL *directory=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[@"AresVK-photo-" stringByAppendingString:NSUUID.UUID.UUIDString]] isDirectory:YES];
+        if(![fm createDirectoryAtURL:directory withIntermediateDirectories:NO attributes:nil error:nil]){self.failure=@"Не удалось создать временную папку.";return;}
+        self.directory=directory;
+    }
+    NSURL *file=[self.directory URLByAppendingPathComponent:[[NSString stringWithFormat:@"photo-%lu",(unsigned long)self.nextIndex] stringByAppendingPathExtension:ext]];
     if(![fm moveItemAtURL:location toURL:file error:nil]){self.failure=@"Не удалось подготовить фотографию.";return;}
-    self.file=file;self.mime=r.MIMEType;
+    self.file=file;self.mime=r.MIMEType;self.accumulatedBytes+=size.unsignedLongLongValue;
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error{
     if(self.finished || task!=self.task)return;
@@ -115,23 +130,37 @@ static AresPhotoTransfer *active;
                UIApplication.sharedApplication.applicationState!=UIApplicationStateActive || !self.eligible || !self.eligible()){
                 [self finish:@"Фото или разрешение изменилось. Повторите сохранение."];return;
             }
-            self.writing=YES;self.progress.message=@"Сохранение оригинала в галерею…";
+            [self.validatedFiles addObject:file];self.nextIndex++;
+            if(self.nextIndex<self.sources.count){[self beginNext];return;}
+            NSArray<NSURL *> *files=[self.validatedFiles copy];
+            if(files.count!=self.sources.count){[self finish:@"Не удалось подготовить все фотографии."];return;}
+            self.writing=YES;self.progress.message=@"Сохранение в галерею…";
             [PHPhotoLibrary.sharedPhotoLibrary performChanges:^{
-                [PHAssetChangeRequest creationRequestForAssetFromImageAtFileURL:file];
+                for(NSURL *item in files)[PHAssetChangeRequest creationRequestForAssetFromImageAtFileURL:item];
             } completionHandler:^(BOOL success,NSError *error){
-                dispatch_async(dispatch_get_main_queue(),^{[self finish:success?@"Оригинал фотографии сохранён.":@"Не удалось сохранить оригинал фотографии."];});
+                dispatch_async(dispatch_get_main_queue(),^{
+                    NSString *message=success?[NSString stringWithFormat:@"Сохранено оригиналов: %lu.",(unsigned long)files.count]:@"Не удалось сохранить фотографии.";
+                    [self finish:message];
+                });
             }];
         });
     });
 }
 @end
 BOOL AresStartPhotoTransfer(UIViewController *presenter,NSURL *url,BOOL (^eligible)(void),void (^completion)(NSString *)){
-    if(!NSThread.isMainThread || active || !AresVerifiedHost() || !AresProfileImageURL(url) || !eligible || !eligible() || !completion ||
+    if(!url)return NO;
+    return AresStartPhotoBatchTransfer(presenter,@[url],eligible,completion);
+}
+BOOL AresStartPhotoBatchTransfer(UIViewController *presenter,NSArray<NSURL *> *urls,BOOL (^eligible)(void),void (^completion)(NSString *)){
+    if(!NSThread.isMainThread || active || !AresVerifiedHost() || !AresPhotoBatchURLsAllowed(urls) || !eligible || !eligible() || !completion ||
        !presenter.viewIfLoaded.window || presenter.presentedViewController || presenter.isBeingDismissed || presenter.transitionCoordinator ||
        UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return NO;
     NSNumber *capacity=nil;NSURL *root=[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];
     if([root getResourceValue:&capacity forKey:NSURLVolumeAvailableCapacityKey error:nil] && capacity &&
-       capacity.unsignedLongLongValue<2*AresPhotoFileLimit())return NO;
-    AresPhotoTransfer *s=[AresPhotoTransfer new];s.presenter=presenter;s.source=url;s.eligible=eligible;s.completion=completion;
+       capacity.unsignedLongLongValue<(urls.count==1?2*AresPhotoFileLimit():AresPhotoBatchByteLimit()+AresPhotoFileLimit()))return NO;
+    AresPhotoTransfer *s=[AresPhotoTransfer new];s.presenter=presenter;s.sources=[urls copy];s.validatedFiles=[NSMutableArray array];s.eligible=eligible;s.completion=completion;
     active=s;[s start];return YES;
+}
+void AresCancelPhotoTransfer(void){
+    if(NSThread.isMainThread && active && !active.writing)[active finish:@"Загрузка отменена."];
 }

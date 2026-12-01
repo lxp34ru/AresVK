@@ -50,3 +50,19 @@ BOOL AresPhotoFileValid(NSURL *url,NSString *mime){
     }
     CFRelease(source);return valid;
 }
+
+NSUInteger AresPhotoBatchLimit(void){return 10;}
+unsigned long long AresPhotoBatchByteLimit(void){return 96ULL*1024*1024;}
+BOOL AresPhotoBatchURLsAllowed(NSArray *urls){
+    if(![urls isKindOfClass:NSArray.class] || !urls.count || urls.count>AresPhotoBatchLimit())return NO;
+    NSMutableSet *seen=[NSMutableSet set];
+    for(id item in urls){
+        if(![item isKindOfClass:NSURL.class] || !AresProfileImageURL(item) || [seen containsObject:item])return NO;
+        [seen addObject:item];
+    }
+    return YES;
+}
+BOOL AresPhotoBatchCanAppend(unsigned long long accumulated,unsigned long long next){
+    return next>0 && next<=AresPhotoFileLimit() && accumulated<=AresPhotoBatchByteLimit() &&
+        next<=AresPhotoBatchByteLimit()-accumulated;
+}

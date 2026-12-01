@@ -35,5 +35,21 @@ void TestPhotoPolicy(void){
     NSURL *bad=[root URLByAppendingPathComponent:@"bad.png"];assert([@"not a photo" writeToURL:bad atomically:YES encoding:NSUTF8StringEncoding error:nil]);
     assert(!AresPhotoFileValid(bad,@"image/png"));
     assert([fm removeItemAtURL:root error:nil]);
+    assert(AresPhotoBatchURLsAllowed(@[url]));
+    assert((AresPhotoBatchURLsAllowed(@[url,[NSURL URLWithString:@"https://example.test/other"]])));
+    assert((!AresPhotoBatchURLsAllowed(@[url,url])));
+    assert(!AresPhotoBatchURLsAllowed(@[]));
+    assert(!AresPhotoBatchURLsAllowed(@[@"https://example.test/photo"]));
+    assert(!AresPhotoBatchURLsAllowed(@[[NSURL URLWithString:@"http://example.test/photo"]]));
+    NSMutableArray *many=[NSMutableArray array];
+    for(NSUInteger i=0;i<11;i++)[many addObject:[NSURL URLWithString:[NSString stringWithFormat:@"https://example.test/%lu",(unsigned long)i]]];
+    assert(!AresPhotoBatchURLsAllowed(many));[many removeLastObject];assert(AresPhotoBatchURLsAllowed(many));
+    assert(AresPhotoBatchCanAppend(0,AresPhotoFileLimit()));
+    assert(AresPhotoBatchCanAppend(AresPhotoBatchByteLimit()-1,1));
+    assert(!AresPhotoBatchCanAppend(AresPhotoBatchByteLimit(),1));
+    assert(!AresPhotoBatchCanAppend(0,AresPhotoFileLimit()+1));
+    assert(!AresPhotoBatchCanAppend(0,0));
+    assert(!AresPhotoBatchCanAppend(~0ULL,1));
+    puts("PASS: unique authorized photo URL list, batch count and overflow-safe aggregate byte budget");
     puts("PASS: original photo response MIME/URL/size, real PNG, invalid file, symlink and pixel bounds");
 }

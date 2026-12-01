@@ -5,4 +5,8 @@ BOOL AresPhotoResponseAllowed(NSHTTPURLResponse * _Nullable response,NSURL *sour
 BOOL AresPhotoDimensionsAllowed(unsigned long long width,unsigned long long height);
 BOOL AresPhotoFileValid(NSURL *url,NSString *mime);
 NSString * _Nullable AresPhotoFileExtension(NSString *mime);
+NSUInteger AresPhotoBatchLimit(void);
+unsigned long long AresPhotoBatchByteLimit(void);
+BOOL AresPhotoBatchURLsAllowed(NSArray * _Nullable urls);
+BOOL AresPhotoBatchCanAppend(unsigned long long accumulated,unsigned long long next);
 NS_ASSUME_NONNULL_END
