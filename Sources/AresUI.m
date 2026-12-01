@@ -29,8 +29,11 @@ static BOOL IsHostLinks(NSUInteger i){return [catalog[i].key isEqualToString:@"A
 static BOOL IsHostControls(NSUInteger i){return [catalog[i].key isEqualToString:@"NoTyping"] || [catalog[i].key isEqualToString:@"DisableSwipeToCam"] || [catalog[i].key isEqualToString:@"HidePeerBanner"];}
 static BOOL IsScreenshotPrivacy(NSUInteger i){return [catalog[i].key isEqualToString:@"NoSsDetection"];}
 static BOOL IsBackgroundSupport(NSUInteger i){return [catalog[i].key isEqualToString:@"BackgroundSupport"];}
-static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i)||IsCallButton(i)||IsStoryVisibility(i)||IsMusicDownload(i)||IsMusicButton(i)||IsHostLinks(i)||IsHostControls(i)||IsScreenshotPrivacy(i)||IsBackgroundSupport(i);}
+static BOOL IsAutoCache(NSUInteger i){return [catalog[i].key isEqualToString:@"AutoClearCache"];}
+static BOOL IsClearCache(NSUInteger i){return [catalog[i].key isEqualToString:@"ClearCache"];}
+static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i)||IsCallButton(i)||IsStoryVisibility(i)||IsMusicDownload(i)||IsMusicButton(i)||IsHostLinks(i)||IsHostControls(i)||IsScreenshotPrivacy(i)||IsBackgroundSupport(i)||IsAutoCache(i);}
 static NSString *PartialScope(NSUInteger i){
+    if(IsAutoCache(i) || IsClearCache(i))return @"Общий сетевой кеш · тест";
     if(IsBackgroundSupport(i))return @"Фоновое время iOS для музыки · тест";
     if(IsScreenshotPrivacy(i))return @"Защита чата без подписки на снимки · тест";
     if(IsHostControls(i))return [catalog[i].key isEqualToString:@"NoTyping"]?@"Отправка статуса набора · тест":[catalog[i].key isEqualToString:@"DisableSwipeToCam"]?@"Только жест камеры · тест":@"Промобаннер сообщений · тест";
@@ -51,9 +54,9 @@ static BOOL IsContextEntry(NSUInteger i){
 #include "AresContextEntries.inc"
     ]];});return [keys containsObject:catalog[i].key];
 }
-static AresStatus Status(NSUInteger i){return IsBackgroundSupport(i)?AresBackgroundSupportStatus():IsMusicButton(i)?AresMusicButtonStatus():IsScreenshotPrivacy(i)?AresScreenshotPrivacyStatus():IsHostControls(i)?AresHostControlsStatus(catalog[i].key):IsHostLinks(i)?AresHostLinksStatus(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadStatus():IsStoryVisibility(i)?AresStoryVisibilityStatus(catalog[i].key):IsCallButton(i)?AresCallButtonStatus(VideoButton(i)):IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureStatus():catalog[i].status;}
-static BOOL Enabled(NSUInteger i){return IsBackgroundSupport(i)?AresBackgroundSupportEnabled():IsMusicButton(i)?AresMusicButtonEnabled():IsScreenshotPrivacy(i)?AresScreenshotPrivacyEnabled():IsHostControls(i)?AresHostControlsEnabled(catalog[i].key):IsHostLinks(i)?AresHostLinksEnabled(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadEnabled():IsStoryVisibility(i)?AresStoryVisibilityEnabled(catalog[i].key):IsCallButton(i)?AresCallButtonEnabled(VideoButton(i)):IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureEnabled():NO;}
-static AresState Request(NSUInteger i,BOOL on){return IsBackgroundSupport(i)?AresRequestBackgroundSupport(on):IsMusicButton(i)?AresRequestMusicButton(on):IsScreenshotPrivacy(i)?AresRequestScreenshotPrivacy(on):IsHostControls(i)?AresRequestHostControls(catalog[i].key,on):IsHostLinks(i)?AresRequestHostLinks(catalog[i].key,on):IsMusicDownload(i)?AresRequestMusicDownload(on):IsStoryVisibility(i)?AresRequestStoryVisibility(catalog[i].key,on):IsCallButton(i)?AresRequestCallButton(VideoButton(i),on):IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):IsPlayerGesture(i)?AresRequestPlayerGesture(on):AresRequest(Status(i),on);}
+static AresStatus Status(NSUInteger i){return (IsAutoCache(i)||IsClearCache(i))?AresHostCacheStatus():IsBackgroundSupport(i)?AresBackgroundSupportStatus():IsMusicButton(i)?AresMusicButtonStatus():IsScreenshotPrivacy(i)?AresScreenshotPrivacyStatus():IsHostControls(i)?AresHostControlsStatus(catalog[i].key):IsHostLinks(i)?AresHostLinksStatus(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadStatus():IsStoryVisibility(i)?AresStoryVisibilityStatus(catalog[i].key):IsCallButton(i)?AresCallButtonStatus(VideoButton(i)):IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureStatus():catalog[i].status;}
+static BOOL Enabled(NSUInteger i){return IsAutoCache(i)?AresAutoCacheEnabled():IsBackgroundSupport(i)?AresBackgroundSupportEnabled():IsMusicButton(i)?AresMusicButtonEnabled():IsScreenshotPrivacy(i)?AresScreenshotPrivacyEnabled():IsHostControls(i)?AresHostControlsEnabled(catalog[i].key):IsHostLinks(i)?AresHostLinksEnabled(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadEnabled():IsStoryVisibility(i)?AresStoryVisibilityEnabled(catalog[i].key):IsCallButton(i)?AresCallButtonEnabled(VideoButton(i)):IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureEnabled():NO;}
+static AresState Request(NSUInteger i,BOOL on){return IsAutoCache(i)?AresRequestAutoCache(on):IsBackgroundSupport(i)?AresRequestBackgroundSupport(on):IsMusicButton(i)?AresRequestMusicButton(on):IsScreenshotPrivacy(i)?AresRequestScreenshotPrivacy(on):IsHostControls(i)?AresRequestHostControls(catalog[i].key,on):IsHostLinks(i)?AresRequestHostLinks(catalog[i].key,on):IsMusicDownload(i)?AresRequestMusicDownload(on):IsStoryVisibility(i)?AresRequestStoryVisibility(catalog[i].key,on):IsCallButton(i)?AresRequestCallButton(VideoButton(i),on):IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):IsPlayerGesture(i)?AresRequestPlayerGesture(on):AresRequest(Status(i),on);}
 @interface AresPanel : UITableViewController <UIDocumentPickerDelegate>
 @property(nonatomic,strong) NSArray<NSString *> *groups;
 @property(nonatomic,strong) NSArray<NSArray<NSNumber *> *> *rows;
@@ -164,10 +167,30 @@ static AresState Request(NSUInteger i,BOOL on){return IsBackgroundSupport(i)?Are
     if(Status(i)!=ARES_READY){ [self alert:@"Не удалось включить" text:Reason(Status(i))]; return; }
     if([catalog[i].key isEqualToString:@"LocalDiagnostics"]) {
         [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.4\nВК: %@ (%@)\nЦелевая сборка: %@\nUUID: %@\nВход: %@\nАудиозвонки: %@\nВидеозвонки: %@\nПромобаннер: %@\nИстории «Интересное»: %@\nПауза двумя пальцами: %@\nСкрытие аудиокнопки: %@\nСкрытие видеокнопки: %@\nБаннер историй: %@\nСоздание историй: %@\nЗагрузка музыки: %@\nСтатус набора: %@\nЖест камеры: %@\nБаннер сообщений: %@\nУведомления о скриншоте: %@\nКнопка загрузки музыки: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",AresHostUUID(),Reason(AresSettingsEntryStatus()),Reason(AresCallStatusForVideo(NO)),Reason(AresCallStatusForVideo(YES)),Reason(AresVisibilityStatus(@"HideChatBanner")),Reason(AresVisibilityStatus(@"NoDiscoverStories")),Reason(AresPlayerGestureStatus()),Reason(AresCallButtonStatus(NO)),Reason(AresCallButtonStatus(YES)),Reason(AresStoryVisibilityStatus(@"FeedNoStoryBanner")),Reason(AresStoryVisibilityStatus(@"NoCreateStory")),Reason(AresMusicDownloadStatus()),Reason(AresHostControlsStatus(@"NoTyping")),Reason(AresHostControlsStatus(@"DisableSwipeToCam")),Reason(AresHostControlsStatus(@"HidePeerBanner")),Reason(AresScreenshotPrivacyStatus()),Reason(AresMusicButtonStatus())]];
-    } else if([catalog[i].key isEqualToString:@"ExportPreferences"]) [self exportPreferences];
+    } else if(IsClearCache(i)) [self confirmClearCache];
+    else if([catalog[i].key isEqualToString:@"ExportPreferences"]) [self exportPreferences];
     else if([catalog[i].key isEqualToString:@"ImportPreferences"]) [self importPreferences];
     else if([catalog[i].key isEqualToString:@"ResetSettings"]) [self confirmReset];
     else if([catalog[i].key isEqualToString:@"OpenInAppSafari"]) [self openWebLink];
+}
+- (void)showCacheResult:(NSString *)message attempts:(NSUInteger)attempts {
+    if(!self.viewIfLoaded.window)return;
+    if(self.presentedViewController || self.transitionCoordinator){
+        if(attempts)dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self showCacheResult:message attempts:attempts-1];});
+        return;
+    }
+    [self alert:@"Очистка кеша" text:message];
+}
+- (void)confirmClearCache {
+    if(self.presentedViewController)return;
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Очистить сетевой кеш?" message:@"Будет очищён только общий сетевой кеш. Некоторые данные придётся загрузить заново. Сохранённые файлы и настройки не удаляются." preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Отмена" style:UIAlertActionStyleCancel handler:nil]];
+    __weak AresPanel *weak=self;
+    [a addAction:[UIAlertAction actionWithTitle:@"Очистить" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action){
+        BOOL started=AresClearHostResponseCache(^(NSString *message){[weak showCacheResult:message attempts:15];});
+        if(!started)[weak showCacheResult:@"Очистка уже выполняется или недоступна." attempts:15];
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
 }
 - (void)confirmReset {
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Сбросить настройки AresVK?" message:@"Настройки ВК и данные аккаунта не изменятся." preferredStyle:UIAlertControllerStyleAlert];
@@ -298,6 +321,7 @@ __attribute__((constructor)) static void AresStart(void) {
         [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){[entry attach];}];
         [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeKeyNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){[entry attach];}];
         AresInstallSettingsEntry(^(UIViewController *p){AresOpenPanel(p);});
+        AresRunAutoCacheAtLaunch();
         AresRestoreAutoClipboardCheck();
         [entry attach];
     });

@@ -37,3 +37,6 @@ A native chat-scoped protectWithoutNotificationsWithView: route has been introdu
 The opt-in launch check is implemented with UIPasteboard pattern detection, then an explicit confirmation before reading a VK link. No automatic navigation or silent clipboard content reads. The on/off preference persists outside the schema-1 settings export; reset disables it. This is a deliberate privacy-preserving difference from older clipboard implementations; native host behavior is still device-unverified.
 
 Backlog classification records user-requested scope, not feasibility, authorization or working implementation. All four entries must be evaluated against the reference behavior; unverified prototypes must not be described as finished.
+
+## ClearCache / AutoClearCache
+The manual and launch-time controls follow the original labels and location. The current partial adapter clears only the standard shared NSURLCache; it does not claim OrwellVK's complete cache scope. Host-specific cache APIs have not been verified. No recursive deletion of the host sandbox or saved media. AutoClearCache defaults off and persists separately from schema-1 export; reset disables it.

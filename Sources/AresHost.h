@@ -38,5 +38,10 @@ void AresRestoreAutoClipboardCheck(void);
 AresStatus AresBackgroundSupportStatus(void);
 BOOL AresBackgroundSupportEnabled(void);
 AresState AresRequestBackgroundSupport(BOOL enable);
+AresStatus AresHostCacheStatus(void);
+BOOL AresAutoCacheEnabled(void);
+AresState AresRequestAutoCache(BOOL enable);
+BOOL AresClearHostResponseCache(void (^ _Nullable completion)(NSString *message));
+void AresRunAutoCacheAtLaunch(void);
 void AresResetHostFeatures(void);
 NS_ASSUME_NONNULL_END

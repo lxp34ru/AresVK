@@ -182,5 +182,5 @@ void AresResetHostFeatures(void){
     AresRequestStoryVisibility(@"FeedNoStoryBanner",NO);AresRequestStoryVisibility(@"NoCreateStory",NO);AresRequestMusicDownload(NO);
     AresRequestHostLinks(@"AddCbAction",NO);AresRequestHostLinks(@"SafariRedirect",NO);AresRequestHostLinks(@"AutoCheckCb",NO);
     AresRequestHostControls(@"NoTyping",NO);AresRequestHostControls(@"DisableSwipeToCam",NO);AresRequestHostControls(@"HidePeerBanner",NO);
-    AresRequestScreenshotPrivacy(NO);AresRequestBackgroundSupport(NO);
+    AresRequestScreenshotPrivacy(NO);AresRequestBackgroundSupport(NO);AresRequestAutoCache(NO);
 }

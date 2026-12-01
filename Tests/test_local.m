@@ -3,6 +3,7 @@
 #import "AresLinks.h"
 #import "AresCategories.h"
 #import "AresDirectAudioPolicy.h"
+#import "AresCache.h"
 #include <assert.h>
 void TestAudioExport(void);
 static NSData *J(NSString *s){return [s dataUsingEncoding:NSUTF8StringEncoding];}
@@ -29,6 +30,23 @@ int main(void){@autoreleasepool{
     for(NSString *c in AresCategories())for(NSString *g in AresSections(c)){assert(![groups containsObject:g]);[groups addObject:g];assert([AresCategoryForGroup(g) isEqual:c]);}
     assert(groups.count==10);assert(!AresCategoryForGroup(@"unknown"));
     puts("PASS: five categories, ten unique subgroups, no orphan group");
+    assert(!AresAutoCachePreference(ud));AresSetAutoCachePreference(ud,YES);
+    assert(AresAutoCachePreference(ud));AresSetAutoCachePreference(ud,NO);
+    assert(!AresAutoCachePreference(ud));
+    [ud setObject:@"YES" forKey:@"AresVK.AutoClearCache.optin.v1"];assert(!AresAutoCachePreference(ud));
+    assert([[ud objectForKey:@"host.test"] isEqual:@"host-value"]);
+    NSURLCache *cache=[[NSURLCache alloc] initWithMemoryCapacity:1024*1024 diskCapacity:0 directoryURL:nil];
+    NSURLCache *other=[[NSURLCache alloc] initWithMemoryCapacity:1024*1024 diskCapacity:0 directoryURL:nil];
+    NSURL *cacheURL=[NSURL URLWithString:@"https://cache.example.test/item"];
+    NSURLRequest *request=[NSURLRequest requestWithURL:cacheURL];
+    NSHTTPURLResponse *response=[[NSHTTPURLResponse alloc] initWithURL:cacheURL statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Cache-Control":@"max-age=3600",@"Content-Type":@"text/plain"}];
+    NSCachedURLResponse *stored=[[NSCachedURLResponse alloc] initWithResponse:response data:J(@"test") userInfo:nil storagePolicy:NSURLCacheStorageAllowedInMemoryOnly];
+    [cache storeCachedResponse:stored forRequest:request];[other storeCachedResponse:stored forRequest:request];
+    assert([cache cachedResponseForRequest:request]);assert([other cachedResponseForRequest:request]);
+    AresCacheResult result=AresClearResponseCache(cache);
+    assert(![cache cachedResponseForRequest:request]);assert([other cachedResponseForRequest:request]);
+    assert(result.memoryAfter<=result.memoryBefore);
+    puts("PASS: explicit cache clearing, cache isolation and strict opt-in preference");
     [ud removePersistentDomainForName:suite];
     puts("PASS: preferences schema, rejection, roundtrip, reset isolation, URL validation");
     for(NSString *s in @[@"https://example.test/a",@"http://example.test/a?q=1",@"https://notvk.com/"])assert(AresExternalWebURL(s));
