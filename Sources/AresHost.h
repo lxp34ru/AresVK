@@ -31,5 +31,6 @@ AresState AresRequestHostControls(NSString *key,BOOL enable);
 AresStatus AresScreenshotPrivacyStatus(void);
 BOOL AresScreenshotPrivacyEnabled(void);
 AresState AresRequestScreenshotPrivacy(BOOL enable);
+void AresRestoreAutoClipboardCheck(void);
 void AresResetHostFeatures(void);
 NS_ASSUME_NONNULL_END

@@ -24,7 +24,7 @@ static BOOL IsCallButton(NSUInteger i){return [catalog[i].key isEqualToString:@"
 static BOOL VideoButton(NSUInteger i){return [catalog[i].key isEqualToString:@"NoVideoCallButton"];}
 static BOOL IsStoryVisibility(NSUInteger i){return [catalog[i].key isEqualToString:@"FeedNoStoryBanner"] || [catalog[i].key isEqualToString:@"NoCreateStory"];}
 static BOOL IsMusicDownload(NSUInteger i){return [catalog[i].key isEqualToString:@"MusicDownload"];}
-static BOOL IsHostLinks(NSUInteger i){return [catalog[i].key isEqualToString:@"AddCbAction"] || [catalog[i].key isEqualToString:@"SafariRedirect"];}
+static BOOL IsHostLinks(NSUInteger i){return [catalog[i].key isEqualToString:@"AddCbAction"] || [catalog[i].key isEqualToString:@"SafariRedirect"] || [catalog[i].key isEqualToString:@"AutoCheckCb"];}
 static BOOL IsHostControls(NSUInteger i){return [catalog[i].key isEqualToString:@"NoTyping"] || [catalog[i].key isEqualToString:@"DisableSwipeToCam"] || [catalog[i].key isEqualToString:@"HidePeerBanner"];}
 static BOOL IsScreenshotPrivacy(NSUInteger i){return [catalog[i].key isEqualToString:@"NoSsDetection"];}
 static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i)||IsCallButton(i)||IsStoryVisibility(i)||IsMusicDownload(i)||IsHostLinks(i)||IsHostControls(i)||IsScreenshotPrivacy(i);}
@@ -36,7 +36,7 @@ static NSString *PartialScope(NSUInteger i){
     if(IsCallButton(i))return @"Штатные кнопки чата · тест";
     if(IsStoryVisibility(i))return @"Видимость штатного элемента · тест";
     if(IsMusicDownload(i))return @"Прямые аудиофайлы · тест";
-    if(IsHostLinks(i))return [catalog[i].key isEqualToString:@"AddCbAction"]?@"Контекстное меню вкладок · тест":@"Системный браузер · тест";
+    if(IsHostLinks(i))return [catalog[i].key isEqualToString:@"AddCbAction"]?@"Контекстное меню вкладок · тест":[catalog[i].key isEqualToString:@"AutoCheckCb"]?@"Проверка при запуске · с подтверждением":@"Системный браузер · тест";
     if([catalog[i].key isEqualToString:@"HideChatBanner"])return @"Только промопредложения · тест";
     if([catalog[i].key isEqualToString:@"NoDiscoverStories"])return @"Видимость блока · тест";
     return nil;
@@ -293,6 +293,7 @@ __attribute__((constructor)) static void AresStart(void) {
         [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){[entry attach];}];
         [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeKeyNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){[entry attach];}];
         AresInstallSettingsEntry(^(UIViewController *p){AresOpenPanel(p);});
+        AresRestoreAutoClipboardCheck();
         [entry attach];
     });
 }

@@ -23,9 +23,9 @@ assert all(next(r for r in rows if r['id']==i)['state'] in {'planned','host_part
 print('PASS: contextual actions remain in inventory without duplicate settings switches')
 
 partial={r['id'] for r in rows if r['state']=='host_partial'}
-assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','NoDiscoverStories','PauseGesture','NoCallButton','NoVideoCallButton','FeedNoStoryBanner','NoCreateStory','MusicDownload','DownloadAudio','AddCbAction','OpenFromLink','SafariRedirect','NoTyping','DisableSwipeToCam','HidePeerBanner','NoSsDetection'}
-assert sum(r['state']=='planned' for r in rows)==86
-print('PASS: eighteen partial entries, 86 planned entries; no premature promotion to ready')
+assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','NoDiscoverStories','PauseGesture','NoCallButton','NoVideoCallButton','FeedNoStoryBanner','NoCreateStory','MusicDownload','DownloadAudio','AddCbAction','OpenFromLink','SafariRedirect','NoTyping','DisableSwipeToCam','HidePeerBanner','NoSsDetection','AutoCheckCb'}
+assert sum(r['state']=='planned' for r in rows)==85
+print('PASS: nineteen partial entries, 85 planned entries; no premature promotion to ready')
 
 assert {r['id'] for r in rows if r['state']=='local_source'}=={'ExportPreferences','ImportPreferences','OpenInAppSafari','ResetSettings','LocalDiagnostics'}
 assert {'ImportedAudios','LocalAudioExport','AudioDeleteConfirmation'}<={r['id'] for r in rows if r['state']=='excluded'}

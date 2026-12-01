@@ -3,7 +3,7 @@ index,id,group,title,state,source_key,description_key,note
 1,AddCbAction,Общие,Через меню вкладок,host_partial,AddCbAction,AddCbActionDesc,"Экспериментально: действие в существующем UIMenu вкладок VKMMainController, чтение буфера только после нажатия; открытие проверенной VK-ссылки через Universal Links. iPhone не проверен."
 2,AudCallConfirmation,Сообщения,Подтверждать аудиозвонок,host_partial,AudCallConfirmation,,"Экспериментально: прямые действия аудиозвонков в диалоге, контакте и групповом чате плюс приглашение участников. Только точный UUID, подпись метода и проверенный presenter; сеанс до перезапуска, iPhone не проверен."
 3,AudioDeleteConfirmation,Музыка,Подтверждать удаление аудиозаписи,excluded,AudioDeleteConfirmation,,"Ресурс OrwellVK содержит текст диалога подтверждения удаления, а не самостоятельный переключатель. Отдельная локальная медиатека исключена пользователем."
-4,AutoCheckCb,Общие,Проверять при запуске,planned,AutoCheckCb,AutoCheckCbDesc,Не реализовано; требуется отдельный адаптер и тест
+4,AutoCheckCb,Общие,Проверять при запуске,host_partial,AutoCheckCb,AutoCheckCbDesc,"При запуске или первом включении проверяет наличие потенциальной веб-ссылки в буфере без чтения текста. По явному подтверждению открывает только корректную VK HTTPS-ссылку через Universal Links. Настройка сохраняется, сброс удаляет её; поведение при подписанной Hvosty не проверено на iPhone."
 5,AutoClearCache,Общие,Очищать кеш при запуске,planned,AutoClearCache,,Не реализовано; требуется отдельный адаптер и тест
 6,AutoLike,Прочее,Автоматический лайк,excluded,Disclaimer,,Исключено по запросу
 7,BackgroundSupport,Медиа,Загрузка в фоне,planned,BackgroundSupport,BackgroundSupportDesc,Не реализовано; требуется отдельный адаптер и тест

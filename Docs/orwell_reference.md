@@ -32,3 +32,6 @@ Russian localization rechecked: NoMusicRestricts removes music limits except reg
 
 ## NoSsDetection implementation note
 A native chat-scoped protectWithoutNotificationsWithView: route has been introduced as a partial and device-unverified prototype. It is not proof of the full OrwellVK behavior or suppression of notifications to the other participant. Three access/entitlement entries remain restricted, not silently simulated.
+
+## AutoCheckCb interaction
+The opt-in launch check is implemented with UIPasteboard pattern detection, then an explicit confirmation before reading a VK link. No automatic navigation or silent clipboard content reads. The on/off preference persists outside the schema-1 settings export; reset disables it. This is a deliberate privacy-preserving difference from older clipboard implementations; native host behavior is still device-unverified.

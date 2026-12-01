@@ -6,13 +6,13 @@ Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executa
 - Fail-closed feature eligibility, short Russian explanations, explicit unavailable status; exact-version, own-method ABI guards for experimental host adapters.
 - Two-finger long press (1.2 s) opens native settings prototype; five category screens with subsections, contextual actions retained in the inventory rather than shown as duplicate switches, no feature search, native navigation and inherited tint; unavailable display option inside General. Exact host build UUID is now required in addition to version and build.
 - Own settings only: JSON schema 1 import/export/reset, rejects unknown keys and oversized files; no host account settings touched.
-- Manual HTTPS VK links in system Safari view; opt-in experimental tab context action (explicit clipboard read, Universal Links) and external text-link routing to the system browser; no silent clipboard reads. Device-unverified.
+- Manual HTTPS VK links in system Safari view; opt-in experimental tab context action (explicit clipboard read, Universal Links) and external text-link routing to the system browser; no silent clipboard reads. Opt-in AutoCheckCb uses iOS pasteboard pattern detection on launch and explicitly requests consent before inspecting a candidate link; the choice persists until reset. Device-unverified.
 - Experimental direct audio download from an eligible native AudioActionNestedViewController download control: long-press action, verified VKAudio direct HTTPS URL, bounded download, temporary validated copy and native Files destination picker. No standalone library, import UI, player, HLS extraction or forced availability. Device-unverified; other music routes remain planned.
 - Opt-in typing status opt-out on the verified own-text route, left camera interactive swipe suppression, non-important peer-list push promotion hiding. Device-unverified, no global event suppression.
 - Experimental chat-scoped screenshot notification subscription replacement using the host's own protectWithoutNotificationsWithView: path. Does not globally suppress captures, remains partial and unverified on device.
 - Local diagnostic screen. No telemetry.
 
-Inventory: 122 preliminary positions (86 planned, 18 partial entries, 10 excluded, 3 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
+Inventory: 122 preliminary positions (85 planned, 19 partial entries, 10 excluded, 3 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
 
 ## Validation
 `sh test-core.sh`: portable C tests (ASan/UBSan).
