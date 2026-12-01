@@ -2,6 +2,15 @@
 #import "AresVideoFilePolicy.h"
 #include <assert.h>
 #include <stdio.h>
+static BOOL Probe(NSURL *url){
+    dispatch_semaphore_t done=dispatch_semaphore_create(0);
+    __block BOOL result=NO;
+    AresProbeVideoFile(url,^(BOOL playable){
+        assert(!NSThread.isMainThread);result=playable;dispatch_semaphore_signal(done);
+    });
+    assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC))==0);
+    return result;
+}
 void TestVideoPolicy(void){
     for(unsigned flags=0;flags<16;flags++)
         assert(AresVideoExportEligible(!!(flags&1),!!(flags&2),!!(flags&4),!!(flags&8))==(flags==3));
@@ -40,6 +49,35 @@ void TestVideoPolicy(void){
     NSURL *bad=[root URLByAppendingPathComponent:@"bad.mov"];
     assert([[data subdataWithRange:NSMakeRange(0,data.length-1)] writeToURL:bad atomically:YES]);assert(!AresVideoFileStructureAllowed(bad));
     assert(!AresVideoFileStructureAllowed(root));assert(!AresVideoFileStructureAllowed(mp4));
+    // Generated 0.3-second 32x32 black H.264 sample, no account or external data.
+    // SHA256 76444251f89451ef8384e54196dea3aea3448184336bde2db1fd989e673452d3.
+    NSData *movie=[[NSData alloc] initWithBase64EncodedString:
+        @"AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAM4bW9vdgAAAGxtdmhkAAAAAAAAAAAA"
+        @"AAAAAAAD6AAAASwAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAA"
+        @"AABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAod0cmFrAAAAXHRraGQAAAADAAAA"
+        @"AAAAAAAAAAABAAAAAAAAASwAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAA"
+        @"AAAAAAAAAABAAAAAACAAAAAgAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAEsAAAIAAABAAAA"
+        @"AAH/bWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAADABVxAAAAAAALWhkbHIAAAAAAAAAAHZp"
+        @"ZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABqm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAA"
+        @"ACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAWpzdGJsAAAAvnN0c2QAAAAAAAAA"
+        @"AQAAAK5hdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAACAAIABIAAAASAAAAAAAAAABAAAAAAAA"
+        @"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGP//AAAANGF2Y0MBZAAK/+EAF2dkAAqs2UlsBEAA"
+        @"AAMAQAAABQPEiWWAAQAGaOvjyyLA/fj4AAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAEzg"
+        @"AAAFAAAAABhzdHRzAAAAAAAAAAEAAAADAAAEAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAKGN0dHMA"
+        @"AAAAAAAAAwAAAAEAAAgAAAAAAQAADAAAAAABAAAEAAAAABxzdHNjAAAAAAAAAAEAAAABAAAAAwAA"
+        @"AAEAAAAgc3RzegAAAAAAAAAAAAAAAwAAABgAAAAMAAAADAAAABRzdGNvAAAAAAAAAAEAAANoAAAA"
+        @"PXVkdGEAAAA1bWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAIaWxz"
+        @"dAAAAAhmcmVlAAAAOG1kYXQAAAAUZYiEAD///vdonwKbXmGqgNdFjv8AAAAIQZoibEN//qsAAAAI"
+        @"AZ5BeQ3/TEE="
+        options:0];
+    assert(movie.length==920);
+    NSURL *real=[root URLByAppendingPathComponent:@"generated.mp4"];
+    assert([movie writeToURL:real atomically:YES]);
+    assert(AresVideoFileStructureAllowed(real));
+    assert(Probe(real));
+    assert(!Probe(file)); // valid outer boxes but no playable video track
+    assert(!Probe(bad));assert(!Probe(link));assert(!Probe(mp4));
     assert([fm removeItemAtURL:root error:nil]);
-    puts("PASS: video export eligibility, exact HTTPS source, response status/size/MIME and bounded local container structure");
+    puts("PASS: video export eligibility, exact HTTPS source, response status/size/MIME, bounded container structure and asynchronous AVFoundation metadata probe");
 }
+

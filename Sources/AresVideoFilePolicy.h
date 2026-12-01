@@ -8,4 +8,7 @@ BOOL AresVideoResponseAllowed(NSHTTPURLResponse * _Nullable response,NSURL * _Nu
 unsigned long long AresVideoFileLimit(void);
 // Bounded container validation of a staged regular file, not playback validation.
 BOOL AresVideoFileStructureAllowed(NSURL * _Nullable url);
+// Asynchronous local AVFoundation metadata probe. Completion runs on a
+// background queue. Does not verify every decoded frame or grant export rights.
+void AresProbeVideoFile(NSURL * _Nullable url,void (^completion)(BOOL playable));
 NS_ASSUME_NONNULL_END

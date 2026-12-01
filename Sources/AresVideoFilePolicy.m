@@ -1,5 +1,7 @@
 #import "AresVideoFilePolicy.h"
 #import "AresProfilePolicy.h"
+#import <AVFoundation/AVFoundation.h>
+#include <math.h>
 #include "AresVideoBoxPolicy.h"
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -50,4 +52,32 @@ BOOL AresVideoFileStructureAllowed(NSURL *url){
     if(valid)valid=fstat(fd,&after)==0 && before.st_size==after.st_size &&
       before.st_mtimespec.tv_sec==after.st_mtimespec.tv_sec && before.st_mtimespec.tv_nsec==after.st_mtimespec.tv_nsec;
     close(fd);return valid;
+}
+
+void AresProbeVideoFile(NSURL *url,void (^completion)(BOOL)){
+    if(!completion)return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+        if(!AresVideoFileStructureAllowed(url)){completion(NO);return;}
+        AVURLAsset *asset=[AVURLAsset URLAssetWithURL:url options:@{
+            AVURLAssetPreferPreciseDurationAndTimingKey:@NO,
+            AVURLAssetAllowsCellularAccessKey:@NO
+        }];
+        NSArray<NSString *> *keys=@[@"playable",@"hasProtectedContent",@"duration",@"tracks"];
+        // The asynchronous key-loading interface is supported by the deployment
+        // target. No synchronous asset property load is performed on the UI thread.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        [asset loadValuesAsynchronouslyForKeys:keys completionHandler:^{
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+                for(NSString *key in keys)
+                    if([asset statusOfValueForKey:key error:nil]!=AVKeyValueStatusLoaded){completion(NO);return;}
+                double duration=CMTimeGetSeconds(asset.duration);
+                BOOL valid=asset.playable && !asset.hasProtectedContent &&
+                    isfinite(duration) && duration>0 && [asset tracksWithMediaType:AVMediaTypeVideo].count>0 &&
+                    AresVideoFileStructureAllowed(url);
+                completion(valid);
+            });
+        }];
+#pragma clang diagnostic pop
+    });
 }
