@@ -56,6 +56,11 @@ void TestRuntimePolicy(void){
     assert(!AresRepostCopyText(@"Скрыто",NO,NO));
     assert(!AresRepostCopyText(@42,NO,YES));
     assert(!AresRepostCopyText([[NSAttributedString alloc] initWithString:@"\uFFFC"],NO,YES));
+    assert(AresTranslatablePostText(@"Перевод",YES));
+    assert(!AresTranslatablePostText(@"Перевод",NO));
+    assert(!AresTranslatablePostText([@"" stringByPaddingToLength:12001 withString:@"x" startingAtIndex:0],YES));
+    assert(!AresTranslatablePostText(@42,YES));
+    puts("PASS: visible bounded translation source");
     puts("PASS: visible repost text and expand-fade/attachment rejection");
     puts("PASS: bounded visible post image dimensions");
     puts("PASS: own method identity, inheritance, ABI checks, visible post snapshot and stale text rejection");

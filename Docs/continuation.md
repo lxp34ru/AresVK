@@ -1,5 +1,5 @@
 # Development checkpoint
-Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 58 partial, 49 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
+Target: Hvosty 1.0.4 (29), com.hvosty.app. Reference: supplied OrwellVK 1.2 localization and binary metadata. Inventory is authoritative: 122 entries, 60 partial, 47 planned, 5 local source, 10 agreed exclusions. These are counts of entries, not independently verified working features.
 
 Latest source work: scoped plain-post copy, main-tab redesign getter, Services assistant icon update; fix ARC init-family trampoline, stale profile-menu identity, runtime method lookup and wrong-host startup guard. Added isolated iOS simulator fixture and CI stage, plus persisted initial tab and message badge prototypes. Portable C tests ran locally with ASan/UBSan on eight exact Git-blob-verified files; all passed. No real host device test has been performed. Do not claim a green build until checking the workflow for the actual current HEAD.
 
@@ -28,3 +28,5 @@ CI 46746093374 at 2b4d8a8 completed successfully, including independently linked
 Hardening: cached immutable exact host identity, added verified restriction/blur_mask/is_donut checks to original profile photo route, avoid widget hidden/unhidden churn on repeated layout; simulator tests now require two fresh process launches and exercise actual shared hook installation and restoration on test-owned class. Current HEAD CI still needs verification.
 
 CI 46747705609 at eb4819f completed successfully. Added two subordinate FeedCopy actions via confirmed native repost and legacy article views; actual CMGarnet framework metadata extracted and recorded. Both remain partial; no invented translation route. New HEAD CI pending verification.
+
+Added FeedTranslate/TranslateText partial public Apple system translation bridge for the exact existing post route. Added shared device/simulator build with Swift driver; check compiler/linker and simulator results before claiming readiness. LanguageHeader persistent preference and chat translation remain planned. Fixture checks hosting controller construction only, not actual language download/translation.

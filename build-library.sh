@@ -1,0 +1,36 @@
+#!/bin/sh
+# Common device/simulator library build, with Swift used only for Apple's
+# public Translation UI bridge. Every production source is compiled once.
+set -eu
+cd "$(dirname "$0")"
+PLATFORM=$1
+TARGET=$2
+OUTPUT=$3
+SDK=$(xcrun --sdk "$PLATFORM" --show-sdk-path)
+OUT=$(mktemp -d)
+trap 'rm -rf "$OUT"' EXIT
+mkdir -p "$(dirname "$OUTPUT")"
+for SOURCE in Sources/*.c Sources/*.m; do
+    NAME=$(basename "$SOURCE")
+    if [ "$NAME" = "$SOURCE" ]; then exit 1; fi
+    if [ "$SOURCE" != "Sources/*.c" ] && [ "$SOURCE" != "Sources/*.m" ]; then
+        case "$SOURCE" in
+            *.m) ARC=-fobjc-arc ;;
+            *) ARC= ;;
+        esac
+        xcrun --sdk "$PLATFORM" clang -target "$TARGET" -isysroot "$SDK" \
+            $ARC -Wall -Wextra -Wno-unused-parameter -ISources \
+            -c "$SOURCE" -o "$OUT/$NAME.o"
+    fi
+done
+# Swift driver supplies the target's Swift runtime search paths and links
+# Swift autolink entries rather than hard-coding toolchain-specific paths.
+xcrun --sdk "$PLATFORM" swiftc -target "$TARGET" -sdk "$SDK" \
+    -parse-as-library -emit-library -module-name AresVKTranslation \
+    Sources/AresTranslationBridge.swift "$OUT"/*.o \
+    -framework Foundation -framework UIKit -framework CoreGraphics \
+    -framework UniformTypeIdentifiers -framework SafariServices -framework AVFoundation \
+    -framework Photos -framework SwiftUI -framework Translation \
+    -Xlinker -install_name -Xlinker @rpath/AresVK.dylib \
+    -Xlinker -rpath -Xlinker /usr/lib/swift \
+    -o "$OUTPUT"

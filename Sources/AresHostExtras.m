@@ -2,6 +2,7 @@
 #import "AresHostProbe.h"
 #import "AresTextPolicy.h"
 #import "AresRuntime.h"
+#import "AresTranslationBridge.h"
 #import <Photos/Photos.h>
 #import <objc/runtime.h>
 #include <stdatomic.h>
@@ -15,7 +16,7 @@ static Route routes[]={
     {@"VKMMainController",@"isTabBarRedesignEnabled",@"B16@0:8",NULL},
     {@"SuperappMenuViewController",@"updateNavbarIconsWithIsAssistantEnabled:",@"v20@0:8B16",NULL}
 };
-static atomic_bool enabled[4],quarantined[3];
+static atomic_bool enabled[5],quarantined[3];
 static BOOL savingPost;
 static NSHashTable<UITextView *> *postViews;
 static char BindingKey,AssistantStateKey;
@@ -25,14 +26,15 @@ static int Kind(NSString *key){
     if([key isEqualToString:@"RedesignedTabs"])return 1;
     if([key isEqualToString:@"DisableMarusya"])return 2;
     if([key isEqualToString:@"FeedPostAsImage"])return 3;
+    if([key isEqualToString:@"FeedTranslate"])return 4;
     return -1;
 }
 BOOL AresHostExtrasFeature(NSString *key){return Kind(key)>=0;}
 static BOOL Exact(id obj,NSString *name){return obj && object_getClass(obj)==objc_lookUpClass(name.UTF8String);}
 static AresStatus Check(int k,Method *out){
-    if(k<0 || k>3)return ARES_UNIMPLEMENTED;
+    if(k<0 || k>4)return ARES_UNIMPLEMENTED;
     if(!NSThread.isMainThread)return ARES_INIT_FAILED;
-    int route=k==3?0:k;
+    int route=k>=3?0:k;
     if(atomic_load(&quarantined[route]))return ARES_QUARANTINED;
     Route *r=&routes[route];Method m=NULL;
     AresStatus s=AresOwnMethod(r->cls,r->sel,r->abi,route==0?UITextView.class:UIViewController.class,&m);
@@ -41,6 +43,7 @@ static AresStatus Check(int k,Method *out){
     if(route==0){
         s=AresOwnMethod(PostView,@"text",@"@16@0:8",UITextView.class,NULL);if(s!=ARES_READY)return s;
     }
+    if(k==4 && ![AresTranslationBridge respondsToSelector:@selector(controllerForText:)])return ARES_INIT_FAILED;
     if(k==3){
         s=AresOwnMethod(@"PostListTableViewCell",@"contentView",@"@16@0:8",UITableViewCell.class,NULL);
         if(s!=ARES_READY)return s;
@@ -61,7 +64,7 @@ static BOOL VisibleTextView(UITextView *view){
 }
 
 static BOOL AnyPostAction(void){
-    return AresHostExtrasEnabled(@"FeedCopy") || AresHostExtrasEnabled(@"FeedPostAsImage");
+    return AresHostExtrasEnabled(@"FeedCopy") || AresHostExtrasEnabled(@"FeedPostAsImage") || AresHostExtrasEnabled(@"FeedTranslate");
 }
 static UITableViewCell *PostCell(UITextView *view,UITableView **tableOut,NSIndexPath **indexOut){
     if(!VisibleTextView(view))return nil;
@@ -163,7 +166,8 @@ static void SavePostImage(UITextView *view,UITableViewCell *expected,NSIndexPath
     BOOL canCopy=AresHostExtrasEnabled(@"FeedCopy");
     NSIndexPath *index=nil;
     UITableViewCell *cell=AresHostExtrasEnabled(@"FeedPostAsImage")?PostCell(view,NULL,&index):nil;
-    if(!canCopy && !cell)return nil;
+    BOOL canTranslate=AresHostExtrasEnabled(@"FeedTranslate") && AresTranslatablePostText(snapshot,YES)!=nil;
+    if(!canCopy && !cell && !canTranslate)return nil;
     __weak UITextView *weak=view;
     __weak UITableViewCell *weakCell=cell;
     NSIndexPath *capturedIndex=[index copy];
@@ -173,6 +177,19 @@ static void SavePostImage(UITextView *view,UITableViewCell *expected,NSIndexPath
             UITextView *current=weak;
             if(AresHostExtrasEnabled(@"FeedCopy") && VisibleTextView(current) &&
                AresPostTextStillMatches(snapshot,current.text,current.editable,YES))UIPasteboard.generalPasteboard.string=snapshot;
+        }]];
+        if(canTranslate)[items addObject:[UIAction actionWithTitle:@"Перевести текст" image:[UIImage systemImageNamed:@"character.bubble"] identifier:@"AresVK.TranslateText" handler:^(UIAction *action){
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,350*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+                UITextView *current=weak;
+                if(!AresHostExtrasEnabled(@"FeedTranslate") || !VisibleTextView(current) ||
+                   !AresPostTextStillMatches(snapshot,current.text,current.editable,YES))return;
+                UIViewController *p=AresVisiblePresenter();
+                if(!p || p.presentedViewController || p.isBeingDismissed || p.transitionCoordinator ||
+                   ![current isDescendantOfView:p.viewIfLoaded])return;
+                NSString *text=AresTranslatablePostText(current.text,YES);
+                UIViewController *translation=text?[AresTranslationBridge controllerForText:text]:nil;
+                if(translation)[p presentViewController:translation animated:YES completion:nil];
+            });
         }]];
         if(weakCell && capturedIndex)[items addObject:[UIAction actionWithTitle:@"Сохранить как фото" image:[UIImage systemImageNamed:@"photo"] identifier:@"AresVK.FeedPostAsImage" handler:^(UIAction *action){
             // Context menu animates away before rendering. Revalidate cell and text.
@@ -214,7 +231,7 @@ static void RestoreAssistant(void){
 AresState AresRequestHostExtras(NSString *key,BOOL on){
     int k=Kind(key);if(k<0)return AresRequest(ARES_UNIMPLEMENTED,false);
     if(!NSThread.isMainThread)return AresRequest(ARES_INIT_FAILED,false);
-    int route=k==3?0:k;
+    int route=k>=3?0:k;
     if(!on){
         atomic_store(&enabled[k],false);
         if(k==0)AresSetFeedContextActions(NO);
@@ -253,5 +270,5 @@ AresState AresRequestHostExtras(NSString *key,BOOL on){
     return AresRequest(ARES_READY,true);
 }
 void AresResetHostExtras(void){
-    for(NSString *key in @[@"FeedCopy",@"RedesignedTabs",@"DisableMarusya",@"FeedPostAsImage"])AresRequestHostExtras(key,NO);
+    for(NSString *key in @[@"FeedCopy",@"RedesignedTabs",@"DisableMarusya",@"FeedPostAsImage",@"FeedTranslate"])AresRequestHostExtras(key,NO);
 }

@@ -45,15 +45,8 @@ ARCH=$(uname -m)
 APP="$OUT/AresVKFixture.app"
 mkdir -p "$APP/Frameworks"
 cp Tests/Simulator/Info.plist "$APP/Info.plist"
-# Build every production translation unit, without modifying the exact host guard.
-# Sources are controlled repository paths with no spaces.
-SOURCES=$(find Sources -maxdepth 1 \( -name '*.m' -o -name '*.c' \) -type f | LC_ALL=C sort)
-xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios17.6-simulator" -isysroot "$SDK" \
-    -dynamiclib -install_name @rpath/AresVK.dylib \
-    -fobjc-arc -Wall -Wextra -Wno-unused-parameter -ISources \
-    -framework Foundation -framework UIKit -framework CoreGraphics -framework UniformTypeIdentifiers \
-    -framework SafariServices -framework AVFoundation -framework Photos \
-    $SOURCES -o "$APP/Frameworks/AresVK.dylib"
+# Use the same library build as the device, with simulator platform target.
+sh build-library.sh iphonesimulator "$ARCH-apple-ios17.6-simulator" "$APP/Frameworks/AresVK.dylib"
 xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios17.6-simulator" -isysroot "$SDK" \
     -fobjc-arc -Wall -Wextra -Wno-unused-parameter -ISources \
     -framework Foundation -framework UIKit -framework CoreGraphics \
@@ -90,7 +83,7 @@ python3 - "$OUT/result-first.json" "$OUT/result-relaunch.json" <<'PY'
 import json,sys,uuid
 reports=[json.load(open(p)) for p in sys.argv[1:]]
 for r in reports:
-    assert r["result"]=="PASS" and len(r["tests"])==8
+    assert r["result"]=="PASS" and len(r["tests"])==9
     uuid.UUID(r["launch_id"])
 assert reports[0]["launch_id"]!=reports[1]["launch_id"]
 print(json.dumps({"result":"PASS","scope":"isolated dylib fixture; two fresh process launches","runs":reports},ensure_ascii=False,indent=2))

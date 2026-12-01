@@ -23,7 +23,7 @@ Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executa
 - Experimental DisableTracking: opt-out of exact post-text selection/copy analytics only. No global request interception or account/security changes. Session-only, all other tracking routes remain unverified.
 - Local diagnostic screen. No telemetry.
 
-Inventory: 122 preliminary positions (49 planned, 58 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
+Inventory: 122 preliminary positions (47 planned, 60 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
 
 ## Validation
 `sh test-core.sh`: portable C tests (ASan/UBSan).
@@ -37,3 +37,5 @@ Full assembled application simulator acceptance is tracked separately in Docs/si
 Additional hardening checks protected/blurred/donut original profile photo variants, caches immutable host identity for repeated probes, avoids redundant widget visibility changes, and tests shared hook installation/restoration and two distinct fixture launches. None substitutes for actual host acceptance.
 
 Experimental subordinate FeedCopy actions for visible repost text and native legacy article opening. These share the existing setting, do not add duplicate switches, and preserve native navigation/access restrictions. Exact CMGarnet TextKitLabel getter verified; expanded/truncated layouts and alternate article card types remain unverified.
+
+Experimental FeedTranslate / TranslateText: public Apple Translation presentation through a small SwiftUI hosting bridge, on the same plain post context menu. Uses explicit user action and system language selection; no external translation API is configured. Persistent target language and chat/other layouts remain unfinished. Common build-library.sh compiles Objective-C/C then links the Swift bridge using the Apple Swift driver for the appropriate device or simulator platform.

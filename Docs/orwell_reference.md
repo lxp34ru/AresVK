@@ -70,3 +70,6 @@ Rechecked original RU RemoveTrackingDesc («Запрещает запросы т
 
 ## CopyRepostsText / OpenArticle
 Original RU labels are «Скопировать текст репоста» and «Открыть статью». Implemented as subordinate actions of FeedCopy in confirmed existing views. No new setting or invented URL route; the article uses native handling, not the separate Orwell online-mode prompt. Current legacy/native layout coverage is partial.
+
+## FeedTranslate / TranslateText
+The original description explicitly specifies translating post text/descriptions by long press. Technical adaptation uses Apple's public Translation framework rather than an invented native VK post translation selector or a third-party endpoint. Existing context menu and separate FeedTranslate toggle, system language choice; the persisted LanguageHeader choice and chat route are not implemented. Reference: https://developer.apple.com/documentation/translation and https://developer.apple.com/documentation/translation/translating-text-within-your-app .

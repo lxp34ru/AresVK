@@ -8,6 +8,7 @@ on:
       - 'Tests/**'
       - 'Tools/**'
       - 'build-ios.sh'
+      - 'build-library.sh'
       - 'test-core.sh'
       - 'test-local.sh'
       - 'test-simulator.sh'

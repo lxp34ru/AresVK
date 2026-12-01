@@ -31,3 +31,8 @@ NSString *AresRepostCopyText(id value,BOOL hasExpandFade,BOOL visible){
     }
     return AresCopyablePostText(value,NO,visible);
 }
+
+NSString *AresTranslatablePostText(id value,BOOL visible){
+    NSString *text=AresCopyablePostText(value,NO,visible);
+    return text.length<=12000?text:nil;
+}

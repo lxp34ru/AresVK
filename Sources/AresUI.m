@@ -43,7 +43,7 @@ static NSString *PartialScope(NSUInteger i){
     if(IsTracking(i))return @"Аналитика выбора/копирования текста · тест";
     if(IsWidgets(i))return @"Виджеты штатного экрана Сервисов · тест";
     if(IsHostTabSetting(i))return [catalog[i].key isEqualToString:@"StartupTab"]?@"При следующем запуске · тест":[catalog[i].key isEqualToString:@"ActiveTabs"]?@"Штатные вкладки · тест":@"Текст штатного бейджа · тест";
-    if(IsHostExtras(i))return [catalog[i].key isEqualToString:@"FeedPostAsImage"]?@"Видимая запись в галерею · тест":[catalog[i].key isEqualToString:@"FeedCopy"]?@"Долгое нажатие текста · тест":[catalog[i].key isEqualToString:@"RedesignedTabs"]?@"Штатный флаг дизайна · тест":@"Кнопка помощника в «Сервисах» · тест";
+    if(IsHostExtras(i))return [catalog[i].key isEqualToString:@"FeedTranslate"]?@"Системный перевод текста · тест":[catalog[i].key isEqualToString:@"FeedPostAsImage"]?@"Видимая запись в галерею · тест":[catalog[i].key isEqualToString:@"FeedCopy"]?@"Долгое нажатие текста · тест":[catalog[i].key isEqualToString:@"RedesignedTabs"]?@"Штатный флаг дизайна · тест":@"Кнопка помощника в «Сервисах» · тест";
     if(IsHostProfile(i))return @"Контекстное меню аватара · тест";
     if(IsHostFeed(i))return @"Новые элементы ленты · тест";
     if(IsHostLists(i))return @"Видимость штатного элемента · тест";

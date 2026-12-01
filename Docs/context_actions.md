@@ -26,3 +26,5 @@ These entries remain in the full inventory. They are not independent settings sw
 | TranslateText | FeedTranslate |
 
 Partial source adapters now exist for CopyRepostsText and OpenArticle under FeedCopy. Neither is an independent switch. CopyRepostsText uses the verified TextKitLabel text getter only in the exact repost container; OpenArticle calls the existing legacy card's native tap handler. Other routes remain planned or partial according to the inventory. No device claim.
+
+TranslateText now has a partial FeedTranslate context action for visible plain post text via Apple's system translation UI. It is not a separate settings switch. Chat route and LanguageHeader preference remain planned.
