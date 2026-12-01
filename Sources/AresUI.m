@@ -6,6 +6,7 @@
 #import "AresPreferences.h"
 #import "AresLinks.h"
 #import "AresHost.h"
+#import "AresCategories.h"
 #import <SafariServices/SafariServices.h>
 
 typedef struct { __unsafe_unretained NSString *key; __unsafe_unretained NSString *group; __unsafe_unretained NSString *title; AresStatus status; } AresEntry;
@@ -17,11 +18,6 @@ static NSString *Reason(AresStatus s) { return [NSString stringWithUTF8String:Ar
 static BOOL IsCall(NSUInteger i){return [catalog[i].key isEqualToString:@"AudCallConfirmation"] || [catalog[i].key isEqualToString:@"VidCallConfirmation"];}
 static BOOL VideoCall(NSUInteger i){return [catalog[i].key isEqualToString:@"VidCallConfirmation"];}
 static AresStatus Status(NSUInteger i){return IsCall(i)?AresCallStatus():catalog[i].status;}
-static NSArray<NSString *> *GroupOrder(void){return @[@"Общие",@"Приватность",@"Интерфейс",@"Лента",@"Сообщения",@"Музыка",@"Медиа",@"Поиск",@"Профили",@"Прочее"];}
-static NSString *GroupIcon(NSString *g){
-    NSDictionary *icons=@{@"Общие":@"gearshape",@"Приватность":@"lock.shield",@"Интерфейс":@"square.grid.2x2",@"Лента":@"rectangle.stack",@"Сообщения":@"bubble.left.and.bubble.right",@"Музыка":@"music.note",@"Медиа":@"photo.on.rectangle",@"Поиск":@"magnifyingglass",@"Профили":@"person.crop.circle",@"Прочее":@"ellipsis.circle"};
-    return icons[g]?:@"folder";
-}
 @interface AresPanel : UITableViewController <UIDocumentPickerDelegate>
 @property(nonatomic,strong) NSArray<NSString *> *groups;
 @property(nonatomic,strong) NSArray<NSArray<NSNumber *> *> *rows;
@@ -32,21 +28,22 @@ static NSString *GroupIcon(NSString *g){
 @property(nonatomic,strong) AresPreferences *preferences;
 @property(nonatomic,copy) NSString *selectedGroup;
 @property(nonatomic) BOOL importingPreferences;
+@property(nonatomic) BOOL modalRoot;
+@property(nonatomic,strong) UIColor *hostTint;
 @end
 @implementation AresPanel
 - (void)viewDidLoad {
     [super viewDidLoad];self.title=self.selectedGroup?:@"AresVK";
     self.preferences=[[AresPreferences alloc] initWithDefaults:NSUserDefaults.standardUserDefaults];
-    if(!self.selectedGroup){
-        self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(closePanel)];
-        self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:@"Вид" style:UIBarButtonItemStylePlain target:self action:@selector(toggleUnavailable)];
-        self.navigationItem.largeTitleDisplayMode=UINavigationItemLargeTitleDisplayModeAlways;
-    }else self.navigationItem.largeTitleDisplayMode=UINavigationItemLargeTitleDisplayModeNever;
-    self.tableView.rowHeight=UITableViewAutomaticDimension;self.tableView.estimatedRowHeight=58;
+    if(self.hostTint)self.view.tintColor=self.hostTint;
+    self.navigationItem.largeTitleDisplayMode=UINavigationItemLargeTitleDisplayModeNever;
+    if(self.modalRoot)self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(closePanel)];
+    self.tableView.rowHeight=UITableViewAutomaticDimension;self.tableView.estimatedRowHeight=50;
     [self rebuildRows];
 }
 - (void)viewWillAppear:(BOOL)animated {[super viewWillAppear:animated];[self rebuildRows];}
 - (void)rebuildRows {
+    if(!self.selectedGroup){self.groups=AresCategories();self.rows=@[];[self.tableView reloadData];return;}
     BOOL show=[self.preferences.snapshot[@"showUnavailable"] boolValue];
     NSMutableDictionary *map=[NSMutableDictionary dictionary];
     for(NSUInteger i=0;i<catalogCount;i++){
@@ -54,42 +51,56 @@ static NSString *GroupIcon(NSString *g){
         NSString *g=catalog[i].group;if(!map[g])map[g]=[NSMutableArray array];[map[g] addObject:@(i)];
     }
     NSMutableArray *groups=[NSMutableArray array];NSMutableArray *rows=[NSMutableArray array];
-    for(NSString *g in GroupOrder()){
-        if(self.selectedGroup && ![self.selectedGroup isEqualToString:g])continue;
+    for(NSString *g in AresSections(self.selectedGroup)){
         if([map[g] count]){[groups addObject:g];[rows addObject:map[g]];}
     }
     self.groups=groups;self.rows=rows;[self.tableView reloadData];
 }
-- (void)toggleUnavailable {
-    BOOL show=![self.preferences.snapshot[@"showUnavailable"] boolValue];
-    NSData *data=[NSJSONSerialization dataWithJSONObject:@{@"schema":@1,@"showUnavailable":@(show)} options:0 error:nil];
+- (BOOL)hasViewOption {return [self.selectedGroup isEqualToString:@"Общие"];}
+- (void)changeViewOption:(UISwitch *)sw {
+    NSData *data=[NSJSONSerialization dataWithJSONObject:@{@"schema":@1,@"showUnavailable":@(sw.on)} options:0 error:nil];
     if([self.preferences applyJSONData:data error:nil])[self rebuildRows];
 }
 - (void)closePanel {if(!self.exporting)[self dismissViewControllerAnimated:YES completion:nil];}
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)t {return 1;}
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {return self.selectedGroup?(self.rows.firstObject.count):self.groups.count;}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t {return self.selectedGroup?self.groups.count+([self hasViewOption]?1:0):1;}
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
+    if(!self.selectedGroup)return self.groups.count;
+    if([self hasViewOption] && s==self.groups.count)return 1;
+    return self.rows[s].count;
+}
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
+    if(!self.selectedGroup || s>=self.groups.count || AresSections(self.selectedGroup).count==1)return nil;
+    return self.groups[s];
+}
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
-    if(!self.selectedGroup)return @"AresVK 0.3 · экспериментальная версия";
-    if([self.selectedGroup isEqualToString:@"Сообщения"])return @"Подтверждение звонков пока поддерживает только путь через приглашение участников. Настройка действует до перезапуска.";
+    if(!self.selectedGroup)return @"AresVK 0.4";
+    if([self.selectedGroup isEqualToString:@"Сообщения"] && s==self.groups.count-1)return @"Экспериментальные адаптеры звонков действуют до перезапуска приложения.";
     return nil;
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
     if(!self.selectedGroup){
         UITableViewCell *cell=[t dequeueReusableCellWithIdentifier:@"ares.group"];
         if(!cell)cell=[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"ares.group"];
-        NSString *g=self.groups[p.row];cell.textLabel.text=g;cell.textLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleBody];
-        cell.imageView.image=[UIImage systemImageNamed:GroupIcon(g)];cell.imageView.tintColor=UIColor.systemBlueColor;
-        cell.accessoryType=UITableViewCellAccessoryDisclosureIndicator;return cell;
+        cell.textLabel.text=self.groups[p.row];cell.textLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+        cell.textLabel.adjustsFontForContentSizeCategory=YES;cell.accessoryType=UITableViewCellAccessoryDisclosureIndicator;return cell;
     }
-    NSUInteger i=self.rows.firstObject[p.row].unsignedIntegerValue;
+    if([self hasViewOption] && p.section==self.groups.count){
+        UITableViewCell *cell=[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+        cell.textLabel.text=@"Показывать недоступные функции";cell.textLabel.numberOfLines=0;cell.selectionStyle=UITableViewCellSelectionStyleNone;
+        UISwitch *sw=[UISwitch new];sw.on=[self.preferences.snapshot[@"showUnavailable"] boolValue];
+        [sw addTarget:self action:@selector(changeViewOption:) forControlEvents:UIControlEventValueChanged];cell.accessoryView=sw;return cell;
+    }
+    NSUInteger i=self.rows[p.section][p.row].unsignedIntegerValue;
     UITableViewCell *cell=[t dequeueReusableCellWithIdentifier:@"ares"];
     if(!cell)cell=[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"ares"];
     AresStatus s=Status(i);cell.textLabel.text=catalog[i].title;cell.textLabel.numberOfLines=0;
-    cell.detailTextLabel.text=s==ARES_READY?(IsCall(i)?@"Через приглашение · тест":@"Открыть"):Reason(s);
-    cell.detailTextLabel.numberOfLines=0;cell.detailTextLabel.textColor=s==ARES_READY?UIColor.systemBlueColor:UIColor.secondaryLabelColor;
+    cell.textLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleBody];cell.textLabel.adjustsFontForContentSizeCategory=YES;
+    cell.detailTextLabel.text=s==ARES_READY?(IsCall(i)?@"Экспериментальная функция":nil):Reason(s);
+    cell.detailTextLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];cell.detailTextLabel.adjustsFontForContentSizeCategory=YES;
+    cell.detailTextLabel.numberOfLines=0;cell.detailTextLabel.textColor=UIColor.secondaryLabelColor;
     cell.accessoryView=nil;cell.accessoryType=UITableViewCellAccessoryNone;
     if(s==ARES_READY && !IsCall(i))cell.accessoryType=UITableViewCellAccessoryDisclosureIndicator;
-    else {UISwitch *sw=[UISwitch new];sw.on=IsCall(i)&&AresCallEnabled(VideoCall(i));sw.tag=(NSInteger)i;[sw addTarget:self action:@selector(requestSwitch:) forControlEvents:UIControlEventValueChanged];cell.accessoryView=sw;}
+    else {UISwitch *sw=[UISwitch new];sw.on=IsCall(i)&&AresCallEnabled(VideoCall(i));sw.tag=(NSInteger)i;if(self.hostTint)sw.onTintColor=self.hostTint;[sw addTarget:self action:@selector(requestSwitch:) forControlEvents:UIControlEventValueChanged];cell.accessoryView=sw;}
     return cell;
 }
 - (void)alert:(NSString *)title text:(NSString *)text {
@@ -105,15 +116,16 @@ static NSString *GroupIcon(NSString *g){
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     [t deselectRowAtIndexPath:p animated:YES];
-    if(!self.selectedGroup){AresPanel *child=[[AresPanel alloc] initWithStyle:UITableViewStyleInsetGrouped];child.selectedGroup=self.groups[p.row];[self.navigationController pushViewController:child animated:YES];return;}
-    NSUInteger i=self.rows.firstObject[p.row].unsignedIntegerValue;
+    if(!self.selectedGroup){AresPanel *child=[[AresPanel alloc] initWithStyle:UITableViewStyleInsetGrouped];child.selectedGroup=self.groups[p.row];child.hostTint=self.hostTint;[self.navigationController pushViewController:child animated:YES];return;}
+    if([self hasViewOption] && p.section==self.groups.count)return;
+    NSUInteger i=self.rows[p.section][p.row].unsignedIntegerValue;
     if(IsCall(i)){
         AresState r=AresRequestCall(VideoCall(i),!AresCallEnabled(VideoCall(i)));[self rebuildRows];
         if(r.status!=ARES_READY)[self alert:@"Не удалось включить" text:Reason(r.status)];return;
     }
     if(Status(i)!=ARES_READY){ [self alert:@"Не удалось включить" text:Reason(Status(i))]; return; }
     if([catalog[i].key isEqualToString:@"LocalDiagnostics"]) {
-        [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.3\nВК: %@ (%@)\nЦелевая сборка: %@\nВход через настройки: %@\nПриглашение звонка: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",Reason(AresSettingsEntryStatus()),Reason(AresCallStatus())]];
+        [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.4\nВК: %@ (%@)\nЦелевая сборка: %@\nUUID: %@\nВход через настройки: %@\nЗвонки: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",AresHostUUID(),Reason(AresSettingsEntryStatus()),Reason(AresCallStatus())]];
     } else if([catalog[i].key isEqualToString:@"LocalAudioExport"]) [self chooseLocalAudio];
     else if([catalog[i].key isEqualToString:@"ExportPreferences"]) [self exportPreferences];
     else if([catalog[i].key isEqualToString:@"ImportPreferences"]) [self importPreferences];
@@ -227,10 +239,18 @@ static NSString *GroupIcon(NSString *g){
 
 static void AresOpenPanel(UIViewController *p) {
     if(!p || p.presentedViewController || !p.viewIfLoaded.window)return;
-    AresPanel *panel=[[AresPanel alloc] initWithStyle:UITableViewStyleInsetGrouped];
-    UINavigationController *nav=[[UINavigationController alloc] initWithRootViewController:panel];
-    nav.navigationBar.prefersLargeTitles=YES;nav.modalPresentationStyle=UIModalPresentationPageSheet;nav.modalInPresentation=YES;
-    [p presentViewController:nav animated:YES completion:nil];
+    if([p isKindOfClass:AresPanel.class])return;
+    UINavigationController *host=p.navigationController;
+    if([p isKindOfClass:UINavigationController.class]){host=(UINavigationController *)p;p=host.topViewController;}
+    if(!p || [p isKindOfClass:AresPanel.class] || p.presentedViewController)return;
+    AresPanel *panel=[[AresPanel alloc] initWithStyle:UITableViewStyleInsetGrouped];panel.hostTint=p.view.tintColor;
+    if(host && host.topViewController==p && !host.navigationBarHidden){
+        [host pushViewController:panel animated:YES];return;
+    }
+    panel.modalRoot=YES;UINavigationController *nav=[[UINavigationController alloc] initWithRootViewController:panel];
+    nav.navigationBar.prefersLargeTitles=NO;nav.view.tintColor=panel.hostTint;
+    if(host){nav.navigationBar.standardAppearance=[host.navigationBar.standardAppearance copy];nav.navigationBar.scrollEdgeAppearance=[host.navigationBar.scrollEdgeAppearance copy];}
+    nav.modalPresentationStyle=UIModalPresentationFullScreen;[p presentViewController:nav animated:YES completion:nil];
 }
 // The fallback gesture remains available if a host settings adapter cannot attach.
 @interface AresEntryPoint : NSObject <UIGestureRecognizerDelegate>

@@ -4,3 +4,4 @@
 AresStatus AresCheckMethod(NSString *className, NSString *selectorName,
                            NSString *expectedEncoding, BOOL classMethod);
 BOOL AresVerifiedHost(void);
+NSString *AresHostUUID(void);

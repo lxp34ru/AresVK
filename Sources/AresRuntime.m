@@ -1,10 +1,22 @@
 #import "AresRuntime.h"
 #import <objc/runtime.h>
 #include <string.h>
+#include <mach-o/dyld.h>
+#include "AresImageGuard.h"
+NSString *AresHostUUID(void){
+    const struct mach_header *h=_dyld_get_image_header(0);
+    if(!h || h->magic!=MH_MAGIC_64 || h->sizeofcmds>1048576)return @"";
+    uint8_t uuid[16];
+    if(!AresReadImageUUID((const uint8_t *)h,sizeof(struct mach_header_64)+(size_t)h->sizeofcmds,uuid))return @"";
+    NSMutableString *s=[NSMutableString stringWithCapacity:32];
+    for(unsigned i=0;i<16;i++)[s appendFormat:@"%02x",(unsigned)uuid[i]];
+    return s;
+}
 BOOL AresVerifiedHost(void) {
     NSDictionary *i=NSBundle.mainBundle.infoDictionary;
     return [NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.hvosty.app"] &&
-      [i[@"CFBundleShortVersionString"] isEqual:@"1.0.4"] && [i[@"CFBundleVersion"] isEqual:@"29"];
+      [i[@"CFBundleShortVersionString"] isEqual:@"1.0.4"] && [i[@"CFBundleVersion"] isEqual:@"29"] &&
+      [AresHostUUID() isEqualToString:@"1fb9605646003aad97c14d93bdb85ebe"];
 }
 AresStatus AresCheckMethod(NSString *className, NSString *selectorName,
                            NSString *expectedEncoding, BOOL classMethod) {

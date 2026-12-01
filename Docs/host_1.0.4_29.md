@@ -11,3 +11,5 @@ Local inspection of the supplied main executable; SHA256 ac7be5ccca37347695620d6
 | ChatController | navigationItemDidUpdate | v16@0:8 | UI candidate, no hook |
 
 Exact static method metadata does not establish semantic compatibility or runtime presence. Settings screen may use custom navigation, so the button can be absent; fallback gesture remains. Call callback covers only invitation flow and may not be used by every call route. Feature is off by default, activation is explicit and session-only. No claim of device verification. No authentication, access control, network or DRM modifications.
+
+Main executable LC_UUID: 1fb9605646003aad97c14d93bdb85ebe. The source IPA and inspected executable SHA256 matched. Core 0.4 requires this UUID in addition to bundle ID and version.
