@@ -1,0 +1,66 @@
+name: AresVK iOS build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'build-ios.sh'
+      - 'test-core.sh'
+      - '.github/workflows/ios-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aresvk-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - name: Checkout own source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Official Apple toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphoneos clang --version
+      - name: Core tests
+        run: sh test-core.sh
+      - name: Build ARM64 iOS dylib
+        run: sh build-ios.sh
+      - name: Verify architecture and record build metadata
+        run: |
+          xcrun lipo -verify_arch arm64 build/AresVK.dylib
+          file build/AresVK.dylib
+          xcrun otool -hv build/AresVK.dylib
+          xcrun otool -L build/AresVK.dylib
+          (
+            cd build
+            shasum -a 256 AresVK.dylib > SHA256SUMS
+          )
+          {
+            git rev-parse HEAD
+            xcodebuild -version
+            xcrun --sdk iphoneos --show-sdk-version
+            xcrun --sdk iphoneos clang --version
+            xcrun otool -L build/AresVK.dylib
+          } > build/build-info.txt
+      - name: Upload prototype library
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AresVK-Core-0.1-arm64
+          path: |
+            build/AresVK.dylib
+            build/SHA256SUMS
+            build/build-info.txt
+          if-no-files-found: error
+          retention-days: 7
