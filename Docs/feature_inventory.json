@@ -1,0 +1,1222 @@
+[
+  {
+    "index": 0,
+    "id": "ActiveTabs",
+    "group": "Интерфейс",
+    "title": "Отображаемые вкладки",
+    "state": "planned",
+    "source_key": "ActiveTabs",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 1,
+    "id": "AddCbAction",
+    "group": "Общие",
+    "title": "Через меню вкладок",
+    "state": "planned",
+    "source_key": "AddCbAction",
+    "description_key": "AddCbActionDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 2,
+    "id": "AudCallConfirmation",
+    "group": "Сообщения",
+    "title": "Подтверждать аудиозвонок",
+    "state": "planned",
+    "source_key": "AudCallConfirmation",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 3,
+    "id": "AudioDeleteConfirmation",
+    "group": "Музыка",
+    "title": "Уверены, что хотите продолжить?",
+    "state": "planned",
+    "source_key": "AudioDeleteConfirmation",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 4,
+    "id": "AutoCheckCb",
+    "group": "Общие",
+    "title": "Проверять при запуске",
+    "state": "planned",
+    "source_key": "AutoCheckCb",
+    "description_key": "AutoCheckCbDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 5,
+    "id": "AutoClearCache",
+    "group": "Общие",
+    "title": "Очищать кеш при запуске",
+    "state": "planned",
+    "source_key": "AutoClearCache",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 6,
+    "id": "AutoLike",
+    "group": "Прочее",
+    "title": "Автоматический лайк",
+    "state": "excluded",
+    "source_key": "Disclaimer",
+    "description_key": "",
+    "note": "Исключено по запросу"
+  },
+  {
+    "index": 7,
+    "id": "BackgroundSupport",
+    "group": "Медиа",
+    "title": "Загрузка в фоне",
+    "state": "planned",
+    "source_key": "BackgroundSupport",
+    "description_key": "BackgroundSupportDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 8,
+    "id": "ClearCache",
+    "group": "Общие",
+    "title": "Очистить кеш",
+    "state": "planned",
+    "source_key": "ClearCache",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 9,
+    "id": "ClipsAudioDownload",
+    "group": "Медиа",
+    "title": "Загрузка аудио",
+    "state": "planned",
+    "source_key": "ClipsAudioDownload",
+    "description_key": "ClipsAudioDownloadDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 10,
+    "id": "ClipsDownload",
+    "group": "Медиа",
+    "title": "Загрузка клипов",
+    "state": "planned",
+    "source_key": "ClipsDownload",
+    "description_key": "ClipsDownloadDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 11,
+    "id": "CopyLink",
+    "group": "Общие",
+    "title": "Ссылка",
+    "state": "planned",
+    "source_key": "CopyLink",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 12,
+    "id": "CopyRepostsText",
+    "group": "Лента",
+    "title": "Скопировать текст репоста",
+    "state": "planned",
+    "source_key": "CopyRepostsText",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 13,
+    "id": "Developer",
+    "group": "Прочее",
+    "title": "Разработчик",
+    "state": "excluded",
+    "source_key": "Developer",
+    "description_key": "",
+    "note": "Исключено по запросу"
+  },
+  {
+    "index": 14,
+    "id": "DisableMarusya",
+    "group": "Приватность",
+    "title": "Отключить Марусю",
+    "state": "planned",
+    "source_key": "DisableMarusya",
+    "description_key": "DisableMarusyaDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 15,
+    "id": "DisableSwipeToCam",
+    "group": "Интерфейс",
+    "title": "Отключить жест влево",
+    "state": "planned",
+    "source_key": "DisableSwipeToCam",
+    "description_key": "DisableSwipeToCamDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 16,
+    "id": "DisableTracking",
+    "group": "Приватность",
+    "title": "Отключить трекинг",
+    "state": "planned",
+    "source_key": "DisableTracking",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 17,
+    "id": "DiscNoAudios",
+    "group": "Поиск",
+    "title": "Скрыть «Музыка»",
+    "state": "planned",
+    "source_key": "DiscNoAudios",
+    "description_key": "DiscNoAudiosDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 18,
+    "id": "DiscNoClips",
+    "group": "Поиск",
+    "title": "Скрыть «Клипы»",
+    "state": "planned",
+    "source_key": "DiscNoClips",
+    "description_key": "DiscNoClipsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 19,
+    "id": "DiscNoGames",
+    "group": "Поиск",
+    "title": "Скрыть «Игры»",
+    "state": "planned",
+    "source_key": "DiscNoGames",
+    "description_key": "DiscNoGamesDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 20,
+    "id": "DiscNoGoods",
+    "group": "Поиск",
+    "title": "Скрыть «Товары»",
+    "state": "planned",
+    "source_key": "DiscNoGoods",
+    "description_key": "DiscNoGoodsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 21,
+    "id": "DiscNoGroups",
+    "group": "Поиск",
+    "title": "Скрыть «Сообщества»",
+    "state": "planned",
+    "source_key": "DiscNoGroups",
+    "description_key": "DiscNoGroupsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 22,
+    "id": "DiscNoMain",
+    "group": "Поиск",
+    "title": "Скрыть «Все»",
+    "state": "planned",
+    "source_key": "DiscNoMain",
+    "description_key": "DiscNoMainDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 23,
+    "id": "DiscNoMiniApps",
+    "group": "Поиск",
+    "title": "Скрыть «Сервисы»",
+    "state": "planned",
+    "source_key": "DiscNoMiniApps",
+    "description_key": "DiscNoMiniAppsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 24,
+    "id": "DiscNoNews",
+    "group": "Поиск",
+    "title": "Скрыть «Новости»",
+    "state": "planned",
+    "source_key": "DiscNoNews",
+    "description_key": "DiscNoNewsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 25,
+    "id": "DiscNoPeople",
+    "group": "Поиск",
+    "title": "Скрыть «Люди»",
+    "state": "planned",
+    "source_key": "DiscNoPeople",
+    "description_key": "DiscNoPeopleDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 26,
+    "id": "DiscNoVideos",
+    "group": "Поиск",
+    "title": "Скрыть «Видео»",
+    "state": "planned",
+    "source_key": "DiscNoVideos",
+    "description_key": "DiscNoVideosDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 27,
+    "id": "Donate",
+    "group": "Прочее",
+    "title": "Поддержать копейкой",
+    "state": "excluded",
+    "source_key": "Donate",
+    "description_key": "",
+    "note": "Исключено по запросу"
+  },
+  {
+    "index": 28,
+    "id": "DownloadAllImages",
+    "group": "Медиа",
+    "title": "Скачать все %d фото",
+    "state": "planned",
+    "source_key": "DownloadAllImages",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 29,
+    "id": "DownloadAllStories",
+    "group": "Медиа",
+    "title": "Скачать все истории",
+    "state": "planned",
+    "source_key": "DownloadAllStories",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 30,
+    "id": "DownloadAudio",
+    "group": "Медиа",
+    "title": "Скачать аудио",
+    "state": "planned",
+    "source_key": "DownloadAudio",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 31,
+    "id": "DownloadChapter",
+    "group": "Медиа",
+    "title": "Скачать эпизод",
+    "state": "planned",
+    "source_key": "DownloadChapter",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 32,
+    "id": "DownloadClip",
+    "group": "Медиа",
+    "title": "Скачать клип",
+    "state": "planned",
+    "source_key": "DownloadClip",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 33,
+    "id": "DownloadImage",
+    "group": "Медиа",
+    "title": "Скачать фото",
+    "state": "planned",
+    "source_key": "DownloadImage",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 34,
+    "id": "DownloadStories",
+    "group": "Медиа",
+    "title": "Загрузка историй",
+    "state": "planned",
+    "source_key": "DownloadStories",
+    "description_key": "DownloadStoriesDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 35,
+    "id": "DownloadStory",
+    "group": "Медиа",
+    "title": "Скачать историю",
+    "state": "planned",
+    "source_key": "DownloadStory",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 36,
+    "id": "DownloadViaChips",
+    "group": "Музыка",
+    "title": "Кнопка загрузки в плеере",
+    "state": "planned",
+    "source_key": "DownloadViaChips",
+    "description_key": "DownloadViaChipsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 37,
+    "id": "DownloadVideo",
+    "group": "Медиа",
+    "title": "Скачать видео",
+    "state": "planned",
+    "source_key": "DownloadVideo",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 38,
+    "id": "DownloadVoice",
+    "group": "Сообщения",
+    "title": "Загрузка голосовых",
+    "state": "planned",
+    "source_key": "DownloadVoice",
+    "description_key": "DownloadVoiceDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 39,
+    "id": "EcoGraffities",
+    "group": "Сообщения",
+    "title": "Сжимать граффити",
+    "state": "planned",
+    "source_key": "EcoGraffities",
+    "description_key": "EcoGraffitiesDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 40,
+    "id": "ExportPreferences",
+    "group": "Общие",
+    "title": "Экспортировать настройки",
+    "state": "planned",
+    "source_key": "ExportPreferences",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 41,
+    "id": "FeedCopy",
+    "group": "Лента",
+    "title": "Копировать описание",
+    "state": "planned",
+    "source_key": "FeedCopy",
+    "description_key": "FeedCopyDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 42,
+    "id": "FeedDownload",
+    "group": "Лента",
+    "title": "Сохранение доступных медиафайлов",
+    "state": "planned",
+    "source_key": "FeedDownload",
+    "description_key": "FeedDownloadDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 43,
+    "id": "FeedNoClips",
+    "group": "Лента",
+    "title": "Скрыть «Клипы»",
+    "state": "planned",
+    "source_key": "FeedNoClips",
+    "description_key": "FeedNoClipsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 44,
+    "id": "FeedNoCreators",
+    "group": "Лента",
+    "title": "Скрыть «Авторы для вас»",
+    "state": "planned",
+    "source_key": "FeedNoCreators",
+    "description_key": "FeedNoCreatorsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 45,
+    "id": "FeedNoFriends",
+    "group": "Лента",
+    "title": "Скрыть «Рекомендуемые друзья»",
+    "state": "planned",
+    "source_key": "FeedNoFriends",
+    "description_key": "FeedNoFriendsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 46,
+    "id": "FeedNoMiniApps",
+    "group": "Лента",
+    "title": "Скрыть «Сервисы»",
+    "state": "planned",
+    "source_key": "FeedNoMiniApps",
+    "description_key": "FeedNoMiniAppsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 47,
+    "id": "FeedNoStoryBanner",
+    "group": "Лента",
+    "title": "Скрыть истории",
+    "state": "planned",
+    "source_key": "FeedNoStoryBanner",
+    "description_key": "FeedNoStoryBannerDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 48,
+    "id": "FeedNoVKVids",
+    "group": "Лента",
+    "title": "Скрыть «VK Видео",
+    "state": "planned",
+    "source_key": "FeedNoVKVids",
+    "description_key": "FeedNoVKVidsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 49,
+    "id": "FeedPostAsImage",
+    "group": "Лента",
+    "title": "Сохранить как фото",
+    "state": "planned",
+    "source_key": "FeedPostAsImage",
+    "description_key": "FeedPostAsImageDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 50,
+    "id": "FeedTranslate",
+    "group": "Лента",
+    "title": "Перевод постов",
+    "state": "planned",
+    "source_key": "FeedTranslate",
+    "description_key": "FeedTranslateDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 51,
+    "id": "HideChatBanner",
+    "group": "Сообщения",
+    "title": "Скрыть баннер в чатах",
+    "state": "planned",
+    "source_key": "HideChatBanner",
+    "description_key": "HideChatBannerDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 52,
+    "id": "HidePeerBanner",
+    "group": "Сообщения",
+    "title": "Скрыть баннер в сообщениях",
+    "state": "planned",
+    "source_key": "HidePeerBanner",
+    "description_key": "HidePeerBannerDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 53,
+    "id": "HideWidgets",
+    "group": "Интерфейс",
+    "title": "Скрыть виджеты",
+    "state": "planned",
+    "source_key": "HideWidgets",
+    "description_key": "HideWidgetsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 54,
+    "id": "ImportPreferences",
+    "group": "Общие",
+    "title": "Импортировать настройки",
+    "state": "planned",
+    "source_key": "ImportPreferences",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 55,
+    "id": "ImportedAudios",
+    "group": "Музыка",
+    "title": "Аудиозаписи",
+    "state": "planned",
+    "source_key": "ImportedAudios",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 56,
+    "id": "InactiveTabs",
+    "group": "Интерфейс",
+    "title": "Скрытые вкладки",
+    "state": "planned",
+    "source_key": "InactiveTabs",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 57,
+    "id": "InstantOffline",
+    "group": "Приватность",
+    "title": "Мгновенный офлайн",
+    "state": "planned",
+    "source_key": "InstantOffline",
+    "description_key": "InstantOfflineDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 58,
+    "id": "LanguageHeader",
+    "group": "Общие",
+    "title": "Язык перевода",
+    "state": "planned",
+    "source_key": "LanguageHeader",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 59,
+    "id": "MarkAsPlayed",
+    "group": "Сообщения",
+    "title": "Прослушать",
+    "state": "planned",
+    "source_key": "MarkAsPlayed",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 60,
+    "id": "MarkAsSeen",
+    "group": "Сообщения",
+    "title": "Просмотреть",
+    "state": "planned",
+    "source_key": "MarkAsSeen",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 61,
+    "id": "MarkAsViewed",
+    "group": "Сообщения",
+    "title": "Просмотреть",
+    "state": "planned",
+    "source_key": "MarkAsViewed",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 62,
+    "id": "ModifyNotch",
+    "group": "Интерфейс",
+    "title": "Модифицировать «Островок»",
+    "state": "planned",
+    "source_key": "ModifyNotch",
+    "description_key": "ModifyNotchDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 63,
+    "id": "MsgBadge",
+    "group": "Интерфейс",
+    "title": "Бейдж сообщений",
+    "state": "planned",
+    "source_key": "MsgBadge",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 64,
+    "id": "MusicDownload",
+    "group": "Музыка",
+    "title": "Сохранение доступной музыки",
+    "state": "planned",
+    "source_key": "MusicDownload",
+    "description_key": "MusicDownloadDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 65,
+    "id": "NativeProgress",
+    "group": "Медиа",
+    "title": "Прогресс-бар ВК",
+    "state": "planned",
+    "source_key": "NativeProgress",
+    "description_key": "NativeProgressDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 66,
+    "id": "NoAds",
+    "group": "Лента",
+    "title": "Отключить рекламу",
+    "state": "planned",
+    "source_key": "NoAds",
+    "description_key": "NoAdsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 67,
+    "id": "NoCallButton",
+    "group": "Сообщения",
+    "title": "Скрыть кнопку «Аудиозвонок»",
+    "state": "planned",
+    "source_key": "NoCallButton",
+    "description_key": "NoCallButtonDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 68,
+    "id": "NoCreateStory",
+    "group": "Интерфейс",
+    "title": "Скрыть кнопку «Создать»",
+    "state": "planned",
+    "source_key": "NoCreateStory",
+    "description_key": "NoCreateStoryDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 69,
+    "id": "NoDiscoverStories",
+    "group": "Интерфейс",
+    "title": "Скрыть «Интересное»",
+    "state": "planned",
+    "source_key": "NoDiscoverStories",
+    "description_key": "NoDiscoverStoriesDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 70,
+    "id": "NoDmEye",
+    "group": "Сообщения",
+    "title": "Скрыть «Глаз»",
+    "state": "planned",
+    "source_key": "NoDmEye",
+    "description_key": "NoDmEyeDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 71,
+    "id": "NoDmReceipt",
+    "group": "Приватность",
+    "title": "Анонимное чтение сообщений",
+    "state": "planned",
+    "source_key": "NoDmReceipt",
+    "description_key": "NoDmReceiptDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 72,
+    "id": "NoDocument",
+    "group": "Приватность",
+    "title": "Скрыть отправку документов",
+    "state": "planned",
+    "source_key": "NoDocument",
+    "description_key": "NoDocumentDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 73,
+    "id": "NoDonationReminder",
+    "group": "Прочее",
+    "title": "Не напоминать о донате",
+    "state": "excluded",
+    "source_key": "NoDonationReminder",
+    "description_key": "NoDonationReminderDesc",
+    "note": "Исключено по запросу"
+  },
+  {
+    "index": 74,
+    "id": "NoMusicRestricts",
+    "group": "Музыка",
+    "title": "Снять ограничения",
+    "state": "restricted",
+    "source_key": "NoMusicRestricts",
+    "description_key": "NoMusicRestrictsDesc",
+    "note": "Не переносится в виде обхода ограничений или уведомлений о приватности"
+  },
+  {
+    "index": 75,
+    "id": "NoPicture",
+    "group": "Приватность",
+    "title": "Скрыть отправку фото",
+    "state": "planned",
+    "source_key": "NoPicture",
+    "description_key": "NoPictureDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 76,
+    "id": "NoRecording",
+    "group": "Приватность",
+    "title": "Скрыть запись видео",
+    "state": "planned",
+    "source_key": "NoRecording",
+    "description_key": "NoRecordingDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 77,
+    "id": "NoSsDetection",
+    "group": "Приватность",
+    "title": "Не оповещать о скриншоте",
+    "state": "restricted",
+    "source_key": "NoSsDetection",
+    "description_key": "NoSsDetectionDesc",
+    "note": "Не переносится в виде обхода ограничений или уведомлений о приватности"
+  },
+  {
+    "index": 78,
+    "id": "NoStoriesEye",
+    "group": "Интерфейс",
+    "title": "Скрыть «Глаз»",
+    "state": "planned",
+    "source_key": "NoStoriesEye",
+    "description_key": "NoStoriesEyeDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 79,
+    "id": "NoStoriesReceipt",
+    "group": "Приватность",
+    "title": "Анонимный просмотр историй",
+    "state": "planned",
+    "source_key": "NoStoriesReceipt",
+    "description_key": "NoStoriesReceiptDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 80,
+    "id": "NoTyping",
+    "group": "Приватность",
+    "title": "Скрыть «Печатает...»",
+    "state": "planned",
+    "source_key": "NoTyping",
+    "description_key": "NoTypingDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 81,
+    "id": "NoVideo",
+    "group": "Приватность",
+    "title": "Скрыть отправку видео",
+    "state": "planned",
+    "source_key": "NoVideo",
+    "description_key": "NoVideoDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 82,
+    "id": "NoVideoCallButton",
+    "group": "Сообщения",
+    "title": "Скрыть кнопку «Видеозвонок»",
+    "state": "planned",
+    "source_key": "NoVideoCallButton",
+    "description_key": "NoVideoCallButtonDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 83,
+    "id": "NoVoice",
+    "group": "Приватность",
+    "title": "Скрыть запись аудио",
+    "state": "planned",
+    "source_key": "NoVoice",
+    "description_key": "NoVoiceDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 84,
+    "id": "NotchImage",
+    "group": "Интерфейс",
+    "title": "Иконка островка",
+    "state": "planned",
+    "source_key": "NotchImage",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 85,
+    "id": "NotchText",
+    "group": "Интерфейс",
+    "title": "Текст островка",
+    "state": "planned",
+    "source_key": "NotchText",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 86,
+    "id": "NotifyUpdates",
+    "group": "Общие",
+    "title": "Проверять обновления AresVK",
+    "state": "planned",
+    "source_key": "NotifyUpdates",
+    "description_key": "NotifyUpdatesDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 87,
+    "id": "Offline",
+    "group": "Приватность",
+    "title": "Режим «Офлайн»",
+    "state": "planned",
+    "source_key": "Offline",
+    "description_key": "OfflineDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 88,
+    "id": "OledKeyboard",
+    "group": "Прочее",
+    "title": "Oled клавиатура",
+    "state": "excluded",
+    "source_key": "OledKeyboard",
+    "description_key": "OledKeyboardDesc",
+    "note": "Исключено по запросу"
+  },
+  {
+    "index": 89,
+    "id": "OledTheme",
+    "group": "Прочее",
+    "title": "Oled режим",
+    "state": "excluded",
+    "source_key": "OledTheme",
+    "description_key": "OledThemeDesc",
+    "note": "Исключено по запросу"
+  },
+  {
+    "index": 90,
+    "id": "OpenArticle",
+    "group": "Лента",
+    "title": "Открыть статью",
+    "state": "planned",
+    "source_key": "OpenArticle",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 91,
+    "id": "OpenFromLink",
+    "group": "Общие",
+    "title": "Перейти по ссылке",
+    "state": "planned",
+    "source_key": "OpenFromLink",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 92,
+    "id": "OpenInAppSafari",
+    "group": "Общие",
+    "title": "Открыть в Safari",
+    "state": "planned",
+    "source_key": "OpenInAppSafari",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 93,
+    "id": "PauseGesture",
+    "group": "Медиа",
+    "title": "Пауза двумя пальцами",
+    "state": "planned",
+    "source_key": "PauseGesture",
+    "description_key": "PauseGestureDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 94,
+    "id": "ProfileInfo",
+    "group": "Профили",
+    "title": "Доступная информация о пользователе",
+    "state": "planned",
+    "source_key": "ProfileInfo",
+    "description_key": "ProfileInfoDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 95,
+    "id": "ProfilePic",
+    "group": "Профили",
+    "title": "Полноразмерные доступные аватарки",
+    "state": "planned",
+    "source_key": "ProfilePic",
+    "description_key": "ProfilePicDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 96,
+    "id": "RedesignedTabs",
+    "group": "Интерфейс",
+    "title": "Новая панель вкладок",
+    "state": "planned",
+    "source_key": "RedesignedTabs",
+    "description_key": "RedesignedTabsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 97,
+    "id": "RemoveDocs",
+    "group": "Интерфейс",
+    "title": "Скрыть файлы",
+    "state": "planned",
+    "source_key": "RemoveDocs",
+    "description_key": "RemoveDocsDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 98,
+    "id": "RemoveFaves",
+    "group": "Интерфейс",
+    "title": "Скрыть закладки",
+    "state": "planned",
+    "source_key": "RemoveFaves",
+    "description_key": "RemoveFavesDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 99,
+    "id": "RemoveQrScan",
+    "group": "Интерфейс",
+    "title": "Скрыть вход через QR-код",
+    "state": "planned",
+    "source_key": "RemoveQrScan",
+    "description_key": "RemoveQrScanDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 100,
+    "id": "RemoveSecurity",
+    "group": "Интерфейс",
+    "title": "Скрыть VK ID",
+    "state": "planned",
+    "source_key": "RemoveSecurity",
+    "description_key": "RemoveSecurityDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 101,
+    "id": "RemoveSupport",
+    "group": "Интерфейс",
+    "title": "Скрыть поддержку",
+    "state": "planned",
+    "source_key": "RemoveSupport",
+    "description_key": "RemoveSupportDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 102,
+    "id": "RemoveVKPay",
+    "group": "Интерфейс",
+    "title": "Скрыть VK Pay",
+    "state": "planned",
+    "source_key": "RemoveVKPay",
+    "description_key": "RemoveVKPayDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 103,
+    "id": "ResetSettings",
+    "group": "Общие",
+    "title": "Сбросить настройки",
+    "state": "planned",
+    "source_key": "ResetSettings",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 104,
+    "id": "SafariRedirect",
+    "group": "Общие",
+    "title": "Открывать в Safari",
+    "state": "planned",
+    "source_key": "SafariRedirect",
+    "description_key": "SafariRedirectDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 105,
+    "id": "SendActivity",
+    "group": "Сообщения",
+    "title": "Имитация активности",
+    "state": "planned",
+    "source_key": "SendActivity",
+    "description_key": "SendActivityDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 106,
+    "id": "SendGraffiti",
+    "group": "Сообщения",
+    "title": "Отправка граффити",
+    "state": "planned",
+    "source_key": "SendGraffiti",
+    "description_key": "SendGraffitiDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 107,
+    "id": "SendSilently",
+    "group": "Сообщения",
+    "title": "Отправить беззвучно",
+    "state": "planned",
+    "source_key": "SendSilently",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 108,
+    "id": "SendVideo",
+    "group": "Сообщения",
+    "title": "Отправка видеосообщений",
+    "state": "planned",
+    "source_key": "SendVideo",
+    "description_key": "SendVideoDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 109,
+    "id": "SendVoice",
+    "group": "Сообщения",
+    "title": "Отправка голосовых",
+    "state": "planned",
+    "source_key": "SendVoice",
+    "description_key": "SendVoiceDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 110,
+    "id": "ShowPlatform",
+    "group": "Профили",
+    "title": "Отображать платформу",
+    "state": "planned",
+    "source_key": "ShowPlatform",
+    "description_key": "ShowPlatformDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 111,
+    "id": "ShowPollAnswers",
+    "group": "Прочее",
+    "title": "Показывать ответы в опросах",
+    "state": "planned",
+    "source_key": "ShowPollAnswers",
+    "description_key": "ShowPollAnswersDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 112,
+    "id": "SpecialThanks",
+    "group": "Прочее",
+    "title": "Особая благодарность",
+    "state": "excluded",
+    "source_key": "SpecialThanks",
+    "description_key": "",
+    "note": "Исключено по запросу"
+  },
+  {
+    "index": 113,
+    "id": "StartupTab",
+    "group": "Интерфейс",
+    "title": "Начальная вкладка",
+    "state": "planned",
+    "source_key": "StartupTab",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 114,
+    "id": "TranslateText",
+    "group": "Сообщения",
+    "title": "Перевести текст",
+    "state": "planned",
+    "source_key": "TranslateText",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 115,
+    "id": "UnBlacklist",
+    "group": "Профили",
+    "title": "Видеть из черного списка",
+    "state": "restricted",
+    "source_key": "UnBlacklist",
+    "description_key": "UnBlacklistDesc",
+    "note": "Не переносится в виде обхода ограничений или уведомлений о приватности"
+  },
+  {
+    "index": 116,
+    "id": "UnNSFW",
+    "group": "Профили",
+    "title": "Снять ограничения",
+    "state": "restricted",
+    "source_key": "UnNSFW",
+    "description_key": "UnNSFWDesc",
+    "note": "Не переносится в виде обхода ограничений или уведомлений о приватности"
+  },
+  {
+    "index": 117,
+    "id": "UserPlatform",
+    "group": "Профили",
+    "title": "Отображать платформу",
+    "state": "planned",
+    "source_key": "UserPlatform",
+    "description_key": "UserPlatformDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 118,
+    "id": "VidCallConfirmation",
+    "group": "Сообщения",
+    "title": "Подтверждать видеозвонок",
+    "state": "planned",
+    "source_key": "VidCallConfirmation",
+    "description_key": "",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 119,
+    "id": "VideoDownload",
+    "group": "Медиа",
+    "title": "Загрузка видео",
+    "state": "planned",
+    "source_key": "VideoDownload",
+    "description_key": "VideoDownloadDesc",
+    "note": "Не реализовано; требуется отдельный адаптер и тест"
+  },
+  {
+    "index": 120,
+    "id": "LocalAudioExport",
+    "group": "Музыка",
+    "title": "Сохранить локальный аудиофайл в «Файлы»",
+    "state": "local_source",
+    "source_key": "",
+    "description_key": "",
+    "note": "Самостоятельный экспорт уже доступного локального аудио; не загрузчик VK"
+  },
+  {
+    "index": 121,
+    "id": "LocalDiagnostics",
+    "group": "Общие",
+    "title": "Диагностика AresVK",
+    "state": "local_source",
+    "source_key": "",
+    "description_key": "",
+    "note": "Локальный отчёт без данных аккаунта"
+  }
+]
