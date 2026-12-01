@@ -1,7 +1,6 @@
 #import <UIKit/UIKit.h>
 NS_ASSUME_NONNULL_BEGIN
-// Implemented in Swift, using only the public Apple system translation UI.
-@interface AresTranslationBridge:NSObject
-+ (nullable UIViewController *)controllerForText:(NSString *)text;
-@end
+// Stable C/Objective-C boundary exported from the library.
+BOOL AresTranslationAvailable(void);
+UIViewController * _Nullable AresMakeTranslationController(NSString *text);
 NS_ASSUME_NONNULL_END

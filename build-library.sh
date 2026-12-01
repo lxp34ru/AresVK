@@ -32,5 +32,4 @@ xcrun --sdk "$PLATFORM" swiftc -target "$TARGET" -sdk "$SDK" \
     -framework UniformTypeIdentifiers -framework SafariServices -framework AVFoundation \
     -framework Photos -framework SwiftUI -framework Translation \
     -Xlinker -install_name -Xlinker @rpath/AresVK.dylib \
-    -Xlinker -rpath -Xlinker /usr/lib/swift \
     -o "$OUTPUT"

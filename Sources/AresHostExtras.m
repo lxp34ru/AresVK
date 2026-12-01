@@ -43,7 +43,7 @@ static AresStatus Check(int k,Method *out){
     if(route==0){
         s=AresOwnMethod(PostView,@"text",@"@16@0:8",UITextView.class,NULL);if(s!=ARES_READY)return s;
     }
-    if(k==4 && ![AresTranslationBridge respondsToSelector:@selector(controllerForText:)])return ARES_INIT_FAILED;
+    if(k==4 && !AresTranslationAvailable())return ARES_INIT_FAILED;
     if(k==3){
         s=AresOwnMethod(@"PostListTableViewCell",@"contentView",@"@16@0:8",UITableViewCell.class,NULL);
         if(s!=ARES_READY)return s;
@@ -187,7 +187,7 @@ static void SavePostImage(UITextView *view,UITableViewCell *expected,NSIndexPath
                 if(!p || p.presentedViewController || p.isBeingDismissed || p.transitionCoordinator ||
                    ![current isDescendantOfView:p.viewIfLoaded])return;
                 NSString *text=AresTranslatablePostText(current.text,YES);
-                UIViewController *translation=text?[AresTranslationBridge controllerForText:text]:nil;
+                UIViewController *translation=text?AresMakeTranslationController(text):nil;
                 if(translation)[p presentViewController:translation animated:YES completion:nil];
             });
         }]];

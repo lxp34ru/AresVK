@@ -110,10 +110,10 @@ static void RunUIKit(UIViewController *controller){
     assert(controller.viewIfLoaded.window);
     assert(AresVisiblePresenter()==controller);
     assert(AresCategories().count==5);
-    UIViewController *translation=[AresTranslationBridge controllerForText:@"Hello, world!"];
+    UIViewController *translation=AresMakeTranslationController(@"Hello, world!");
     assert(translation && translation.modalPresentationStyle==UIModalPresentationPageSheet);
-    assert(![AresTranslationBridge controllerForText:@" "]);
-    assert(![AresTranslationBridge controllerForText:[@"" stringByPaddingToLength:12001 withString:@"x" startingAtIndex:0]]);
+    assert(!AresMakeTranslationController(@" "));
+    assert(!AresMakeTranslationController([@"" stringByPaddingToLength:12001 withString:@"x" startingAtIndex:0]));
     // Actual UIKit objects, not a re-signed or simulated copy of the VK client.
     UITextView *text=[[UITextView alloc] initWithFrame:CGRectMake(12,40,300,100)];
     text.editable=NO;text.text=@"Проверка текста";

@@ -30,3 +30,5 @@ Hardening: cached immutable exact host identity, added verified restriction/blur
 CI 46747705609 at eb4819f completed successfully. Added two subordinate FeedCopy actions via confirmed native repost and legacy article views; actual CMGarnet framework metadata extracted and recorded. Both remain partial; no invented translation route. New HEAD CI pending verification.
 
 Added FeedTranslate/TranslateText partial public Apple system translation bridge for the exact existing post route. Added shared device/simulator build with Swift driver; check compiler/linker and simulator results before claiming readiness. LanguageHeader persistent preference and chat translation remain planned. Fixture checks hosting controller construction only, not actual language download/translation.
+
+CI 46749869542: local/core/inventory/preflight tests and device ARM64 compilation passed. Simulator fixture executable linker failed on non-exported Swift class metadata _OBJC_CLASS_$_AresTranslationBridge. Replaced external class reference with public C/Objective-C entry functions implemented in the dylib; removed duplicate Swift runtime rpath. New CI must verify the fix.
