@@ -404,10 +404,10 @@
     "id": "ExportPreferences",
     "group": "Общие",
     "title": "Экспортировать настройки",
-    "state": "planned",
+    "state": "local_source",
     "source_key": "ExportPreferences",
     "description_key": "",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Только собственные настройки AresVK; не настройки аккаунта ВК. Не проверено на iPhone."
   },
   {
     "index": 41,
@@ -544,10 +544,10 @@
     "id": "ImportPreferences",
     "group": "Общие",
     "title": "Импортировать настройки",
-    "state": "planned",
+    "state": "local_source",
     "source_key": "ImportPreferences",
     "description_key": "",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Только собственные настройки AresVK; не настройки аккаунта ВК. Не проверено на iPhone."
   },
   {
     "index": 55,
@@ -924,10 +924,10 @@
     "id": "OpenInAppSafari",
     "group": "Общие",
     "title": "Открыть в Safari",
-    "state": "planned",
+    "state": "local_source",
     "source_key": "OpenInAppSafari",
     "description_key": "",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Ручной ввод HTTPS-ссылки VK, системный SafariViewController; без перехвата ссылок ВК."
   },
   {
     "index": 93,
@@ -1034,10 +1034,10 @@
     "id": "ResetSettings",
     "group": "Общие",
     "title": "Сбросить настройки",
-    "state": "planned",
+    "state": "local_source",
     "source_key": "ResetSettings",
     "description_key": "",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Только собственные настройки AresVK; не настройки аккаунта ВК. Не проверено на iPhone."
   },
   {
     "index": 104,

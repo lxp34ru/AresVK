@@ -1,31 +1,19 @@
-# AresVK Core 0.1 — исходники прототипа
+# AresVK Core 0.2
 
-Цель: самостоятельный мод для Hvosty («Вкусняшка») 1.0.4 (29), com.hvosty.app, iOS 17.6+. Не содержит исходной OrwellVK.dylib, её защитных проверок или компонентов ElleKit. Не является готовым IPA/DEB.
+Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executable, account credentials or decrypted IPA in this repository.
 
-## Состояние
+## Implemented in source
+- Fail-closed feature eligibility, short Russian explanations, explicit unavailable status; no host-specific hooks yet.
+- Two-finger long press (1.2 s) opens native settings prototype; searchable grouped catalog, option to hide unavailable entries.
+- Own settings only: JSON schema 1 import/export/reset, rejects unknown keys and oversized files; no host account settings touched.
+- Manual HTTPS VK links in system Safari view; no silent clipboard reads or automatic redirects.
+- Local user-selected audio export via document picker. Not a VK track downloader.
+- Local diagnostic screen. No telemetry.
 
-- `Sources/AresCore.c`: независимая логика проверки доступности модуля и разрешения включения. Все причины отказа удерживают функцию выключенной. Статус READY означает успешную проверку для конкретного адаптера, а не гарантию отсутствия ошибок.
-- `Sources/AresRuntime.m`: проверка точного Bundle ID, версии, сборки, класса, метода и Objective-C type encoding. Пока не подключена к адаптерам VK (их ещё нет). Совпадение сигнатуры не доказывает совпадение семантики.
-- `Sources/AresUI.m`: прототип нативного списка настроек, предупреждение при попытке включить недоступную функцию, локальный экран диагностики и экспорт выбранного пользователем локального аудиофайла через системный UIDocumentPicker. Экспорт не является загрузкой трека из VK и не обходит ограничения доступа. После успешной сборки и разрешённой интеграции предполагаемый вход — удержание двумя пальцами 1,2 с на главном окне. Это временный способ доступа, не окончательная интеграция в меню ВК. Код UI не компилировался с iOS SDK и не проверялся на устройстве.
-- `Docs/feature_inventory.csv` и JSON: предварительный функциональный реестр по оригинальным ресурсам OrwellVK 1.2. 120 исходных позиций, включая действия и настройки, а не число независимых функций: 109 ждут реализации, 7 исключены по запросу, 4 не переносятся в форме обхода ограничений или уведомлений о приватности. Плюс 2 новых локальных компонента, реализованных в исходном коде, без runtime-проверки. Для ProfilePic и других функций допускаются только доступные пользователю данные. Скрытые функции требуется дополнительно инвентаризировать.
-- `Docs/baseline.json`: проверенные метаданные исходной базы и контрольная сумма оригинального ресурса.
+Inventory: 122 preliminary positions (105 planned, 7 excluded, 4 restricted, 6 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
 
-## Сборка и проверки
-
-`./test-core.sh` запускает переносимые тесты C (Clang, ASan/UBSan). `./build-ios.sh` требует macOS с установленным официальным Xcode/iPhoneOS SDK; полученный dylib потребует корректной авторизованной интеграции и подписи. Скрипт сборки iOS в текущей среде не запускался. Никаких APK/IPA, сертификатов, чужих бинарников и автоматических сетевых запросов в архиве нет.
-
-## Контракт будущего адаптера
-
-1. Все новые адаптеры по умолчанию выключены. До любой установки hook проверяются точная версия и проверенная семантика, наличие класса, селектора и ABI. Не считать найденную строку доказательством совместимости.
-2. Проверки проводятся отдельно для каждого адаптера, до изменения поведения. Нельзя глобально подавлять abort, SIGSEGV или исключения приложения. При невозможности подготовки адаптер остаётся выключенным. При изменении версии хоста активность не восстанавливается до повторной валидации.
-3. UI показывает понятную причину, сбрасывает переключатель в выключенное положение. При мягкой ошибке работающего адаптера нужно обеспечить штатный fallback на оригинальное поведение, выключить только адаптер и сохранить минимальный диагностический код. Реализация runtime-карантина будущих адаптеров пока отсутствует; C-ядро принимает соответствующий статус, а не ловит сбои.
-4. Ошибки нативного кода, ошибки Apple SDK, изменения ABI Swift и фатальные сбои могут завершить весь процесс даже при наличии предварительных проверок. Нельзя гарантировать абсолютную изоляцию in-process hooks.
-5. Не собирать IPA до проверки исходников с официальным SDK, проверок сигнатур и тестирования на устройстве. Текущую установленную версию не заменять.
-
-## Атрибуция
-
-Функциональный эталон — OrwellVK 1.2 (dvntm). Оригинальный исполняемый код и ресурсы не включены. Название интерфейса прототипа — AresVK. Документация сохраняет происхождение перечня функций.
-
-## CI
-
-Сборка выполняется напрямую через Apple Clang и официальный iPhoneOS SDK. Theos пока не требуется: в прототипе нет Logos-хуков. Проверка на iPhone и адаптеры VK остаются отдельными этапами.
+## Validation
+`sh test-core.sh`: portable C tests (ASan/UBSan).
+`sh test-local.sh`: Foundation-based macOS tests of preferences and URLs.
+`sh build-ios.sh`: Apple SDK ARM64 dylib. CI checks architecture and publishes checksums.
+A compiled dylib is not a verified IPA. Host adapters must be separately validated against exact class, selector, ABI and behavior. Never suppress native crashes globally. In-process hooks cannot be guaranteed to survive all native faults. No host adapter is active in this version.

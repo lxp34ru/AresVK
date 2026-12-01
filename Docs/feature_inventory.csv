@@ -39,7 +39,7 @@ index,id,group,title,state,source_key,description_key,note
 37,DownloadVideo,Медиа,Скачать видео,planned,DownloadVideo,,Не реализовано; требуется отдельный адаптер и тест
 38,DownloadVoice,Сообщения,Загрузка голосовых,planned,DownloadVoice,DownloadVoiceDesc,Не реализовано; требуется отдельный адаптер и тест
 39,EcoGraffities,Сообщения,Сжимать граффити,planned,EcoGraffities,EcoGraffitiesDesc,Не реализовано; требуется отдельный адаптер и тест
-40,ExportPreferences,Общие,Экспортировать настройки,planned,ExportPreferences,,Не реализовано; требуется отдельный адаптер и тест
+40,ExportPreferences,Общие,Экспортировать настройки,local_source,ExportPreferences,,Только собственные настройки AresVK; не настройки аккаунта ВК. Не проверено на iPhone.
 41,FeedCopy,Лента,Копировать описание,planned,FeedCopy,FeedCopyDesc,Не реализовано; требуется отдельный адаптер и тест
 42,FeedDownload,Лента,Сохранение доступных медиафайлов,planned,FeedDownload,FeedDownloadDesc,Не реализовано; требуется отдельный адаптер и тест
 43,FeedNoClips,Лента,Скрыть «Клипы»,planned,FeedNoClips,FeedNoClipsDesc,Не реализовано; требуется отдельный адаптер и тест
@@ -53,7 +53,7 @@ index,id,group,title,state,source_key,description_key,note
 51,HideChatBanner,Сообщения,Скрыть баннер в чатах,planned,HideChatBanner,HideChatBannerDesc,Не реализовано; требуется отдельный адаптер и тест
 52,HidePeerBanner,Сообщения,Скрыть баннер в сообщениях,planned,HidePeerBanner,HidePeerBannerDesc,Не реализовано; требуется отдельный адаптер и тест
 53,HideWidgets,Интерфейс,Скрыть виджеты,planned,HideWidgets,HideWidgetsDesc,Не реализовано; требуется отдельный адаптер и тест
-54,ImportPreferences,Общие,Импортировать настройки,planned,ImportPreferences,,Не реализовано; требуется отдельный адаптер и тест
+54,ImportPreferences,Общие,Импортировать настройки,local_source,ImportPreferences,,Только собственные настройки AresVK; не настройки аккаунта ВК. Не проверено на iPhone.
 55,ImportedAudios,Музыка,Аудиозаписи,planned,ImportedAudios,,Не реализовано; требуется отдельный адаптер и тест
 56,InactiveTabs,Интерфейс,Скрытые вкладки,planned,InactiveTabs,,Не реализовано; требуется отдельный адаптер и тест
 57,InstantOffline,Приватность,Мгновенный офлайн,planned,InstantOffline,InstantOfflineDesc,Не реализовано; требуется отдельный адаптер и тест
@@ -91,7 +91,7 @@ index,id,group,title,state,source_key,description_key,note
 89,OledTheme,Прочее,Oled режим,excluded,OledTheme,OledThemeDesc,Исключено по запросу
 90,OpenArticle,Лента,Открыть статью,planned,OpenArticle,,Не реализовано; требуется отдельный адаптер и тест
 91,OpenFromLink,Общие,Перейти по ссылке,planned,OpenFromLink,,Не реализовано; требуется отдельный адаптер и тест
-92,OpenInAppSafari,Общие,Открыть в Safari,planned,OpenInAppSafari,,Не реализовано; требуется отдельный адаптер и тест
+92,OpenInAppSafari,Общие,Открыть в Safari,local_source,OpenInAppSafari,,"Ручной ввод HTTPS-ссылки VK, системный SafariViewController; без перехвата ссылок ВК."
 93,PauseGesture,Медиа,Пауза двумя пальцами,planned,PauseGesture,PauseGestureDesc,Не реализовано; требуется отдельный адаптер и тест
 94,ProfileInfo,Профили,Доступная информация о пользователе,planned,ProfileInfo,ProfileInfoDesc,Не реализовано; требуется отдельный адаптер и тест
 95,ProfilePic,Профили,Полноразмерные доступные аватарки,planned,ProfilePic,ProfilePicDesc,Не реализовано; требуется отдельный адаптер и тест
@@ -102,7 +102,7 @@ index,id,group,title,state,source_key,description_key,note
 100,RemoveSecurity,Интерфейс,Скрыть VK ID,planned,RemoveSecurity,RemoveSecurityDesc,Не реализовано; требуется отдельный адаптер и тест
 101,RemoveSupport,Интерфейс,Скрыть поддержку,planned,RemoveSupport,RemoveSupportDesc,Не реализовано; требуется отдельный адаптер и тест
 102,RemoveVKPay,Интерфейс,Скрыть VK Pay,planned,RemoveVKPay,RemoveVKPayDesc,Не реализовано; требуется отдельный адаптер и тест
-103,ResetSettings,Общие,Сбросить настройки,planned,ResetSettings,,Не реализовано; требуется отдельный адаптер и тест
+103,ResetSettings,Общие,Сбросить настройки,local_source,ResetSettings,,Только собственные настройки AresVK; не настройки аккаунта ВК. Не проверено на iPhone.
 104,SafariRedirect,Общие,Открывать в Safari,planned,SafariRedirect,SafariRedirectDesc,Не реализовано; требуется отдельный адаптер и тест
 105,SendActivity,Сообщения,Имитация активности,planned,SendActivity,SendActivityDesc,Не реализовано; требуется отдельный адаптер и тест
 106,SendGraffiti,Сообщения,Отправка граффити,planned,SendGraffiti,SendGraffitiDesc,Не реализовано; требуется отдельный адаптер и тест
