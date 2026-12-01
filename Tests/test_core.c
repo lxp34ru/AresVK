@@ -40,5 +40,7 @@ int main(void) {
     for(unsigned bits=0;bits<16;bits++)
         assert(AresShouldRouteMusicButton(bits&1,bits&2,bits&4,bits&8)==(bits==15));
     puts("PASS: native music button route requires all four conditions");
+    for(unsigned b=0;b<4;b++)assert(AresShouldDeferMediaExport(b&1,b&2)==(b==1));
+    puts("PASS: media export defers only with explicit background allowance and inactive app");
     printf("PASS: %u probe combinations, enable/disable, module independence and update gate\n",n);
 }

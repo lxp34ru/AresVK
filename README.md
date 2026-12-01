@@ -10,9 +10,10 @@ Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executa
 - Experimental direct audio download from an eligible native AudioActionNestedViewController download control: long-press action, verified VKAudio direct HTTPS URL, bounded download, temporary validated copy and native Files destination picker. No standalone library, import UI, player, HLS extraction or forced availability. Device-unverified; optional native download-button callback routing implemented for the same eligible direct files, preserving the original callback for all other cases. Other music routes remain planned.
 - Opt-in typing status opt-out on the verified own-text route, left camera interactive swipe suppression, non-important peer-list push promotion hiding. Device-unverified, no global event suppression.
 - Experimental chat-scoped screenshot notification subscription replacement using the host's own protectWithoutNotificationsWithView: path. Does not globally suppress captures, prototype retained; the full NoSsDetection feature is in the planned backlog and unverified on device.
+- Opt-in BackgroundSupport prototype: bounded UIKit background execution for existing direct-audio downloads, defer Files picker until foreground, cancel on expiration. Not a persistent background transfer or video implementation.
 - Local diagnostic screen. No telemetry.
 
-Inventory: 122 preliminary positions (88 planned, 19 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
+Inventory: 122 preliminary positions (87 planned, 20 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
 
 ## Validation
 `sh test-core.sh`: portable C tests (ASan/UBSan).

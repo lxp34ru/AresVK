@@ -38,3 +38,5 @@ bool AresIsCompactBanner(double width,double height,double windowWidth,double wi
 bool AresShouldRouteMusicButton(bool enabled,bool exactCallback,bool presenterReady,bool directURL){
     return enabled && exactCallback && presenterReady && directURL;
 }
+
+bool AresShouldDeferMediaExport(bool backgroundAllowed,bool appActive){return backgroundAllowed && !appActive;}

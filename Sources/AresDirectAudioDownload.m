@@ -2,9 +2,11 @@
 #import "AresDirectAudioPolicy.h"
 #import "AresAudioExport.h"
 #import "AresRuntime.h"
+#import "AresHost.h"
 #import <objc/runtime.h>
 static char SessionKey;
 static NSHashTable *activeDownloads;
+static BOOL backgroundEnabled;
 static NSString *const ErrorDomain=@"AresVK.DirectAudio";
 static NSError *Failure(NSString *message){return [NSError errorWithDomain:ErrorDomain code:1 userInfo:@{NSLocalizedDescriptionKey:message}];}
 @interface AresDirectAudioSession:NSObject<NSURLSessionDownloadDelegate>
@@ -16,13 +18,44 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
 @property(nonatomic,strong) NSURL *downloaded;
 @property(nonatomic,copy) NSString *trackName;
 @property(nonatomic,strong) NSError *failure;
-@property(nonatomic) BOOL finished,exporting;
+@property(nonatomic) BOOL finished,exporting,allowsBackground,waitingForForeground;
+@property(nonatomic) UIBackgroundTaskIdentifier backgroundTask;
+@property(nonatomic,strong) id foregroundObserver;
 - (void)cancel;
 - (void)start:(NSURL *)url;
+- (void)endBackgroundAllowance;
+- (void)presentDownloaded;
+- (void)stopBackgroundSupport;
 @end
 @implementation AresDirectAudioSession
-- (void)dealloc{if(_temporaryDirectory)[NSFileManager.defaultManager removeItemAtURL:_temporaryDirectory error:nil];}
+- (instancetype)init{
+    if((self=[super init]))_backgroundTask=UIBackgroundTaskInvalid;
+    return self;
+}
+- (void)dealloc{
+    if(_foregroundObserver)[NSNotificationCenter.defaultCenter removeObserver:_foregroundObserver];
+    UIBackgroundTaskIdentifier task=_backgroundTask;
+    if(task!=UIBackgroundTaskInvalid){
+        if(NSThread.isMainThread)[UIApplication.sharedApplication endBackgroundTask:task];
+        else dispatch_async(dispatch_get_main_queue(),^{[UIApplication.sharedApplication endBackgroundTask:task];});
+    }
+    if(_temporaryDirectory)[NSFileManager.defaultManager removeItemAtURL:_temporaryDirectory error:nil];
+}
+- (void)endBackgroundAllowance{
+    UIBackgroundTaskIdentifier task=self.backgroundTask;self.backgroundTask=UIBackgroundTaskInvalid;
+    if(task!=UIBackgroundTaskInvalid)[UIApplication.sharedApplication endBackgroundTask:task];
+}
+- (void)clearForegroundWait{
+    self.waitingForForeground=NO;
+    if(self.foregroundObserver){[NSNotificationCenter.defaultCenter removeObserver:self.foregroundObserver];self.foregroundObserver=nil;}
+}
+- (void)stopBackgroundSupport{
+    self.allowsBackground=NO;
+    if(self.waitingForForeground){[self finishError:nil];return;}
+    [self endBackgroundAllowance];
+}
 - (void)clean{
+    [self clearForegroundWait];[self endBackgroundAllowance];
     if(self.temporaryDirectory)[NSFileManager.defaultManager removeItemAtURL:self.temporaryDirectory error:nil];
     self.temporaryDirectory=nil;self.downloaded=nil;
     UIViewController *p=self.presenter;
@@ -43,6 +76,8 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
 - (void)finishError:(NSError *)error{
     if(self.finished)return;self.finished=YES;
     [self.network invalidateAndCancel];self.network=nil;self.task=nil;
+    [self clearForegroundWait];[self endBackgroundAllowance];
+    if(UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){[self clean];return;}
     [self afterProgress:^{[self clean];[self showError:error];}];
 }
 - (void)cancel{if(!self.exporting)[self finishError:nil];}
@@ -52,6 +87,14 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     __weak AresDirectAudioSession *weak=self;
     [a addAction:[UIAlertAction actionWithTitle:@"Отмена" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action){[weak cancel];}]];
     self.progress=a;
+    self.allowsBackground=backgroundEnabled;
+    if(self.allowsBackground){
+        self.backgroundTask=[UIApplication.sharedApplication beginBackgroundTaskWithName:@"AresVK.MediaDownload" expirationHandler:^{
+            AresDirectAudioSession *session=weak;if(!session)return;
+            [session finishError:Failure(@"Время фоновой загрузки истекло.")];
+        }];
+        if(self.backgroundTask==UIBackgroundTaskInvalid)self.allowsBackground=NO;
+    }
     NSURLSessionConfiguration *cfg=NSURLSessionConfiguration.ephemeralSessionConfiguration;
     cfg.HTTPCookieStorage=nil;cfg.HTTPShouldSetCookies=NO;cfg.URLCredentialStorage=nil;cfg.URLCache=nil;
     cfg.requestCachePolicy=NSURLRequestReloadIgnoringLocalCacheData;cfg.timeoutIntervalForRequest=30;cfg.timeoutIntervalForResource=600;
@@ -102,12 +145,33 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     if(self.finished)return;
     if(error || self.failure || !self.downloaded){[self finishError:self.failure?:Failure(@"Не удалось получить аудиофайл. Проверьте подключение и доступность трека.")];return;}
     [self.network finishTasksAndInvalidate];self.network=nil;self.task=nil;
-    self.exporting=YES;
+    [self endBackgroundAllowance];
+    [self presentDownloaded];
+}
+- (void)presentDownloaded{
+    if(self.finished || self.exporting || !self.downloaded)return;
+    BOOL active=UIApplication.sharedApplication.applicationState==UIApplicationStateActive;
+    if(AresShouldDeferMediaExport(self.allowsBackground,active)){
+        if(!self.foregroundObserver){
+            __weak AresDirectAudioSession *weak=self;
+            self.waitingForForeground=YES;
+            self.foregroundObserver=[NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){
+                AresDirectAudioSession *session=weak;if(!session)return;
+                [session clearForegroundWait];[session presentDownloaded];
+            }];
+        }
+        return;
+    }
+    if(!active){[self finishError:Failure(@"Вернитесь в приложение для сохранения файла.")];return;}
+    [self clearForegroundWait];
     [self afterProgress:^{
+        if(self.finished || self.exporting)return;
+        if(UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){[self presentDownloaded];return;}
         UIViewController *p=self.presenter;
-        if(!p.viewIfLoaded.window || p.presentedViewController || p.isBeingDismissed || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){
+        if(!p.viewIfLoaded.window || p.presentedViewController || p.isBeingDismissed){
             [self finishError:Failure(@"Экран изменился. Повторите сохранение.")];return;
         }
+        self.exporting=YES;
         AresPresentAuthorizedAudioExport(p,self.downloaded,self.trackName,^(BOOL saved,NSError *exportError){
             if(self.finished)return;self.finished=YES;[self clean];[self showError:exportError];
         });
@@ -125,4 +189,17 @@ BOOL AresStartDirectAudioDownload(UIViewController *presenter,NSURL *url,NSStrin
 void AresCancelDirectAudioDownloads(void){
     if(!NSThread.isMainThread)return;
     for(AresDirectAudioSession *s in activeDownloads.allObjects)[s cancel];
+}
+
+AresStatus AresBackgroundSupportStatus(void){
+    if(!NSThread.isMainThread)return ARES_INIT_FAILED;
+    return AresVerifiedHost()?ARES_READY:ARES_HOST_CHANGED;
+}
+BOOL AresBackgroundSupportEnabled(void){return backgroundEnabled && AresBackgroundSupportStatus()==ARES_READY;}
+AresState AresRequestBackgroundSupport(BOOL on){
+    if(!NSThread.isMainThread)return AresRequest(ARES_INIT_FAILED,false);
+    AresStatus s=AresBackgroundSupportStatus();
+    backgroundEnabled=on && s==ARES_READY;
+    if(!backgroundEnabled)for(AresDirectAudioSession *session in activeDownloads.allObjects)[session stopBackgroundSupport];
+    return AresRequest(s,backgroundEnabled);
 }
