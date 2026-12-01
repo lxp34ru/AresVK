@@ -1,4 +1,5 @@
 #import "AresAudioExportFile.h"
+#import "AresDirectAudioPolicy.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <AVFoundation/AVFoundation.h>
 #include <math.h>
@@ -55,6 +56,12 @@ static NSString *SafeStem(NSString *name){
         Fail(error,2,@"Временная папка недоступна.");return nil;
     }
     NSFileManager *fm=NSFileManager.defaultManager;
+    // The existing completed source remains intact; check capacity before copying.
+    NSNumber *capacity=nil;
+    if([root getResourceValue:&capacity forKey:NSURLVolumeAvailableCapacityKey error:nil] &&
+       capacity && !AresAudioCapacityEnough(capacity.unsignedLongLongValue,size,1)){
+        Fail(error,6,@"Недостаточно свободного места для временной копии.");return nil;
+    }
     NSURL *dir=[root URLByAppendingPathComponent:[@"AresVK-export-" stringByAppendingString:NSUUID.UUID.UUIDString] isDirectory:YES];
     if(![fm createDirectoryAtURL:dir withIntermediateDirectories:NO attributes:nil error:error])return nil;
     NSString *ext=source.pathExtension.lowercaseString;

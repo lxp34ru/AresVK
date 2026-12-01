@@ -70,7 +70,8 @@ static NSURL *Track(UIViewController *vc,NSString **name){
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)interaction configurationForMenuAtLocation:(CGPoint)location{
     UIViewController *vc=self.controller;
     NSURL *initial=Track(vc,NULL);
-    if(!initial || interaction!=self.interaction || !interaction.view.window || interaction.view.hidden)return nil;
+    if(!initial || interaction!=self.interaction || ![interaction.view isKindOfClass:UIControl.class] || !interaction.view.window || interaction.view.hidden || !((UIControl *)interaction.view).enabled ||
+       ObjectGetter(vc,Controller,@"downloadButton",UIViewController.class)!=interaction.view)return nil;
     __weak UIViewController *weak=vc;
     return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested){
         UIAction *save=[UIAction actionWithTitle:@"Скачать в «Файлы»" image:[UIImage systemImageNamed:@"arrow.down.to.line"] identifier:nil handler:^(UIAction *action){
@@ -79,7 +80,7 @@ static NSURL *Track(UIViewController *vc,NSString **name){
                 if([url isEqual:initial])AresStartDirectAudioDownload(p,url,name);
             });
         }];
-        return [UIMenu menuWithTitle:@"" children:@[save]];
+        return [UIMenu menuWithTitle:@"" children:[(suggested?:@[]) arrayByAddingObject:save]];
     }];
 }
 @end
@@ -93,9 +94,14 @@ static void Attach(UIViewController *vc){
     if(!NSThread.isMainThread || !AresMusicDownloadEnabled())return;
     id button=ObjectGetter(vc,Controller,@"downloadButton",UIViewController.class);
     if(![button isKindOfClass:UIControl.class])return;
-    UIControl *control=button;if(objc_getAssociatedObject(control,&InteractionKey))return;
+    UIControl *control=button;
+    if(!control.enabled || control.hidden)return;
+    AresMusicMenuTarget *existing=objc_getAssociatedObject(control,&InteractionKey);
+    if(existing && existing.controller==vc)return;
+    if(existing)Remove(control);
     if([control isKindOfClass:UIButton.class] && ((UIButton *)control).menu)return;
-    for(id interaction in control.interactions)if([interaction isKindOfClass:UIContextMenuInteraction.class])return;
+    for(id interaction in control.interactions)if([interaction isKindOfClass:UIContextMenuInteraction.class] || [interaction isKindOfClass:UIEditMenuInteraction.class])return;
+    for(UIGestureRecognizer *g in control.gestureRecognizers)if(g.enabled && [g isKindOfClass:UILongPressGestureRecognizer.class])return;
     if(!BoolGetter(vc,Controller,@"downloadEnabled",UIViewController.class,NO))return;
     AresMusicMenuTarget *target=[AresMusicMenuTarget new];target.controller=vc;
     target.interaction=[[UIContextMenuInteraction alloc] initWithDelegate:target];

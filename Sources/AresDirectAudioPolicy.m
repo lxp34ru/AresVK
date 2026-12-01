@@ -19,3 +19,24 @@ BOOL AresDirectAudioResponse(NSHTTPURLResponse *response){
     if(!mime.length || [mime containsString:@"mpegurl"] || [mime containsString:@"playlist"])return NO;
     return [mime hasPrefix:@"audio/"] || [mime isEqualToString:@"application/octet-stream"];
 }
+
+#include <math.h>
+BOOL AresAudioCapacityEnough(unsigned long long available,unsigned long long bytes,unsigned copies){
+    const unsigned long long reserve=32ULL*1024*1024;
+    if(!bytes || bytes>AresDirectAudioLimit() || copies<1 || copies>2)return NO;
+    return available>=reserve && (available-reserve)/copies>=bytes;
+}
+BOOL AresAudioMayRetry(NSError *error,unsigned attempts,BOOL active,BOOL policyFailure){
+    if(!error || attempts>=2 || !active || policyFailure || ![error.domain isEqualToString:NSURLErrorDomain])return NO;
+    switch(error.code){
+        case NSURLErrorTimedOut:
+        case NSURLErrorNetworkConnectionLost:
+        case NSURLErrorNotConnectedToInternet:
+        case NSURLErrorCannotConnectToHost:return YES;
+        default:return NO;
+    }
+}
+BOOL AresAudioProgressDue(double last,double now,BOOL complete){
+    if(!isfinite(last) || !isfinite(now) || last<0 || now<0 || now<last)return NO;
+    return complete || last==0 || now-last>=0.25;
+}

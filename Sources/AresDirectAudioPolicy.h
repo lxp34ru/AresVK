@@ -4,4 +4,8 @@ NS_ASSUME_NONNULL_BEGIN
 NSURL * _Nullable AresDirectAudioURL(id _Nullable value);
 BOOL AresDirectAudioResponse(NSHTTPURLResponse * _Nullable response);
 unsigned long long AresDirectAudioLimit(void);
+// Budget includes a bounded reserve and the number of concurrent staging copies.
+BOOL AresAudioCapacityEnough(unsigned long long available,unsigned long long bytes,unsigned copies);
+BOOL AresAudioMayRetry(NSError * _Nullable error,unsigned attempts,BOOL active,BOOL policyFailure);
+BOOL AresAudioProgressDue(double last,double now,BOOL complete);
 NS_ASSUME_NONNULL_END

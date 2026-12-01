@@ -34,3 +34,5 @@ Added FeedTranslate/TranslateText partial public Apple system translation bridge
 CI 46749869542: local/core/inventory/preflight tests and device ARM64 compilation passed. Simulator fixture executable linker failed on non-exported Swift class metadata _OBJC_CLASS_$_AresTranslationBridge. Replaced external class reference with public C/Objective-C entry functions implemented in the dylib; removed duplicate Swift runtime rpath. New CI must verify the fix.
 
 Added LanguageHeader with actual Apple-supported language list on iOS 18+, strict stored language identifier, explicit target translation session, reset and isolated fixture tests. No automatic translation/download on launch. Real translation, chat route and target-host acceptance are not established. Recheck CI.
+
+Music export hardening: conservative storage budget, single active transfer, bounded foreground retry on transient transport errors only, throttled progress, stale task guards, background cancellation when not opted in, and native context-menu/gesture preservation. Expanded portable Foundation tests. No new inventory status, host/device validation still required.

@@ -7,6 +7,7 @@
 #import "AresVisibilityPolicy.h"
 #import "AresProfilePolicy.h"
 #include <assert.h>
+#include <limits.h>
 void TestAudioExport(void);
 static NSData *J(NSString *s){return [s dataUsingEncoding:NSUTF8StringEncoding];}
 int main(void){@autoreleasepool{
@@ -143,6 +144,28 @@ int main(void){@autoreleasepool{
     NSURL *url=AresDirectAudioURL(@"https://example.test/a.mp3");
     NSHTTPURLResponse *good=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":@"audio/mpeg",@"Content-Length":@"1024"}];
     assert(AresDirectAudioResponse(good));
+    const unsigned long long reserve=32ULL*1024*1024, size=1024*1024;
+    assert(AresAudioCapacityEnough(reserve+2*size,size,2));
+    assert(!AresAudioCapacityEnough(reserve+2*size-1,size,2));
+    assert(AresAudioCapacityEnough(reserve+size,size,1));
+    assert(!AresAudioCapacityEnough(0,size,1));
+    assert(!AresAudioCapacityEnough(ULLONG_MAX,0,1));
+    assert(!AresAudioCapacityEnough(ULLONG_MAX,AresDirectAudioLimit()+1,1));
+    assert(!AresAudioCapacityEnough(ULLONG_MAX,size,3));
+    NSError *transient=[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNetworkConnectionLost userInfo:nil];
+    assert(AresAudioMayRetry(transient,1,YES,NO));
+    assert(!AresAudioMayRetry(transient,2,YES,NO));
+    assert(!AresAudioMayRetry(transient,1,NO,NO));
+    assert(!AresAudioMayRetry(transient,1,YES,YES));
+    for(NSNumber *code in @[@(NSURLErrorCancelled),@(NSURLErrorUserAuthenticationRequired),@(NSURLErrorServerCertificateUntrusted)]){
+        assert(!AresAudioMayRetry([NSError errorWithDomain:NSURLErrorDomain code:code.integerValue userInfo:nil],1,YES,NO));
+    }
+    assert(AresAudioProgressDue(0,1,NO));
+    assert(!AresAudioProgressDue(1,1.1,NO));
+    assert(AresAudioProgressDue(1,1.25,NO));
+    assert(AresAudioProgressDue(1,1.1,YES));
+    assert(!AresAudioProgressDue(2,1,YES));
+    puts("PASS: audio storage budget, one transient retry, rejection of authentication/cancellation and progress throttling");
     for(NSString *type in @[@"application/vnd.apple.mpegurl",@"audio/mpegurl",@"text/html",@"video/mp4"]){
         NSHTTPURLResponse *bad=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":type,@"Content-Length":@"1024"}];
         assert(!AresDirectAudioResponse(bad));
