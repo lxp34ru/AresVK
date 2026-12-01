@@ -6,11 +6,14 @@ import json
 import plistlib
 import struct
 import zipfile
+from xml.parsers.expat import ExpatError
 
 THIN = {b'\xcf\xfa\xed\xfe': '<', b'\xfe\xed\xfa\xcf': '>'}
 FAT = {b'\xca\xfe\xba\xbe': ('>', False), b'\xbe\xba\xfe\xca': ('<', False),
        b'\xca\xfe\xba\xbf': ('>', True), b'\xbf\xba\xfe\xca': ('<', True)}
 ARM64, X86_64 = 0x100000c, 0x1000007
+BUNDLE_SUFFIXES = ('.app', '.appex', '.framework', '.xpc')
+MAX_PLIST_BYTES = 4*1024*1024
 
 def read_at(f, off, count, limit):
     if off < 0 or count < 0 or off + count > limit:
@@ -59,17 +62,58 @@ def slices(f, size):
         raise ValueError('invalid fat slice count')
     stride = 32 if wide else 20
     table = read_at(f,8,stride*count,size)
-    result = []
+    result, ranges = [], []
     for i in range(count):
         fields = struct.unpack_from(order+('IIQQII' if wide else 'IIIII'),table,i*stride)
         cpu, _, off, length = fields[:4]
         if off < 8+stride*count or length < 32 or off+length > size:
             raise ValueError('invalid slice bounds')
+        if any(off < end and start < off+length for start,end in ranges):
+            raise ValueError('overlapping fat slices')
+        ranges.append((off,off+length))
         s = thin(f,off,length)
         if s['cpu'] != cpu:
             raise ValueError('inconsistent slice architecture')
         result.append(s)
     return result
+
+def bundle_manifest(z, name):
+    info=z.getinfo(name)
+    if info.is_dir() or info.file_size>MAX_PLIST_BYTES:
+        raise ValueError('invalid bundle manifest size')
+    manifest=plistlib.loads(z.read(info))
+    if not isinstance(manifest,dict):
+        raise ValueError('invalid bundle manifest')
+    executable=manifest.get('CFBundleExecutable')
+    if not isinstance(executable,str) or not executable or '/' in executable or chr(92) in executable or chr(0) in executable or executable in ('.','..'):
+        raise ValueError('invalid executable name')
+    return manifest,executable
+
+def nested_bundle_issues(z, prefix, names, images):
+    # Discover bundle directories even when ZIP directory entries are omitted.
+    # Resource-only .bundle directories are deliberately outside this check.
+    roots=set()
+    for name in names:
+        if not name.startswith(prefix):
+            continue
+        parts=name[len(prefix):].split('/')
+        for i,part in enumerate(parts[:-1]):
+            if part.endswith(BUNDLE_SUFFIXES):
+                roots.add('/'.join(parts[:i+1]))
+    issues=[]
+    for root in sorted(roots):
+        try:
+            _,executable=bundle_manifest(z,prefix+root+'/Info.plist')
+        except KeyError:
+            issues.append({'bundle':root,'reason':'missing Info.plist'})
+            continue
+        except (ValueError,TypeError,plistlib.InvalidFileException,OverflowError,ExpatError):
+            issues.append({'bundle':root,'reason':'invalid Info.plist or CFBundleExecutable'})
+            continue
+        relative=root+'/'+executable
+        if relative not in images:
+            issues.append({'bundle':root,'reason':'missing executable Mach-O','executable':relative})
+    return issues
 
 def inspect_ipa(path, cpu=ARM64):
     with zipfile.ZipFile(path) as z:
@@ -81,11 +125,7 @@ def inspect_ipa(path, cpu=ARM64):
         if len(info)!=1:
             raise ValueError('expected one top-level application')
         prefix=info[0].rsplit('/',1)[0]+'/'
-        manifest=plistlib.loads(z.read(info[0]))
-        executable=manifest['CFBundleExecutable']
-        if not isinstance(executable,str) or not executable or '/' in executable or executable in ('.','..'):
-            raise ValueError('invalid executable name')
-        main=prefix+executable
+        manifest,executable=bundle_manifest(z,info[0])
         images={}
         for entry in entries:
             if entry.is_dir() or not entry.filename.startswith(prefix) or entry.file_size<4:
@@ -102,14 +142,16 @@ def inspect_ipa(path, cpu=ARM64):
         if executable not in images:
             raise ValueError('main executable Mach-O missing')
         blockers=[n for n,v in images.items() if not any(s['cpu']==cpu and s['platform']==7 for s in v)]
+        bundle_issues=nested_bundle_issues(z,prefix,names,images)
         counts=collections.Counter(str(s['platform']) for v in images.values() for s in v)
         ares=[n for n in images if n.rsplit('/',1)[-1]=='AresVK.dylib']
         return {'bundle':manifest.get('CFBundleIdentifier'),'version':manifest.get('CFBundleShortVersionString'),
                 'build':manifest.get('CFBundleVersion'),'declared_platforms':manifest.get('CFBundleSupportedPlatforms',[]),
                 'main':images[executable],'image_count':len(images),'slice_platform_counts':dict(counts),
                 'requested_cpu':cpu,'incompatible_images':blockers,'ares_images':ares,
-                'platform_preflight':'PASS' if not blockers and ares else 'BLOCKED',
-                'scope':'Mach-O platform only; not launch, signature, linkage, or functional validation'}
+                'nested_bundle_issues':bundle_issues,
+                'platform_preflight':'PASS' if not blockers and not bundle_issues and ares else 'BLOCKED',
+                'scope':'Mach-O platform and declared bundle executables only; not launch, signature, linkage, or functional validation'}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
