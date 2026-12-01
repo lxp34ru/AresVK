@@ -10,3 +10,6 @@ ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISourc
 
 ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Tests/test_transfer_budget.c -o "$OUT/test-budget"
 "$OUT/test-budget"
+
+${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Tests/test_tab_order.c -o "$OUT/test-tab-order"
+"$OUT/test-tab-order"
