@@ -1,6 +1,7 @@
 #import "AresPhotoTransfer.h"
 #import "AresPhotoFilePolicy.h"
 #include "AresTransferBudget.h"
+#import "AresMediaRetryPolicy.h"
 #import "AresProfilePolicy.h"
 #import "AresRuntime.h"
 #import <Photos/Photos.h>
@@ -11,6 +12,7 @@
 @property(nonatomic,copy) NSArray<NSURL *> *sources;
 @property(nonatomic,strong) NSMutableArray<NSURL *> *validatedFiles;
 @property(nonatomic) NSUInteger nextIndex;
+@property(nonatomic) unsigned attemptsForCurrent;
 @property(nonatomic) unsigned long long accumulatedBytes;
 @property(nonatomic,strong) NSURL *directory,*file;
 @property(nonatomic,copy) NSString *mime,*failure;
@@ -57,11 +59,14 @@ static AresPhotoTransfer *active;
     [self.presenter presentViewController:a animated:YES completion:^{[self beginNext];}];
 }
 - (void)beginNext{
-    if(self.finished)return;
-    if(self.nextIndex>=self.sources.count || !self.eligible || !self.eligible() ||
+    if(self.finished || self.task)return;
+    PHAuthorizationStatus status=[PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelAddOnly];
+    if(self.nextIndex>=self.sources.count || self.attemptsForCurrent>=2 || !self.eligible || !self.eligible() ||
+       (status!=PHAuthorizationStatusAuthorized && status!=PHAuthorizationStatusLimited) ||
        UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){
         [self finish:@"Фото изменилось. Повторите сохранение."];return;
     }
+    self.attemptsForCurrent++;
     self.source=self.sources[self.nextIndex];self.failure=nil;self.file=nil;self.mime=nil;self.lastProgress=0;self.lastCapacityCheck=0;
     self.progress.message=[NSString stringWithFormat:@"Загрузка фото %lu из %lu…",(unsigned long)self.nextIndex+1,(unsigned long)self.sources.count];
     NSURLSessionConfiguration *cfg=NSURLSessionConfiguration.ephemeralSessionConfiguration;
@@ -131,6 +136,16 @@ static AresPhotoTransfer *active;
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error{
     if(self.finished || task!=self.task)return;
+    if(AresMediaMayRetry(error,self.attemptsForCurrent,UIApplication.sharedApplication.applicationState==UIApplicationStateActive,
+                         self.failure!=nil,self.file!=nil)){
+        [self.session invalidateAndCancel];self.session=nil;self.task=nil;
+        self.progress.message=@"Соединение прервано. Повторная попытка…";
+        NSUInteger index=self.nextIndex;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
+            if(!self.finished && !self.task && self.nextIndex==index)[self beginNext];
+        });
+        return;
+    }
     if(error || self.failure || !self.file){[self finish:self.failure?:@"Не удалось загрузить оригинал фотографии."];return;}
     [self.session finishTasksAndInvalidate];self.session=nil;self.task=nil;
     self.progress.message=@"Проверка формата фотографии…";
@@ -145,7 +160,7 @@ static AresPhotoTransfer *active;
                UIApplication.sharedApplication.applicationState!=UIApplicationStateActive || !self.eligible || !self.eligible()){
                 [self finish:@"Фото или разрешение изменилось. Повторите сохранение."];return;
             }
-            [self.validatedFiles addObject:file];self.nextIndex++;
+            [self.validatedFiles addObject:file];self.nextIndex++;self.attemptsForCurrent=0;
             if(self.nextIndex<self.sources.count){[self beginNext];return;}
             NSArray<NSURL *> *files=[self.validatedFiles copy];
             if(files.count!=self.sources.count){[self finish:@"Не удалось подготовить все фотографии."];return;}
