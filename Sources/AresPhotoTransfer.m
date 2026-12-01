@@ -41,11 +41,11 @@ static AresPhotoTransfer *active;
 - (void)start{
     __weak AresPhotoTransfer *weak=self;
     self.backgroundObserver=[NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){
-        AresPhotoTransfer *s=weak;if(s && !s.writing)[s finish(@"Загрузка отменена при уходе в фон.")];
+        AresPhotoTransfer *s=weak;if(s && !s.writing)[s finish:@"Загрузка отменена при уходе в фон."];
     }];
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Скачать фото" message:@"Загрузка оригинального файла…" preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Отмена" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action){
-        AresPhotoTransfer *s=weak;if(s && !s.writing)[s finish(@"Загрузка отменена.")];
+        AresPhotoTransfer *s=weak;if(s && !s.writing)[s finish:@"Загрузка отменена."];
     }]];
     self.progress=a;
     NSURLSessionConfiguration *cfg=NSURLSessionConfiguration.ephemeralSessionConfiguration;
@@ -56,7 +56,7 @@ static AresPhotoTransfer *active;
     self.task=[self.session downloadTaskWithRequest:request];
     [self.presenter presentViewController:a animated:YES completion:^{
         if(self.finished)return;
-        if(!self.eligible || !self.eligible() || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){[self finish(@"Фото изменилось. Повторите сохранение.")];return;}
+        if(!self.eligible || !self.eligible() || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){[self finish:@"Фото изменилось. Повторите сохранение."];return;}
         [self.task resume];
     }];
 }
@@ -110,10 +110,10 @@ static AresPhotoTransfer *active;
         dispatch_async(dispatch_get_main_queue(),^{
             if(self.finished)return;
             PHAuthorizationStatus status=[PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelAddOnly];
-            if(!valid){[self finish(@"Полученный файл повреждён или имеет неподдерживаемый формат.")];return;}
+            if(!valid){[self finish:@"Полученный файл повреждён или имеет неподдерживаемый формат."];return;}
             if((status!=PHAuthorizationStatusAuthorized && status!=PHAuthorizationStatusLimited) ||
                UIApplication.sharedApplication.applicationState!=UIApplicationStateActive || !self.eligible || !self.eligible()){
-                [self finish(@"Фото или разрешение изменилось. Повторите сохранение.")];return;
+                [self finish:@"Фото или разрешение изменилось. Повторите сохранение."];return;
             }
             self.writing=YES;self.progress.message=@"Сохранение оригинала в галерею…";
             [PHPhotoLibrary.sharedPhotoLibrary performChanges:^{

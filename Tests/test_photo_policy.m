@@ -23,7 +23,7 @@ void TestPhotoPolicy(void){
     NSFileManager *fm=NSFileManager.defaultManager;assert([fm createDirectoryAtURL:root withIntermediateDirectories:NO attributes:nil error:nil]);
     NSURL *file=[root URLByAppendingPathComponent:@"photo.png"];
     CGColorSpaceRef colors=CGColorSpaceCreateDeviceRGB();
-    CGContextRef ctx=CGBitmapContextCreate(NULL,2,2,8,8,colors,kCGImageAlphaPremultipliedLast);CGColorSpaceRelease(colors);assert(ctx);
+    CGContextRef ctx=CGBitmapContextCreate(NULL,2,2,8,8,colors,(CGBitmapInfo)kCGImageAlphaPremultipliedLast);CGColorSpaceRelease(colors);assert(ctx);
     CGContextSetRGBFillColor(ctx,1,0,0,1);CGContextFillRect(ctx,CGRectMake(0,0,2,2));
     CGImageRef image=CGBitmapContextCreateImage(ctx);CGContextRelease(ctx);assert(image);
     CGImageDestinationRef dest=CGImageDestinationCreateWithURL((__bridge CFURLRef)file,CFSTR("public.png"),1,NULL);assert(dest);
