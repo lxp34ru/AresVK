@@ -1,7 +1,7 @@
 index,id,group,title,state,source_key,description_key,note
 0,ActiveTabs,Интерфейс,Отображаемые вкладки,planned,ActiveTabs,,Не реализовано; требуется отдельный адаптер и тест
 1,AddCbAction,Общие,Через меню вкладок,planned,AddCbAction,AddCbActionDesc,Не реализовано; требуется отдельный адаптер и тест
-2,AudCallConfirmation,Сообщения,Подтверждать аудиозвонок,planned,AudCallConfirmation,,Не реализовано; требуется отдельный адаптер и тест
+2,AudCallConfirmation,Сообщения,Подтверждать аудиозвонок,host_partial,AudCallConfirmation,,Экспериментальный адаптер: только callback приглашения участников в ChatController; без автоматического восстановления после перезапуска. Проверка iPhone ожидается.
 3,AudioDeleteConfirmation,Музыка,"Уверены, что хотите продолжить?",planned,AudioDeleteConfirmation,,Не реализовано; требуется отдельный адаптер и тест
 4,AutoCheckCb,Общие,Проверять при запуске,planned,AutoCheckCb,AutoCheckCbDesc,Не реализовано; требуется отдельный адаптер и тест
 5,AutoClearCache,Общие,Очищать кеш при запуске,planned,AutoClearCache,,Не реализовано; требуется отдельный адаптер и тест
@@ -117,7 +117,7 @@ index,id,group,title,state,source_key,description_key,note
 115,UnBlacklist,Профили,Видеть из черного списка,restricted,UnBlacklist,UnBlacklistDesc,Не переносится в виде обхода ограничений или уведомлений о приватности
 116,UnNSFW,Профили,Снять ограничения,restricted,UnNSFW,UnNSFWDesc,Не переносится в виде обхода ограничений или уведомлений о приватности
 117,UserPlatform,Профили,Отображать платформу,planned,UserPlatform,UserPlatformDesc,Не реализовано; требуется отдельный адаптер и тест
-118,VidCallConfirmation,Сообщения,Подтверждать видеозвонок,planned,VidCallConfirmation,,Не реализовано; требуется отдельный адаптер и тест
+118,VidCallConfirmation,Сообщения,Подтверждать видеозвонок,host_partial,VidCallConfirmation,,Экспериментальный адаптер: только callback приглашения участников в ChatController; без автоматического восстановления после перезапуска. Проверка iPhone ожидается.
 119,VideoDownload,Медиа,Загрузка видео,planned,VideoDownload,VideoDownloadDesc,Не реализовано; требуется отдельный адаптер и тест
 120,LocalAudioExport,Музыка,Сохранить локальный аудиофайл в «Файлы»,local_source,,,Самостоятельный экспорт уже доступного локального аудио; не загрузчик VK
 121,LocalDiagnostics,Общие,Диагностика AresVK,local_source,,,Локальный отчёт без данных аккаунта

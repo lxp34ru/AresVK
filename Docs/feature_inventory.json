@@ -24,10 +24,10 @@
     "id": "AudCallConfirmation",
     "group": "Сообщения",
     "title": "Подтверждать аудиозвонок",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "AudCallConfirmation",
     "description_key": "",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный адаптер: только callback приглашения участников в ChatController; без автоматического восстановления после перезапуска. Проверка iPhone ожидается."
   },
   {
     "index": 3,
@@ -1184,10 +1184,10 @@
     "id": "VidCallConfirmation",
     "group": "Сообщения",
     "title": "Подтверждать видеозвонок",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "VidCallConfirmation",
     "description_key": "",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Экспериментальный адаптер: только callback приглашения участников в ChatController; без автоматического восстановления после перезапуска. Проверка iPhone ожидается."
   },
   {
     "index": 119,
