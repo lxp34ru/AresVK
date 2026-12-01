@@ -84,3 +84,5 @@ The original strings describe media download and a «Скачать фото» a
 DownloadAllImages uses the original catalog label «Скачать все фото» within FeedDownload. Current partial scope is the confirmed visible native cell only, not a whole arbitrary publication. No separate settings switch.
 
 DownloadStoriesDesc in supplied OrwellVK: «Добавляет кнопку загрузки в контекстное меню историй». DownloadStory is «Скачать историю», DownloadAllStories is «Скачать все истории». The initial adaptation uses a preview context action inside the exact native context controller, not a proven replacement of the original menu-row placement. Only eligible editable photo stories; no video or batch story claim.
+
+DownloadAllStories now reuses the native panel menu and original «Скачать все истории» label when an exact own-story container qualifies. No new standalone menu or automatic downloads.

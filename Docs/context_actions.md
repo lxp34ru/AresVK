@@ -36,3 +36,5 @@ The DownloadImage action now prefers the exact already-authorized originalVarian
 DownloadAllImages now has a partial same-cell original-photo batch path under FeedDownload. The action appears only when all recognized exact visible photo views in that cell have unique eligible original URLs (2–10). Confirmation discloses cell scope; all files must validate before one Photos transaction. Other cells/album routes remain unverified.
 
 DownloadStories/DownloadStory have a partial original still-photo route via the exact native story context controller's visible interactive preview, only with native see/edit permission and no known restrictions. The native menu-row placement, video and DownloadAllStories remain planned/unverified.
+
+DownloadAllStories now has a narrow own-story batch adapter in an existing native panel UIMenu. Requires exact selected item/visible cell/container and all 2–10 original editable photo stories eligible; no video or unknown model conversion. No separate setting.
