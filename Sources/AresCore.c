@@ -1,0 +1,27 @@
+#include "AresCore.h"
+AresStatus AresEvaluate(AresProbe p) {
+    if (!p.allowed) return ARES_RESTRICTED;
+    if (!p.implemented) return ARES_UNIMPLEMENTED;
+    if (p.quarantined) return ARES_QUARANTINED;
+    if (!p.host_verified) return ARES_HOST_CHANGED;
+    if (!p.class_present) return ARES_CLASS_MISSING;
+    if (!p.method_present) return ARES_METHOD_MISSING;
+    if (!p.abi_matches) return ARES_ABI_CHANGED;
+    if (!p.initialized) return ARES_INIT_FAILED;
+    return ARES_READY;
+}
+AresState AresRequest(AresStatus s, bool requested) {
+    return (AresState){s, requested && s == ARES_READY};
+}
+const char *AresReason(AresStatus s) {
+    switch (s) {
+        case ARES_READY: return "Готово";
+        case ARES_UNIMPLEMENTED: return "Функция ещё не адаптирована.";
+        case ARES_RESTRICTED: return "Эта возможность не поддерживается.";
+        case ARES_HOST_CHANGED: return "Функция пока не поддерживает эту версию ВК.";
+        case ARES_CLASS_MISSING: case ARES_METHOD_MISSING: case ARES_ABI_CHANGED: return "Функция несовместима с этой версией ВК.";
+        case ARES_INIT_FAILED: return "Не удалось включить функцию.";
+        case ARES_QUARANTINED: return "Функция отключена после ошибки.";
+        default: return "Неизвестная ошибка совместимости.";
+    }
+}

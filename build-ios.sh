@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+mkdir -p build
+xcrun --sdk iphoneos clang -arch arm64 -isysroot "$SDK" -miphoneos-version-min=17.6 \
+  -dynamiclib -fobjc-arc -Wall -Wextra -Wno-unused-parameter \
+  -framework Foundation -framework UIKit -framework UniformTypeIdentifiers \
+  -install_name @rpath/AresVK.dylib Sources/AresCore.c Sources/AresRuntime.m Sources/AresUI.m \
+  -o build/AresVK.dylib

@@ -1,0 +1,6 @@
+#import <Foundation/Foundation.h>
+#import "AresCore.h"
+// Read-only compatibility probe. Never changes the host or installs a hook.
+AresStatus AresCheckMethod(NSString *className, NSString *selectorName,
+                           NSString *expectedEncoding, BOOL classMethod);
+BOOL AresVerifiedHost(void);

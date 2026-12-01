@@ -1,0 +1,18 @@
+{
+  "upstream": "OrwellVK 1.2",
+  "original_resource_sha256": "498c481f07ba9ccd9a51755308c4d7243e684a3479250ee24461fc6d1c1189fe",
+  "localization_keys": 392,
+  "host": {
+    "CFBundleIdentifier": "com.hvosty.app",
+    "CFBundleVersion": "29",
+    "CFBundleShortVersionString": "1.0.4",
+    "MinimumOSVersion": "17.6"
+  },
+  "inventory_counts": {
+    "planned": 109,
+    "excluded": 7,
+    "restricted": 4,
+    "local_source": 2
+  },
+  "limitations": "Inventory from localization keys, not exhaustive behavior verification; no upstream implementation copied."
+}

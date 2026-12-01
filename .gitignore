@@ -1,0 +1,10 @@
+build/
+*.ipa
+*.deb
+*.dylib
+*.mobileprovision
+*.p12
+*.p8
+*.pem
+.env
+.DS_Store
