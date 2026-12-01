@@ -34,10 +34,10 @@
     "id": "AudioDeleteConfirmation",
     "group": "Музыка",
     "title": "Подтверждать удаление аудиозаписи",
-    "state": "planned",
+    "state": "excluded",
     "source_key": "AudioDeleteConfirmation",
     "description_key": "",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Ресурс OrwellVK содержит текст диалога подтверждения удаления, а не самостоятельный переключатель. Отдельная локальная медиатека исключена пользователем."
   },
   {
     "index": 4,
@@ -474,10 +474,10 @@
     "id": "FeedNoStoryBanner",
     "group": "Лента",
     "title": "Скрыть истории",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "FeedNoStoryBanner",
     "description_key": "FeedNoStoryBannerDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Согласно назначению OrwellVK: скрытие баннера историй. Адаптер только для верхнего блока StoryFeedPreviewViewController/StoryFeedPreviewModuleViewController с флагом isTopLevelStoriesFeedController. Видимость без изменения индексов и размеров; iPhone не проверен."
   },
   {
     "index": 48,
@@ -684,10 +684,10 @@
     "id": "NoCreateStory",
     "group": "Интерфейс",
     "title": "Скрыть кнопку «Создать»",
-    "state": "planned",
+    "state": "host_partial",
     "source_key": "NoCreateStory",
     "description_key": "NoCreateStoryDesc",
-    "note": "Не реализовано; требуется отдельный адаптер и тест"
+    "note": "Согласно назначению OrwellVK: скрытие кнопки создания истории. Адаптер только ячейки с точной моделью StoryFeedCreateStoryItem; не меняет источник данных. Возможен пустой слот; iPhone не проверен."
   },
   {
     "index": 69,

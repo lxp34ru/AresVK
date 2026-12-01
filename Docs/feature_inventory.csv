@@ -2,7 +2,7 @@ index,id,group,title,state,source_key,description_key,note
 0,ActiveTabs,Интерфейс,Отображаемые вкладки,planned,ActiveTabs,,Не реализовано; требуется отдельный адаптер и тест
 1,AddCbAction,Общие,Через меню вкладок,planned,AddCbAction,AddCbActionDesc,Не реализовано; требуется отдельный адаптер и тест
 2,AudCallConfirmation,Сообщения,Подтверждать аудиозвонок,host_partial,AudCallConfirmation,,"Экспериментально: прямые действия аудиозвонков в диалоге, контакте и групповом чате плюс приглашение участников. Только точный UUID, подпись метода и проверенный presenter; сеанс до перезапуска, iPhone не проверен."
-3,AudioDeleteConfirmation,Музыка,Подтверждать удаление аудиозаписи,planned,AudioDeleteConfirmation,,Не реализовано; требуется отдельный адаптер и тест
+3,AudioDeleteConfirmation,Музыка,Подтверждать удаление аудиозаписи,excluded,AudioDeleteConfirmation,,"Ресурс OrwellVK содержит текст диалога подтверждения удаления, а не самостоятельный переключатель. Отдельная локальная медиатека исключена пользователем."
 4,AutoCheckCb,Общие,Проверять при запуске,planned,AutoCheckCb,AutoCheckCbDesc,Не реализовано; требуется отдельный адаптер и тест
 5,AutoClearCache,Общие,Очищать кеш при запуске,planned,AutoClearCache,,Не реализовано; требуется отдельный адаптер и тест
 6,AutoLike,Прочее,Автоматический лайк,excluded,Disclaimer,,Исключено по запросу
@@ -46,7 +46,7 @@ index,id,group,title,state,source_key,description_key,note
 44,FeedNoCreators,Лента,Скрыть «Авторы для вас»,planned,FeedNoCreators,FeedNoCreatorsDesc,Не реализовано; требуется отдельный адаптер и тест
 45,FeedNoFriends,Лента,Скрыть «Рекомендуемые друзья»,planned,FeedNoFriends,FeedNoFriendsDesc,Не реализовано; требуется отдельный адаптер и тест
 46,FeedNoMiniApps,Лента,Скрыть «Сервисы»,planned,FeedNoMiniApps,FeedNoMiniAppsDesc,Не реализовано; требуется отдельный адаптер и тест
-47,FeedNoStoryBanner,Лента,Скрыть истории,planned,FeedNoStoryBanner,FeedNoStoryBannerDesc,Не реализовано; требуется отдельный адаптер и тест
+47,FeedNoStoryBanner,Лента,Скрыть истории,host_partial,FeedNoStoryBanner,FeedNoStoryBannerDesc,Согласно назначению OrwellVK: скрытие баннера историй. Адаптер только для верхнего блока StoryFeedPreviewViewController/StoryFeedPreviewModuleViewController с флагом isTopLevelStoriesFeedController. Видимость без изменения индексов и размеров; iPhone не проверен.
 48,FeedNoVKVids,Лента,Скрыть «VK Видео,planned,FeedNoVKVids,FeedNoVKVidsDesc,Не реализовано; требуется отдельный адаптер и тест
 49,FeedPostAsImage,Лента,Сохранить как фото,planned,FeedPostAsImage,FeedPostAsImageDesc,Не реализовано; требуется отдельный адаптер и тест
 50,FeedTranslate,Лента,Перевод постов,planned,FeedTranslate,FeedTranslateDesc,Не реализовано; требуется отдельный адаптер и тест
@@ -67,7 +67,7 @@ index,id,group,title,state,source_key,description_key,note
 65,NativeProgress,Медиа,Прогресс-бар ВК,planned,NativeProgress,NativeProgressDesc,Не реализовано; требуется отдельный адаптер и тест
 66,NoAds,Лента,Отключить рекламу,planned,NoAds,NoAdsDesc,Не реализовано; требуется отдельный адаптер и тест
 67,NoCallButton,Сообщения,Скрыть кнопку «Аудиозвонок»,host_partial,NoCallButton,NoCallButtonDesc,Частично: только штатные UIBarButtonItem с точным target/action известных классов звонков после navigationItemDidUpdate. Без вмешательства в customView или меню; iPhone не проверен.
-68,NoCreateStory,Интерфейс,Скрыть кнопку «Создать»,planned,NoCreateStory,NoCreateStoryDesc,Не реализовано; требуется отдельный адаптер и тест
+68,NoCreateStory,Интерфейс,Скрыть кнопку «Создать»,host_partial,NoCreateStory,NoCreateStoryDesc,Согласно назначению OrwellVK: скрытие кнопки создания истории. Адаптер только ячейки с точной моделью StoryFeedCreateStoryItem; не меняет источник данных. Возможен пустой слот; iPhone не проверен.
 69,NoDiscoverStories,Интерфейс,Скрыть «Интересное»,host_partial,NoDiscoverStories,NoDiscoverStoriesDesc,Частично: видимость StoriesDiscoverView после штатной конфигурации/показа; без изменения моделей и размеров. Эффект проверяется при открытии экрана; iPhone не проверен.
 70,NoDmEye,Сообщения,Скрыть «Глаз»,planned,NoDmEye,NoDmEyeDesc,Не реализовано; требуется отдельный адаптер и тест
 71,NoDmReceipt,Приватность,Анонимное чтение сообщений,planned,NoDmReceipt,NoDmReceiptDesc,Не реализовано; требуется отдельный адаптер и тест

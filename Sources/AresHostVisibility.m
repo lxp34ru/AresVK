@@ -179,4 +179,5 @@ AresState AresRequestCallButton(BOOL video,BOOL on){
 void AresResetHostFeatures(void){
     AresRequestCall(NO,NO);AresRequestCall(YES,NO);AresRequestCallButton(NO,NO);AresRequestCallButton(YES,NO);
     AresRequestVisibility(@"HideChatBanner",NO);AresRequestVisibility(@"NoDiscoverStories",NO);AresRequestPlayerGesture(NO);
+    AresRequestStoryVisibility(@"FeedNoStoryBanner",NO);AresRequestStoryVisibility(@"NoCreateStory",NO);
 }

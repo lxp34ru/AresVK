@@ -1,7 +1,6 @@
 { @"ActiveTabs", @"Интерфейс", @"Отображаемые вкладки", ARES_UNIMPLEMENTED },
 { @"AddCbAction", @"Общие", @"Через меню вкладок", ARES_UNIMPLEMENTED },
 { @"AudCallConfirmation", @"Сообщения", @"Подтверждать аудиозвонок", ARES_UNIMPLEMENTED },
-{ @"AudioDeleteConfirmation", @"Музыка", @"Подтверждать удаление аудиозаписи", ARES_UNIMPLEMENTED },
 { @"AutoCheckCb", @"Общие", @"Проверять при запуске", ARES_UNIMPLEMENTED },
 { @"AutoClearCache", @"Общие", @"Очищать кеш при запуске", ARES_UNIMPLEMENTED },
 { @"BackgroundSupport", @"Медиа", @"Загрузка в фоне", ARES_UNIMPLEMENTED },

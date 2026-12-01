@@ -1,0 +1,28 @@
+# OrwellVK 1.2 interaction reference
+Verified from Russian localization in the supplied OrwellVK_1.2_LocalCleanup_TEST1.deb. Localization is evidence of advertised placement and intent, not full runtime proof. Do not copy upstream executable or blindly port old private class names.
+
+| Feature | Original interaction to preserve |
+|---|---|
+| MusicDownload | Save a track into Files |
+| DownloadViaChips | Existing player download control also saves to Files |
+| FeedDownload | Long press on post, repost or bookmark; select available media; also in chat |
+| DownloadStories | Story context menu download action |
+| ClipsDownload | Download action in clip action panel |
+| ClipsAudioDownload | Save available clip audio |
+| DownloadVoice | Save voice messages |
+| VideoDownload | Whole video or individual episodes |
+| NativeProgress | Video download progress inside the player, not a global overlay |
+| NoCreateStory | Hide create-story button |
+| FeedNoStoryBanner | Hide stories banner |
+| HidePeerBanner | Hide banner on Messages tab |
+| NoCallButton / NoVideoCallButton | Hide matching call button on chat navigation |
+| DisableSwipeToCam | Disable leftward camera-opening swipe on main tab only |
+| HideWidgets | Hide widgets below system icons in Services tab |
+| AddCbAction | Context-menu action on tabs opens VK clipboard link in VK |
+| AutoCheckCb | On app start, check VK clipboard link and offer to open; privacy-safe implementation needs explicit opt-in |
+| SafariRedirect | External (non-VK) links open in Safari |
+| FeedNoFriends / FeedNoCreators / FeedNoClips / FeedNoMiniApps / FeedNoVKVids | Hide corresponding recommendation blocks, not all content of that kind |
+| RemoveDocs / RemoveFaves / RemoveQrScan / RemoveSecurity / RemoveSupport / RemoveVKPay | Hide corresponding native menu entries |
+| ProfilePic | Long press on profile photo/banner to show full-size photo; only content the account is permitted to access |
+
+User override: no separate downloaded-music collection or import/player. AudioDeleteConfirmation is a localized message, not a standalone settings feature. Preserve existing exclusions and do not bypass access restrictions.

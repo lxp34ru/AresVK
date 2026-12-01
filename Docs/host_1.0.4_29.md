@@ -36,3 +36,18 @@ Main executable metadata: _TtC8EDFalcon26MediaBrowserPlayerControls declares lay
 
 ## Native call button visibility
 The guarded `ChatController navigationItemDidUpdate` route is used after the original host method. Only standard UIBarButtonItem instances with known exact call target classes and selectors are eligible; custom views, primary actions, and menus remain untouched. The two toggles are independent and session-only. Buttons already hidden by the host are not claimed. A refresh of the chat navigation may be required. This is a partial, device-unverified adapter; no guarantee that the host constructs its call controls with standard bar items. Call confirmation remains separate.
+
+
+## Stories visibility (revalidated from supplied IPA)
+Main executable SHA-256 ac7be5ccca37347695620d69c035333455bb28b3566a76968162ceaed7027e36; independently parsed 27,411 Objective-C classes with zero parser failures.
+
+| Class | Selector | ABI |
+|---|---|---|
+| StoryFeedPreviewViewController | viewDidLayoutSubviews / isTopLevelStoriesFeedController | v16@0:8 / B16@0:8 |
+| StoryFeedPreviewModuleViewController | viewDidLayoutSubviews / isTopLevelStoriesFeedController | v16@0:8 / B16@0:8 |
+| StoryFeedPreviewCell | setViewModel: / viewModel | v24@0:8@16 / @16@0:8 |
+| StoryFeedPreviewCell | layoutSubviews / prepareForReuse | v16@0:8 |
+| StoryFeedAvatarPreviewCell | layoutSubviews / prepareForReuse | v16@0:8 |
+| StoryFeedCreateStoryItem | kind | q16@0:8 |
+
+Only the exact top-level flag and exact create-story model are used; no enum guess, changes to data-source counts or removal of model objects. Visual space may remain. Runtime semantics and cell model type require device tests.
