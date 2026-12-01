@@ -350,7 +350,7 @@ static void AresOpenPanel(UIViewController *p) {
         for(UIWindow *w in ((UIWindowScene *)scene).windows) {
             if(!w.isKeyWindow || !w.rootViewController) continue;
             static BOOL restored;
-            if(!restored && UIApplication.sharedApplication.applicationState==UIApplicationStateActive){restored=YES;ReconcileVisualPreferences();}
+            if(!restored && UIApplication.sharedApplication.applicationState==UIApplicationStateActive){restored=YES;ReconcileVisualPreferences();AresRestoreHostTabLayoutIfReady();}
             static char installed; if(objc_getAssociatedObject(w,&installed)) continue;
             UILongPressGestureRecognizer *g=[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(open:)]; g.numberOfTouchesRequired=2; g.minimumPressDuration=1.2; g.cancelsTouchesInView=NO; g.delegate=self; [w addGestureRecognizer:g]; objc_setAssociatedObject(w,&installed,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
