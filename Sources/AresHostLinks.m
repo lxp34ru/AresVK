@@ -49,14 +49,36 @@ static void Message(NSString *title,NSString *message){
     UIAlertController *a=[UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Понятно" style:UIAlertActionStyleCancel handler:nil]];[p presentViewController:a animated:YES completion:nil];
 }
+static void OpenVKURL(NSURL *url){
+    if(!url || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive ||
+       (!AresHostLinksEnabled(@"AddCbAction") && !AresHostLinksEnabled(@"AutoCheckCb")))return;
+    [UIApplication.sharedApplication openURL:url options:@{UIApplicationOpenURLOptionUniversalLinksOnly:@YES} completionHandler:^(BOOL success){
+        if(!success)dispatch_async(dispatch_get_main_queue(),^{Message(@"Не удалось открыть ссылку",@"Система не передала ссылку приложению ВК. Ссылка не отправлялась в браузер.");});
+    }];
+}
+static void EnterLink(void){
+    if(!AresHostLinksEnabled(@"AddCbAction") && !AresHostLinksEnabled(@"AutoCheckCb"))return;
+    UIViewController *p=AresVisiblePresenter();
+    if(!p || p.presentedViewController || p.isBeingDismissed || p.transitionCoordinator || [p isKindOfClass:UIAlertController.class])return;
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Перейти по ссылке" message:@"Введите или вставьте HTTPS-ссылку на ВКонтакте." preferredStyle:UIAlertControllerStyleAlert];
+    [a addTextFieldWithConfigurationHandler:^(UITextField *field){field.placeholder=@"Ссылка";field.keyboardType=UIKeyboardTypeURL;field.autocapitalizationType=UITextAutocapitalizationTypeNone;field.autocorrectionType=UITextAutocorrectionTypeNo;field.spellCheckingType=UITextSpellCheckingTypeNo;field.clearButtonMode=UITextFieldViewModeWhileEditing;}];
+    __weak UIAlertController *wa=a;
+    [a addAction:[UIAlertAction actionWithTitle:@"Открыть" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
+        NSURL *url=AresPublicVKURL(wa.textFields.firstObject.text?:@"");
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,350*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+            if(!AresHostLinksEnabled(@"AddCbAction") && !AresHostLinksEnabled(@"AutoCheckCb"))return;
+            if(url)OpenVKURL(url);else Message(@"Нет ссылки ВК",@"Проверьте адрес. Допустима HTTPS-ссылка на vk.com или vk.ru.");
+        });
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Отмена" style:UIAlertActionStyleCancel handler:nil]];
+    [p presentViewController:a animated:YES completion:nil];
+}
 static void OpenClipboard(void){
     if((!AresHostLinksEnabled(@"AddCbAction") && !AresHostLinksEnabled(@"AutoCheckCb")) || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
     NSString *value=UIPasteboard.generalPasteboard.string;
     NSURL *url=AresPublicVKURL(value?:@"");
-    if(!url){Message(@"Нет ссылки ВК",@"Скопируйте HTTPS-ссылку на ВКонтакте.");return;}
-    [UIApplication.sharedApplication openURL:url options:@{UIApplicationOpenURLOptionUniversalLinksOnly:@YES} completionHandler:^(BOOL success){
-        if(!success)dispatch_async(dispatch_get_main_queue(),^{Message(@"Не удалось открыть ссылку",@"Система не передала ссылку приложению ВК. Ссылка не отправлялась в браузер.");});
-    }];
+    if(!url){EnterLink();return;}
+    OpenVKURL(url);
 }
 static void AutoCheckClipboard(void){
     if(!enabled[2] || didCheckAuto || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;

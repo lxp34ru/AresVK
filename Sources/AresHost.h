@@ -80,5 +80,8 @@ AresState AresRequestTracking(BOOL enable);
 AresStatus AresGraffitiStatus(void);
 BOOL AresGraffitiEnabled(void);
 AresState AresRequestGraffiti(BOOL enable);
+AresStatus AresPhotoExportStatus(void);
+BOOL AresPhotoExportEnabled(void);
+AresState AresRequestPhotoExport(BOOL enable);
 void AresResetHostFeatures(void);
 NS_ASSUME_NONNULL_END

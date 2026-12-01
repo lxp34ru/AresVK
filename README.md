@@ -23,7 +23,7 @@ Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executa
 - Experimental DisableTracking: opt-out of exact post-text selection/copy analytics only. No global request interception or account/security changes. Session-only, all other tracking routes remain unverified.
 - Local diagnostic screen. No telemetry.
 
-Inventory: 122 preliminary positions (45 planned, 62 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
+Inventory: 122 preliminary positions (42 planned, 65 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
 
 ## Validation
 `sh test-core.sh`: portable C tests (ASan/UBSan).
@@ -45,3 +45,5 @@ LanguageHeader now presents the actual system-supported language list on iOS 18+
 Direct audio download hardening checks temporary storage budget, limits transfers to one active session and one eligible foreground retry, throttles progress, cancels non-opted-in background transfers and preserves native context menu actions. No changes to native media availability or access control.
 
 Experimental EcoGraffities adapter: bounded downscale of static UIImage passed to the exact native graffiti preview initializer; maximum 1024px longest dimension, no upscale, alpha preserved, native callback untouched. Actual upload path and compressed encoded size still require host tests.
+
+Experimental FeedDownload/DownloadImage for already-loaded editable, unrestricted static photos in two exact post-cell photo views, via add-only Photos authorization. No original file retrieval or bulk export yet. CopyLink is a manual link input fallback within the existing clipboard route; no independent switch.

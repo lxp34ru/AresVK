@@ -75,7 +75,7 @@ static void RunGuards(void){
     RequireInactive(AresRequestHostExtras(@"FeedTranslate",YES));
     RequireInactive(AresRequestHostExtras(@"DisableMarusya",YES));
     RequireInactive(AresRequestWidgets(YES));
-    RequireInactive(AresRequestTracking(YES));RequireInactive(AresRequestGraffiti(YES));
+    RequireInactive(AresRequestTracking(YES));RequireInactive(AresRequestGraffiti(YES));RequireInactive(AresRequestPhotoExport(YES));
     RequireInactive(AresRequestCall(NO,YES));RequireInactive(AresRequestCall(YES,YES));
     RequireInactive(AresRequestCallButton(NO,YES));RequireInactive(AresRequestCallButton(YES,YES));
     RequireInactive(AresRequestVisibility(@"HideChatBanner",YES));

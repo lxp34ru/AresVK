@@ -77,3 +77,6 @@ The original description explicitly specifies translating post text/descriptions
 LanguageHeader is an existing OrwellVK Russian label («Язык перевода»), not an invented feature. The adaptation uses the languages actually returned by Apple LanguageAvailability rather than an invented fixed list, with an explicit target through TranslationSession.Configuration on iOS 18+. The automatic system sheet remains available. No persistent language preference is included in the visual JSON import.
 
 EcoGraffitiesDesc says compress graffiti for fast sending, useful for sticker imitation. The experimental adaptation uses only the native graffiti preview's image argument, with a conservative 1024px longest-side target, not a global image hook. Native send callback is unchanged; compressed upload size and behavior are not inferred from metadata.
+
+## FeedDownload / DownloadImage / CopyLink
+The original strings describe media download and a «Скачать фото» action; the initial adapter saves an already-loaded editable photo only, not the original network file or all media. The reference label «Ссылка» is reused for a manual input fallback of «Перейти по ссылке» when the clipboard is invalid; exact original field placement was not established. No new settings categories or independent switches.
