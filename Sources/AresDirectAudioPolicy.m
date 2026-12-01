@@ -1,4 +1,5 @@
 #import "AresDirectAudioPolicy.h"
+#import "AresMediaRetryPolicy.h"
 unsigned long long AresDirectAudioLimit(void){return 512ULL*1024*1024;}
 NSURL *AresDirectAudioURL(id value){
     NSString *s=[value isKindOfClass:NSURL.class]?[(NSURL *)value absoluteString]:[value isKindOfClass:NSString.class]?value:nil;
@@ -31,14 +32,7 @@ BOOL AresAudioCapacityEnough(unsigned long long available,unsigned long long byt
     return available>=reserve && (available-reserve)/copies>=bytes;
 }
 BOOL AresAudioMayRetry(NSError *error,unsigned attempts,BOOL active,BOOL policyFailure){
-    if(!error || attempts>=2 || !active || policyFailure || ![error.domain isEqualToString:NSURLErrorDomain])return NO;
-    switch(error.code){
-        case NSURLErrorTimedOut:
-        case NSURLErrorNetworkConnectionLost:
-        case NSURLErrorNotConnectedToInternet:
-        case NSURLErrorCannotConnectToHost:return YES;
-        default:return NO;
-    }
+    return AresMediaMayRetry(error,attempts,active,policyFailure,NO);
 }
 BOOL AresAudioProgressDue(double last,double now,BOOL complete){
     if(!isfinite(last) || !isfinite(now) || last<0 || now<0 || now<last)return NO;
