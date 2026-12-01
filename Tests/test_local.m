@@ -3,6 +3,7 @@
 #import "AresLinks.h"
 #import "AresCategories.h"
 #import "AresDirectAudioPolicy.h"
+#import "AresMediaRetryPolicy.h"
 #import "AresCache.h"
 #import "AresVisibilityPolicy.h"
 #import "AresProfilePolicy.h"
@@ -160,6 +161,16 @@ int main(void){@autoreleasepool{
     assert(!AresAudioCapacityEnough(ULLONG_MAX,size,3));
     NSError *transient=[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNetworkConnectionLost userInfo:nil];
     assert(AresAudioMayRetry(transient,1,YES,NO));
+    for(NSNumber *code in @[@(NSURLErrorTimedOut),@(NSURLErrorNetworkConnectionLost),@(NSURLErrorNotConnectedToInternet),@(NSURLErrorCannotConnectToHost)]){
+        NSError *retryError=[NSError errorWithDomain:NSURLErrorDomain code:code.integerValue userInfo:nil];
+        for(unsigned attempts=0;attempts<4;attempts++)for(unsigned flags=0;flags<8;flags++)
+            assert(AresMediaMayRetry(retryError,attempts,!!(flags&1),!!(flags&2),!!(flags&4))==(attempts==1 && flags==1));
+    }
+    assert(!AresMediaMayRetry(nil,1,YES,NO,NO));
+    assert(!AresMediaMayRetry([NSError errorWithDomain:@"Other" code:NSURLErrorTimedOut userInfo:nil],1,YES,NO,NO));
+    for(NSNumber *code in @[@(NSURLErrorCancelled),@(NSURLErrorUserAuthenticationRequired),@(NSURLErrorServerCertificateUntrusted),@(NSURLErrorBadServerResponse)])
+        assert(!AresMediaMayRetry([NSError errorWithDomain:NSURLErrorDomain code:code.integerValue userInfo:nil],1,YES,NO,NO));
+    puts("PASS: common retry policy accepts only first transient failure, active app, no rejected policy and no accepted file");
     assert(!AresAudioMayRetry(transient,2,YES,NO));
     assert(!AresAudioMayRetry(transient,1,NO,NO));
     assert(!AresAudioMayRetry(transient,1,YES,YES));
