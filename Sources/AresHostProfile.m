@@ -128,6 +128,7 @@ static void PresentInfo(UIViewController *p,id user,BOOL onlyPlatform){
 @property(nonatomic,weak) UIViewController *header;
 @property(nonatomic,weak) UIButton *button;
 @property(nonatomic,strong) UIMenu *originalMenu,*installedMenu;
+@property(nonatomic,copy) NSString *userID;
 @property(nonatomic,strong) UIContextMenuInteraction *interaction;
 @end
 static NSArray<UIAction *> *Actions(UIViewController *vc,UIButton *button){
@@ -182,11 +183,13 @@ static void Attach(UIViewController *vc){
     UIButton *button=NativeButton(vc);if(!button || !button.window)return;
     [headers addObject:vc];
     AresProfileBinding *old=objc_getAssociatedObject(button,&BindingKey);
-    if(old && old.header==vc && (!old.installedMenu || old.installedMenu==button.menu))return;
+    NSString *uid=AresProfileIdentifier(Get(User(vc,button),@"VKUser",@"uid",NSObject.class,NO,YES));
+    if(old && old.header==vc && uid && [old.userID isEqualToString:uid] && (!old.installedMenu || old.installedMenu==button.menu))return;
     if(old)Remove(button);
+    if(!uid)return;
     if(button.showsMenuAsPrimaryAction)return;
     NSArray *actions=Actions(vc,button);if(!actions.count)return;
-    AresProfileBinding *binding=[AresProfileBinding new];binding.header=vc;binding.button=button;
+    AresProfileBinding *binding=[AresProfileBinding new];binding.header=vc;binding.button=button;binding.userID=uid;
     if(button.menu){
         binding.originalMenu=button.menu;
         binding.installedMenu=[button.menu menuByReplacingChildren:[button.menu.children arrayByAddingObjectsFromArray:actions]];

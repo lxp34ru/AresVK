@@ -1,21 +1,13 @@
 #import "AresHostProbe.h"
 #import "AresRuntime.h"
-#include <stdlib.h>
-#include <string.h>
+#import "AresMethodPolicy.h"
 AresStatus AresOwnMethod(NSString *name,NSString *selector,NSString *abi,Class base,Method *out){
     if(out)*out=NULL;
     if(!NSThread.isMainThread)return ARES_INIT_FAILED;
     if(!AresVerifiedHost())return ARES_HOST_CHANGED;
+    if(!name.length || !selector.length || !abi.length || !base)return ARES_INIT_FAILED;
     Class c=objc_lookUpClass(name.UTF8String);
-    if(!c)return ARES_CLASS_MISSING;
-    if(!base || ![c isSubclassOfClass:base])return ARES_ABI_CHANGED;
-    SEL s=NSSelectorFromString(selector);unsigned count=0;Method *list=class_copyMethodList(c,&count),m=NULL;
-    for(unsigned i=0;i<count;i++)if(method_getName(list[i])==s){m=list[i];break;}
-    free(list);
-    if(!m)return ARES_METHOD_MISSING;
-    const char *enc=method_getTypeEncoding(m);
-    if(!enc || strcmp(enc,abi.UTF8String))return ARES_ABI_CHANGED;
-    if(out)*out=m;return ARES_READY;
+    return AresFindOwnMethod(c,NSSelectorFromString(selector),abi.UTF8String,base,out);
 }
 BOOL AresInstallIMP(Method m,IMP original,IMP replacement){
     if(!m || !original || !replacement || method_getImplementation(m)!=original)return NO;

@@ -26,6 +26,16 @@ static Class itemClass,legacyClass,mainClass;
 static Class typedClasses[4];
 static uint32_t typedMasks[4];
 static char ParsedMarker,ServicesParserMarker;
+// Objective-C init-family convention: consumed self, retained result.
+typedef id (*AresMiniAppsInitIMP)(id __attribute__((ns_consumed)),SEL,BOOL,id) __attribute__((ns_returns_retained));
+static AresMiniAppsInitIMP miniAppsInitOriginal;
+static Class miniAppsParserClass;
+static id AresMiniAppsInit(id parser __attribute__((ns_consumed)),SEL selector,BOOL isGames,id session) __attribute__((ns_returns_retained));
+static id AresMiniAppsInit(id parser __attribute__((ns_consumed)),SEL selector,BOOL isGames,id session){
+    id result=miniAppsInitOriginal(parser,selector,isGames,session);
+    if(result && object_getClass(result)==miniAppsParserClass)objc_setAssociatedObject(result,&ServicesParserMarker,@(!isGames),OBJC_ASSOCIATION_RETAIN);
+    return result;
+}
 static NSString *const Framework=@"KUCedar.framework/KUCedar";
 static NSString *const UUID=@"f98257a747f335d584bf1b90c447cb59";
 static uint32_t Mask(NSString *key){
@@ -112,12 +122,9 @@ static AresStatus Install(Route *r){
         return Filter(model,result);
     });
     else if([r->selector isEqualToString:@"initWithIsGames:session:"]){
-        Class exact=objc_lookUpClass(r->cls.UTF8String);
-        hook=imp_implementationWithBlock(^id(id parser,BOOL isGames,id session){
-            id result=((id(*)(id,SEL,BOOL,id))original)(parser,selector,isGames,session);
-            if(result && object_getClass(result)==exact)objc_setAssociatedObject(result,&ServicesParserMarker,@(!isGames),OBJC_ASSOCIATION_RETAIN);
-            return result;
-        });
+        miniAppsParserClass=objc_lookUpClass(r->cls.UTF8String);
+        miniAppsInitOriginal=(AresMiniAppsInitIMP)original;
+        hook=(IMP)AresMiniAppsInit;
     }else{
         uint32_t mask=r->mask;Class exact=objc_lookUpClass(r->cls.UTF8String);
         hook=imp_implementationWithBlock(^id(id parser,id data){
@@ -131,7 +138,7 @@ static AresStatus Install(Route *r){
         });
     }
     if(!hook)return ARES_INIT_FAILED;
-    if(!AresInstallIMP(m,original,hook)){imp_removeBlock(hook);return ARES_QUARANTINED;}
+    if(!AresInstallIMP(m,original,hook)){if(hook!=(IMP)AresMiniAppsInit)imp_removeBlock(hook);return ARES_QUARANTINED;}
     r->hook=hook;return ARES_READY;
 }
 AresState AresRequestHostFeed(NSString *key,BOOL on){

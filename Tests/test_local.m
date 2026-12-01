@@ -88,6 +88,7 @@ int main(void){@autoreleasepool{
     assert([AresProfilePlatformText(YES,NO,YES) isEqual:@"VK Мессенджер"]);
     assert([AresProfilePlatformText(YES,NO,NO) isEqual:@"Точная платформа не указана"]);
     puts("PASS: profile original URL, identifier and visible platform policy");
+    extern void TestRuntimePolicy(void);TestRuntimePolicy();
     TestAudioExport();
     for(NSString *s in @[@"https://example.test/a.mp3",@"https://example.test/a.M4A?x=1",@"https://example.test:443/music/a.flac"])assert(AresDirectAudioURL(s));
     for(NSString *s in @[@"http://example.test/a.mp3",@"https://example.test/a.m3u8",@"https://example.test/audio",@"https://user@example.test/a.mp3",@"https://example.test:444/a.mp3",@"https://example.test/a.mp3#fragment",@"file:///tmp/a.mp3",@"https://example.test/a.mp3\\x"])assert(!AresDirectAudioURL(s));

@@ -15,9 +15,10 @@ Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executa
 - Experimental visual hiding of ten native search tabs and six native side-menu rows, with exact screen checks and RU/EN title matching. Preserves native model counts and selected search tab; may leave gaps. No account controls disabled. Device-unverified.
 - Experimental feed-page filtering of recognized friends, mini-apps, clip collections, recommended videos and ad models. Original arrays are preserved, unknown/all-filtered pages pass through. New loads only; model shape, pagination and coverage require device validation.
 - Experimental native profile avatar context actions for original visible photo, loaded name/ID and visible host platform information. Preserves native menu/tap; original image uses in-app Safari, exact device icon and profile-description placement remain unimplemented.
+- Experimental contextual copy of visible plain post text, scoped native main-tab redesign getter and Services assistant-icon opt-out. These do not replace native selection, reorder tabs, or block microphone activation globally. Runtime probe now uses own Method identity instead of allocating method lists per call; mini-app initializer ownership corrected and avatar bindings revalidate reused user identity.
 - Local diagnostic screen. No telemetry.
 
-Inventory: 122 preliminary positions (61 planned, 46 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
+Inventory: 122 preliminary positions (58 planned, 49 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
 
 ## Validation
 `sh test-core.sh`: portable C tests (ASan/UBSan).
