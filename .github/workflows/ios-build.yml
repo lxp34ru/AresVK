@@ -2,7 +2,7 @@ name: AresVK iOS build
 
 on:
   push:
-    branches: [main, 'codex/stabilize-ios-validation']
+    branches: [main, 'codex/stabilize-ios-validation', 'codex/aresvk-acceptance-*']
     paths:
       - 'Sources/**'
       - 'Tests/**'
