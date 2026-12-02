@@ -2,6 +2,7 @@
 #import "AresHostProbe.h"
 #import "AresRuntime.h"
 #import "AresFeedPolicy.h"
+#import "AresViewPairLease.h"
 #import <objc/runtime.h>
 
 // Visual-only route for a dedicated recommended-author list in the main feed.
@@ -13,15 +14,7 @@ static NSString *const News=@"NewsContainerViewController";
 static NSString *const Feed=@"F25AnyFeedController";
 static IMP layoutHook,reuseHook;
 static BOOL enabled,quarantine;
-static char LeaseKey;
-static NSHashTable<UITableViewCell *> *leases;
-
-@interface AresCreatorLease:NSObject
-@property(nonatomic,weak) UIView *list,*header;
-@property(nonatomic) BOOL listInteraction,headerInteraction,listAccessibility,headerAccessibility;
-@end
-@implementation AresCreatorLease
-@end
+static NSHashTable<AresViewPairLease *> *leases;
 
 static BOOL Exact(id obj,NSString *name){return obj && object_getClass(obj)==objc_lookUpClass(name.UTF8String);}
 static BOOL MainImageClass(NSString *name){
@@ -107,47 +100,39 @@ static UIView *MatchingSiblingHeader(UIView *list,UITableViewCell *cell){
     }
     return lists==1?header:nil;
 }
+static void RestoreLease(AresViewPairLease *lease){
+    if(!lease)return;
+    [leases removeObject:lease];[lease restore];
+}
 static void Restore(UITableViewCell *cell){
-    AresCreatorLease *l=objc_getAssociatedObject(cell,&LeaseKey);if(!l)return;
-    objc_setAssociatedObject(cell,&LeaseKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [leases removeObject:cell];
-    UIView *list=l.list,*header=l.header;
-    if(list && Exact(list,Authors) && [list isDescendantOfView:cell.contentView]){
-        if(list.hidden)list.hidden=NO;
-        if(!list.userInteractionEnabled)list.userInteractionEnabled=l.listInteraction;
-        if(list.accessibilityElementsHidden)list.accessibilityElementsHidden=l.listAccessibility;
-    }
-    if(header && Exact(header,Header) && [header isDescendantOfView:cell.contentView]){
-        if(header.hidden)header.hidden=NO;
-        if(!header.userInteractionEnabled)header.userInteractionEnabled=l.headerInteraction;
-        if(header.accessibilityElementsHidden)header.accessibilityElementsHidden=l.headerAccessibility;
-    }
+    RestoreLease([AresViewPairLease leaseForObject:cell]);
+}
+static void RestoreAll(void){
+    for(AresViewPairLease *lease in leases.allObjects)RestoreLease(lease);
 }
 static void Apply(UIView *list){
     if(!NSThread.isMainThread || !Exact(list,Authors))return;
+    AresViewPairLease *previous=[AresViewPairLease leaseForObject:list];
     UITableViewCell *cell=CurrentFeedCell(list);
+    // A view may move to another cell or leave the active feed. Its lease
+    // follows the exact identity, even when the previous cell disappeared.
+    if(previous && (previous.owner!=cell || !cell))RestoreLease(previous);
     if(!cell)return;
-    AresCreatorLease *old=objc_getAssociatedObject(cell,&LeaseKey);
+    AresViewPairLease *old=[AresViewPairLease leaseForObject:cell];
     UIView *header=AresCreatorsEnabled()?MatchingSiblingHeader(list,cell):nil;
-    if(old && (old.list!=list || old.header!=header || !header)){
-        Restore(cell);old=nil;
+    if(old && (old.first!=list || old.second!=header || !header)){
+        RestoreLease(old);old=nil;
     }
-    if(!header || cell.selected || cell.highlighted){if(old)Restore(cell);return;}
+    if(!header || cell.selected || cell.highlighted){if(old)RestoreLease(old);return;}
     if(old){
-        if(list.hidden && header.hidden)return;
-        // A native layout changed the visible state. Drop our prior lease first,
-        // then acquire only when both confirmed views are natively visible.
-        Restore(cell);
+        if(list.hidden && header.hidden && !list.userInteractionEnabled && !header.userInteractionEnabled &&
+           list.accessibilityElementsHidden && header.accessibilityElementsHidden)return;
+        // A distinguishable native state change invalidates this lease.
+        RestoreLease(old);
     }
     if(list.hidden || header.hidden)return;
-    AresCreatorLease *l=[AresCreatorLease new];l.list=list;l.header=header;
-    l.listInteraction=list.userInteractionEnabled;l.headerInteraction=header.userInteractionEnabled;
-    l.listAccessibility=list.accessibilityElementsHidden;l.headerAccessibility=header.accessibilityElementsHidden;
-    objc_setAssociatedObject(cell,&LeaseKey,l,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [leases addObject:cell];
-    list.accessibilityElementsHidden=YES;header.accessibilityElementsHidden=YES;
-    list.userInteractionEnabled=NO;header.userInteractionEnabled=NO;
-    list.hidden=YES;header.hidden=YES;
+    AresViewPairLease *lease=[AresViewPairLease acquireForOwner:cell first:list second:header];
+    if(lease)[leases addObject:lease];
 }
 static AresStatus Install(BOOL reuse){
     Method m=NULL;AresStatus s=AresOwnMethod(reuse?Cell:Authors,reuse?@"prepareForReuse":@"layoutSubviews",
@@ -168,10 +153,10 @@ static AresStatus Install(BOOL reuse){
 }
 AresState AresRequestCreators(BOOL on){
     if(!NSThread.isMainThread)return AresRequest(ARES_INIT_FAILED,false);
-    if(!on){enabled=NO;for(UITableViewCell *cell in leases.allObjects)Restore(cell);return AresRequest(Check(),false);}
+    if(!on){enabled=NO;RestoreAll();return AresRequest(Check(),false);}
     AresStatus s=Check();if(s!=ARES_READY)return AresRequest(s,true);
     if(!leases)leases=[NSHashTable weakObjectsHashTable];
     s=Install(YES);if(s==ARES_READY)s=Install(NO);
-    if(s!=ARES_READY){enabled=NO;quarantine=YES;for(UITableViewCell *cell in leases.allObjects)Restore(cell);return AresRequest(s,true);}
+    if(s!=ARES_READY){enabled=NO;quarantine=YES;RestoreAll();return AresRequest(s,true);}
     enabled=YES;return AresRequest(ARES_READY,true);
 }

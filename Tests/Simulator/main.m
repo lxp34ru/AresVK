@@ -10,6 +10,7 @@
 #import "AresFeedPolicy.h"
 #import "AresVisibilityPolicy.h"
 #import "AresVideoPhotosExport.h"
+#import "AresViewPairLease.h"
 #include <assert.h>
 #include <dlfcn.h>
 
@@ -168,6 +169,42 @@ static void RunUIKit(UIViewController *controller){
     assert(!AresMayHideSearchTab(4,1,1,true,false));
     assert(AresFeedCanFilter(4,1,true));assert(!AresFeedCanFilter(4,4,true));
 }
+static void TestViewPairLease(void){
+    assert(NSThread.isMainThread);
+    UIView *owner=[UIView new],*next=[UIView new],*list=[UIView new],*header=[UIView new];
+    [owner addSubview:list];[owner addSubview:header];
+    list.userInteractionEnabled=YES;list.accessibilityElementsHidden=NO;
+    header.userInteractionEnabled=NO;header.accessibilityElementsHidden=YES;
+    AresViewPairLease *lease=[AresViewPairLease acquireForOwner:owner first:list second:header];
+    assert(lease && lease.owner==owner && lease.first==list && lease.second==header);
+    assert([AresViewPairLease leaseForObject:list]==lease && [AresViewPairLease leaseForObject:header]==lease);
+    assert(list.hidden && header.hidden && !list.userInteractionEnabled && !header.userInteractionEnabled);
+    assert(list.accessibilityElementsHidden && header.accessibilityElementsHidden);
+    assert(![AresViewPairLease acquireForOwner:owner first:list second:header]);
+    // UIKit reparenting cannot strand hidden state on the old cell.
+    [next addSubview:list];[next addSubview:header];
+    assert([AresViewPairLease leaseForObject:list]==lease);
+    [lease restore];[lease restore];
+    assert(!list.hidden && !header.hidden && list.userInteractionEnabled && !header.userInteractionEnabled);
+    assert(!list.accessibilityElementsHidden && header.accessibilityElementsHidden);
+    assert(![AresViewPairLease leaseForObject:owner] && ![AresViewPairLease leaseForObject:list]);
+    AresViewPairLease *second=[AresViewPairLease acquireForOwner:next first:list second:header];
+    assert(second && second!=lease);
+    [lease restore];assert(list.hidden && header.hidden);
+    // A native change distinguishable from our leased value survives restore.
+    header.hidden=NO;header.userInteractionEnabled=YES;header.accessibilityElementsHidden=NO;
+    [second restore];
+    assert(!list.hidden && !header.hidden && header.userInteractionEnabled && !header.accessibilityElementsHidden);
+    // Already-hidden views and foreign ownership are never acquired.
+    list.hidden=YES;assert(![AresViewPairLease acquireForOwner:next first:list second:header]);list.hidden=NO;
+    assert(![AresViewPairLease acquireForOwner:owner first:list second:header]);
+    assert(![AresViewPairLease acquireForOwner:next first:list second:list]);
+    // Detached views retain their marker until the explicit restore.
+    AresViewPairLease *third=[AresViewPairLease acquireForOwner:next first:list second:header];assert(third);
+    [list removeFromSuperview];[header removeFromSuperview];
+    [third restore];assert(!list.hidden && !header.hidden);
+    assert(![AresViewPairLease leaseForObject:list] && ![AresViewPairLease leaseForObject:header]);
+}
 @interface AresFixtureSceneDelegate:UIResponder<UIWindowSceneDelegate>
 @property(nonatomic,strong) UIWindow *window;
 @property(nonatomic) BOOL ran;
@@ -186,14 +223,14 @@ static void RunUIKit(UIViewController *controller){
     dispatch_async(dispatch_get_main_queue(),^{
         TestRuntimePolicy();RunGuards();RunHookLifecycle();
         UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
-        RunUIKit(root);
+        RunUIKit(root);TestViewPairLease();
         NSString *launchID=NSUUID.UUID.UUIDString;
         NSDictionary *accountless=RunAccountlessFixture(root,launchID);
         // AVFoundation and staged file tests run off the main UI thread.
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
         TestVideoPolicy();
         NSMutableDictionary *extended=[accountless mutableCopy];
-        extended[@"cases"]=[accountless[@"cases"] arrayByAddingObject:@"generated H264 video validation and staging"];
+        extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting"]];
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":launchID,
           @"accountless":extended,
           @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha"]};

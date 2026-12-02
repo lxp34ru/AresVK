@@ -32,3 +32,5 @@ Generated PNG/WAV tests reuse the existing PhotoPolicy and AudioExport tests aga
 The account-free fixture also executes the generated H264 video policy and temporary staging tests using the simulator dylib on a background queue. Report requires the named video scenario in both fresh launches. It checks the generated movie and rejection paths, exact copy bytes, independent owned directories and cleanup, not real VK download, Photos or Files UI.
 
 Generated H264 staging tests include deterministic cancellation before copy and during the first copy callback, verifying original preservation and cleanup. The fixture also asserts the production Photos entry point rejects a wrong host without evaluating its eligibility callback or presenting permission. This does not exercise a real Photos transaction or the private VK integration.
+
+Account-free UIKit paired visibility lease scenario checks the actual shared library helper on test-owned views, including mixed prior state, reparenting, detach, ownership conflict, repeated restore and new-lease isolation. No production host guard changes; it does not exercise the private creator-list adapter or native feed layout.

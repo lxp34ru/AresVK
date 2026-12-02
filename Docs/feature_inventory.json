@@ -447,7 +447,7 @@
     "state": "host_partial",
     "source_key": "FeedNoCreators",
     "description_key": "FeedNoCreatorsDesc",
-    "note": "Визуальный адаптер точного AuthorsBlockListView и соседнего BlockHeaderComponentView только внутри подтверждённой текущей PostListTableViewCell активного NewsContainerViewController/F25AnyFeedController. Требует уникальный заголовок UILabel «Авторы для вас» / «Creators for You», один список и один соседний заголовок, не фильтрует каналы или обычные публикации. Восстановление при отключении/reuse; данные и размеры не меняются, возможен пустой промежуток. Реальная структура и охват на iPhone не подтверждены."
+    "note": "Визуальный адаптер точного AuthorsBlockListView и соседнего BlockHeaderComponentView только внутри подтверждённой текущей PostListTableViewCell активного NewsContainerViewController/F25AnyFeedController. Требует уникальный заголовок UILabel «Авторы для вас» / «Creators for You», один список и один соседний заголовок, не фильтрует каналы или обычные публикации. Парная привязка по идентичности представлений, восстановление при отключении/reuse, смене или потере текущего контейнера; данные и размеры не меняются, возможен пустой промежуток. Реальная структура и охват на iPhone не подтверждены."
   },
   {
     "index": 45,
