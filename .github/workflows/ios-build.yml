@@ -72,6 +72,7 @@ jobs:
       - name: Build ARM64 iOS dylib
         run: sh build-ios.sh
       - name: Verify architecture and record build metadata
+        id: arm64_metadata
         run: |
           xcrun lipo -verify_arch arm64 build/AresVK.dylib
           file build/AresVK.dylib
@@ -123,6 +124,7 @@ jobs:
           retention-days: 7
       - name: Build unsigned iPhone Test Host
         id: device_app
+        if: ${{ !cancelled() && steps.arm64_metadata.outcome == 'success' }}
         run: |
           sh build-test-host.sh iphoneos build/test-host-iphoneos/AresVKFixture.app build/AresVK.dylib
           cd build/test-host-iphoneos

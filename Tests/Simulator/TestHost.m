@@ -217,20 +217,6 @@ NSData *AresFixtureWave(void);
                 if(allowed)host.ordinaryActions++;else host.blockedActions++;
                 host.status.text=allowed?@"Разрешённый тестовый материал":@"Нет права экспорта";
             }]];
-            if(!music && self.interactive && [media[@"id"] isEqual:@"v1"]){
-                [self.content addArrangedSubview:[self action:@"row.video_save" title:@"Сохранить тестовое видео в «Фото»"
-                    perform:^{[weak beginFixtureVideo];}]];
-                self.videoProgressView=[[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
-                self.videoProgressView.accessibilityIdentifier=@"video.export.progress";
-                self.videoProgressView.accessibilityLabel=@"Копирование тестового видео";
-                [self.content addArrangedSubview:self.videoProgressView];
-                self.videoStatusLabel=[self label:@""];
-                self.videoStatusLabel.accessibilityIdentifier=@"video.export.status";
-                [self.content addArrangedSubview:self.videoStatusLabel];
-                [self.content addArrangedSubview:[self action:@"row.video_cancel" title:@"Отменить сохранение видео"
-                    perform:^{[weak cancelFixtureVideo];}]];
-                [self updateFixtureVideo];
-            }
         }
     }else if([self.screen isEqual:@"profiles"]){
         for(NSDictionary *profile in self.profiles){
@@ -257,6 +243,20 @@ NSData *AresFixtureWave(void);
                 if(allowed)host.ordinaryActions++;else host.blockedActions++;
                 host.status.text=allowed?@"Разрешённый тестовый материал":@"Нет права экспорта";
             }]];
+            if(!music && self.interactive && [media[@"id"] isEqual:@"v1"]){
+                [self.content addArrangedSubview:[self action:@"row.video_save" title:@"Сохранить тестовое видео в «Фото»"
+                    perform:^{[weak beginFixtureVideo];}]];
+                self.videoProgressView=[[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+                self.videoProgressView.accessibilityIdentifier=@"video.export.progress";
+                self.videoProgressView.accessibilityLabel=@"Копирование тестового видео";
+                [self.content addArrangedSubview:self.videoProgressView];
+                self.videoStatusLabel=[self label:@""];
+                self.videoStatusLabel.accessibilityIdentifier=@"video.export.status";
+                [self.content addArrangedSubview:self.videoStatusLabel];
+                [self.content addArrangedSubview:[self action:@"row.video_cancel" title:@"Отменить сохранение видео"
+                    perform:^{[weak cancelFixtureVideo];}]];
+                [self updateFixtureVideo];
+            }
         }
     }
     [self.view setNeedsLayout];[self.view layoutIfNeeded];
