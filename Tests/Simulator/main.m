@@ -295,6 +295,7 @@ static void TestMenuReusePolicy(void){
     cell.textLabel.text=@"Файлы";
     assert(!AresMenuSelectionMatches(@"RemoveDocs",@[cell.textLabel.text],YES,NO,YES,cell.hidden));
 }
+void TestMediaOperationLease(void);
 @interface AresFixtureSceneDelegate:UIResponder<UIWindowSceneDelegate>
 @property(nonatomic,strong) UIWindow *window;
 @property(nonatomic) BOOL ran;
@@ -313,14 +314,14 @@ static void TestMenuReusePolicy(void){
     dispatch_async(dispatch_get_main_queue(),^{
         TestRuntimePolicy();RunGuards();RunHookLifecycle();
         UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
-        RunUIKit(root);TestViewPairLease();TestHiddenViewLease();TestBarItemLease();TestMenuReusePolicy();
+        RunUIKit(root);TestViewPairLease();TestHiddenViewLease();TestBarItemLease();TestMenuReusePolicy();TestMediaOperationLease();
         NSString *launchID=NSUUID.UUID.UUIDString;
         NSDictionary *accountless=RunAccountlessFixture(root,launchID);
         // AVFoundation and staged file tests run off the main UI thread.
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
         TestVideoPolicy();
         NSMutableDictionary *extended=[accountless mutableCopy];
-        extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting",@"UIKit single visibility lease and owner lifetime",@"UIKit bar item visibility and changed action",@"UIKit menu reuse and current-label guard"]];
+        extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting",@"UIKit single visibility lease and owner lifetime",@"UIKit bar item visibility and changed action",@"UIKit menu reuse and current-label guard",@"shared media reservation and stale release"]];
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":launchID,
           @"accountless":extended,
           @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha"]};

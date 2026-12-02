@@ -42,3 +42,5 @@ Bar-item visibility fixture uses actual UINavigationItem/UIBarButtonItem and sha
 Existing generated WAV scenario now includes multi-chunk copy for all three audio kinds, exact bytes, pre/mid-copy cancellation, source growth and invalid-kind rejection, and temporary directory cleanup. Tests exercise the shared bounded copy also used by video. No actual Files picker or VK request.
 
 Menu reuse scenario uses real UIKit cell, identity lease and the shared current-label predicate: replacing a hidden Files row with Support rejects suppression and restores visibility. Fixture does not execute the private table delegate or alter real host data.
+
+Additional account-free media reservation case uses the actual shared library coordinator (contending acquisitions, stale release, deallocation, off-main rejection). Generated-photo tests add compressed/partial/length rejection. No actual network transfer or Photos write is made in this fixture.

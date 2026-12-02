@@ -3,6 +3,7 @@
 #include "AresTransferBudget.h"
 #import "AresAudioExport.h"
 #import "AresRuntime.h"
+#import "AresMediaOperationLease.h"
 #import "AresHost.h"
 #import <objc/runtime.h>
 static char SessionKey;
@@ -12,6 +13,7 @@ static NSString *const ErrorDomain=@"AresVK.DirectAudio";
 static NSError *Failure(NSString *message){return [NSError errorWithDomain:ErrorDomain code:1 userInfo:@{NSLocalizedDescriptionKey:message}];}
 @interface AresDirectAudioSession:NSObject<NSURLSessionDownloadDelegate>
 @property(nonatomic,weak) UIViewController *presenter;
+@property(nonatomic,strong) AresMediaOperationLease *lease;
 @property(nonatomic,weak) UIAlertController *progress;
 @property(nonatomic,strong) NSURLSession *network;
 @property(nonatomic,strong) NSURLSessionDownloadTask *task;
@@ -73,7 +75,7 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     self.temporaryDirectory=nil;self.downloaded=nil;
     UIViewController *p=self.presenter;
     if(p && objc_getAssociatedObject(p,&SessionKey)==self)objc_setAssociatedObject(p,&SessionKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [activeDownloads removeObject:self];
+    [activeDownloads removeObject:self];[self.lease releaseReservation];self.lease=nil;
 }
 - (void)showError:(NSError *)error{
     UIViewController *p=self.presenter;
@@ -259,7 +261,8 @@ BOOL AresStartAuthorizedAudioDownload(UIViewController *presenter,NSURL *url,NSS
     if(!activeDownloads)activeDownloads=[NSHashTable weakObjectsHashTable];
     // One explicit transfer at a time; no parallel staging copies or competing pickers.
     if(activeDownloads.count || !stillEligible())return NO;
-    AresDirectAudioSession *s=[AresDirectAudioSession new];s.presenter=presenter;s.trackName=trackName;s.kind=kind;s.eligible=stillEligible;
+    AresMediaOperationLease *lease=[AresMediaOperationLease acquire];if(!lease)return NO;
+    AresDirectAudioSession *s=[AresDirectAudioSession new];s.lease=lease;s.presenter=presenter;s.trackName=trackName;s.kind=kind;s.eligible=stillEligible;
     objc_setAssociatedObject(presenter,&SessionKey,s,OBJC_ASSOCIATION_RETAIN_NONATOMIC);[activeDownloads addObject:s];[s start:validated];return YES;
 }
 void AresCancelDirectAudioDownloads(void){

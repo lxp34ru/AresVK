@@ -51,7 +51,7 @@ xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios17.6-simulator" -isysr
     -fobjc-arc -Wall -Wextra -Wno-unused-parameter -ISources \
     -framework Foundation -framework UIKit -framework CoreGraphics -framework ImageIO \
     "$APP/Frameworks/AresVK.dylib" -Wl,-rpath,@executable_path/Frameworks \
-    Tests/test_runtime_policy.m Tests/test_photo_policy.m Tests/test_audio_export.m Tests/test_video_policy.m \
+    Tests/test_runtime_policy.m Tests/test_photo_policy.m Tests/test_audio_export.m Tests/test_video_policy.m Tests/test_media_lease.m \
     Tests/Simulator/Accountless.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
 xcrun otool -L "$APP/AresVKFixture"
 codesign --force --sign - "$APP/Frameworks/AresVK.dylib"
@@ -90,7 +90,7 @@ assert reports[0]["launch_id"]!=reports[1]["launch_id"]
 expected_cases={"public UIKit tab projection and selection","invalid layout leaves fixture unchanged",
                 "cross-process local layout persistence","synthetic HTTP and retry policy",
                 "generated PNG validation and batch limits","generated WAV staging and cleanup",
-                "generated H264 video validation and staging","UIKit paired visibility lease reuse and reparenting","UIKit single visibility lease and owner lifetime","UIKit bar item visibility and changed action","UIKit menu reuse and current-label guard"}
+                "generated H264 video validation and staging","UIKit paired visibility lease reuse and reparenting","UIKit single visibility lease and owner lifetime","UIKit bar item visibility and changed action","UIKit menu reuse and current-label guard","shared media reservation and stale release"}
 for r,phase,state in zip(reports,("first","relaunch"),("saved","restored_and_reset")):
     assert r["scope"]=="isolated iOS simulator fixture; NOT Hvosty"
     a=r["accountless"]

@@ -4,9 +4,11 @@
 #import "AresMediaRetryPolicy.h"
 #import "AresProfilePolicy.h"
 #import "AresRuntime.h"
+#import "AresMediaOperationLease.h"
 #import <Photos/Photos.h>
 @interface AresPhotoTransfer:NSObject<NSURLSessionDownloadDelegate>
 @property(nonatomic,weak) UIViewController *presenter;
+@property(nonatomic,strong) AresMediaOperationLease *lease;
 @property(nonatomic,weak) UIAlertController *progress;
 @property(nonatomic,strong) NSURL *source;
 @property(nonatomic,copy) NSArray<NSURL *> *sources;
@@ -46,7 +48,7 @@ static AresPhotoTransfer *active;
     void (^done)(NSString *)=self.completion;self.completion=nil;
     UIAlertController *a=self.progress;self.progress=nil;
     // Keep ownership through dismissal so a new session cannot race the old alert.
-    void (^complete)(void)=^{if(active==self)active=nil;if(done)done(message);};
+    void (^complete)(void)=^{[self.lease releaseReservation];self.lease=nil;if(active==self)active=nil;if(done)done(message);};
     if(a.presentingViewController && !a.isBeingDismissed)[a dismissViewControllerAnimated:UIApplication.sharedApplication.applicationState==UIApplicationStateActive completion:complete];
     else dispatch_async(dispatch_get_main_queue(),complete);
 }
@@ -224,7 +226,8 @@ BOOL AresStartPhotoBatchTransfer(UIViewController *presenter,NSArray<NSURL *> *u
        capacity.unsignedLongLongValue<32ULL*1024*1024)return NO;
     PHAuthorizationStatus status=[PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelAddOnly];
     if(status!=PHAuthorizationStatusAuthorized && status!=PHAuthorizationStatusLimited)return NO;
-    AresPhotoTransfer *s=[AresPhotoTransfer new];s.presenter=presenter;s.sources=[urls copy];s.validatedFiles=[NSMutableArray array];s.eligible=eligible;s.completion=completion;
+    AresMediaOperationLease *lease=[AresMediaOperationLease acquire];if(!lease)return NO;
+    AresPhotoTransfer *s=[AresPhotoTransfer new];s.lease=lease;s.presenter=presenter;s.sources=[urls copy];s.validatedFiles=[NSMutableArray array];s.eligible=eligible;s.completion=completion;
     active=s;[s start];return YES;
 }
 void AresCancelIneligiblePhotoTransfer(void){

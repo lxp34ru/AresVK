@@ -3,6 +3,7 @@
 #import "AresVideoFilePolicy.h"
 #import "AresTransferBudget.h"
 #import "AresRuntime.h"
+#import "AresMediaOperationLease.h"
 #import "AresMediaRetryPolicy.h"
 #import <Photos/Photos.h>
 
@@ -16,6 +17,7 @@ static BOOL PresenterReady(UIViewController *p){
 }
 @interface AresVideoPhotosSession:NSObject<NSURLSessionDownloadDelegate>
 @property(nonatomic,weak) UIViewController *presenter;
+@property(nonatomic,strong) AresMediaOperationLease *lease;
 @property(nonatomic,weak) UIAlertController *alert;
 @property(nonatomic,weak) UIAlertAction *cancelAction;
 @property(nonatomic,strong) NSURL *source;
@@ -48,7 +50,7 @@ static AresVideoPhotosSession *activeVideo;
     self.downloadDirectory=nil;self.downloaded=nil;
     void (^done)(BOOL,NSString *)=self.completion;self.completion=nil;
     UIAlertController *alert=self.alert;self.alert=nil;
-    void (^complete)(void)=^{if(activeVideo==self)activeVideo=nil;if(done)done(saved,message);};
+    void (^complete)(void)=^{[self.lease releaseReservation];self.lease=nil;if(activeVideo==self)activeVideo=nil;if(done)done(saved,message);};
     if(alert.presentingViewController && !alert.isBeingDismissed)
         [alert dismissViewControllerAnimated:UIApplication.sharedApplication.applicationState==UIApplicationStateActive completion:complete];
     else dispatch_async(dispatch_get_main_queue(),complete);
@@ -223,7 +225,8 @@ static BOOL StartVideo(UIViewController *presenter,NSURL *source,BOOL remote,BOO
     if(![reason isKindOfClass:NSString.class] || ![reason length] || !stillEligible())return NO;
     PHAuthorizationStatus status=[PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelAddOnly];
     if(!PhotosAllowed() && status!=PHAuthorizationStatusNotDetermined)return NO;
-    AresVideoPhotosSession *s=[AresVideoPhotosSession new];
+    AresMediaOperationLease *lease=[AresMediaOperationLease acquire];if(!lease)return NO;
+    AresVideoPhotosSession *s=[AresVideoPhotosSession new];s.lease=lease;
     s.presenter=presenter;
     if(remote)s.remoteSource=validated;else s.source=validated;
     s.eligible=stillEligible;s.completion=completion;
