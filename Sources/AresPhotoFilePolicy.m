@@ -1,5 +1,6 @@
 #import "AresPhotoFilePolicy.h"
 #import "AresProfilePolicy.h"
+#import "AresMediaHTTPPolicy.h"
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 unsigned long long AresPhotoFileLimit(void){return 32ULL*1024*1024;}
@@ -14,8 +15,12 @@ NSString *AresPhotoFileExtension(NSString *mime){
 BOOL AresPhotoResponseAllowed(NSHTTPURLResponse *response,NSURL *source){
     if(![response isKindOfClass:NSHTTPURLResponse.class] || response.statusCode!=200 ||
        !AresProfileImageURL(source) || ![response.URL isEqual:source] || !AresPhotoFileExtension(response.MIMEType))return NO;
+    if(!AresMediaIdentityResponse(response))return NO;
     long long length=response.expectedContentLength;
     return length==-1 || (length>0 && (unsigned long long)length<=AresPhotoFileLimit());
+}
+BOOL AresPhotoReceivedLengthAllowed(int64_t received,int64_t declared){
+    return AresMediaLengthAllowed(received,declared,AresPhotoFileLimit());
 }
 BOOL AresPhotoDimensionsAllowed(unsigned long long w,unsigned long long h){
     return w>0 && h>0 && w<=8192 && h<=8192 && w*h<=40000000ULL;

@@ -2,6 +2,7 @@
 NS_ASSUME_NONNULL_BEGIN
 unsigned long long AresPhotoFileLimit(void);
 BOOL AresPhotoResponseAllowed(NSHTTPURLResponse * _Nullable response,NSURL *source);
+BOOL AresPhotoReceivedLengthAllowed(int64_t received,int64_t declared);
 BOOL AresPhotoDimensionsAllowed(unsigned long long width,unsigned long long height);
 BOOL AresPhotoFileValid(NSURL *url,NSString *mime);
 NSString * _Nullable AresPhotoFileExtension(NSString *mime);

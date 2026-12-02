@@ -15,6 +15,20 @@ void TestPhotoPolicy(void){
     }
     NSHTTPURLResponse *good=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":@"image/png",@"Content-Length":@"1024"}];
     assert(!AresPhotoResponseAllowed(good,[NSURL URLWithString:@"https://example.test/other"]));
+    for(NSDictionary *extra in @[@{@"Content-Encoding":@"gzip"},@{@"Content-Range":@"bytes 0-1023/2048"}]){
+        NSMutableDictionary *headers=[@{@"Content-Type":@"image/png",@"Content-Length":@"1024"} mutableCopy];
+        [headers addEntriesFromDictionary:extra];
+        NSHTTPURLResponse *r=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:headers];
+        assert(!AresPhotoResponseAllowed(r,url));
+    }
+    assert(AresPhotoReceivedLengthAllowed(1024,1024));
+    assert(AresPhotoReceivedLengthAllowed(1024,-1));
+    assert(!AresPhotoReceivedLengthAllowed(1023,1024));
+    assert(!AresPhotoReceivedLengthAllowed(1025,1024));
+    assert(!AresPhotoReceivedLengthAllowed(1024,-2));
+    assert(!AresPhotoReceivedLengthAllowed(0,-1));
+    assert(!AresPhotoReceivedLengthAllowed(AresPhotoFileLimit()+1,-1));
+    assert(AresPhotoReceivedLengthAllowed(AresPhotoFileLimit(),AresPhotoFileLimit()));
     NSHTTPURLResponse *huge=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":@"image/png",@"Content-Length":@"33554433"}];
     assert(!AresPhotoResponseAllowed(huge,url));
     assert(AresPhotoDimensionsAllowed(6000,4000));assert(!AresPhotoDimensionsAllowed(8192,8192));

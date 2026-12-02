@@ -1,5 +1,6 @@
 #import "AresVideoFilePolicy.h"
 #import "AresProfilePolicy.h"
+#import "AresMediaHTTPPolicy.h"
 #import <AVFoundation/AVFoundation.h>
 #include <math.h>
 #include "AresVideoBoxPolicy.h"
@@ -22,9 +23,7 @@ NSURL *AresDirectVideoURL(id value){
 BOOL AresVideoResponseAllowed(NSHTTPURLResponse *response,NSURL *source){
     if(![response isKindOfClass:NSHTTPURLResponse.class] || response.statusCode!=200 ||
        !AresDirectVideoURL(source) || ![response.URL isEqual:source])return NO;
-    NSString *encoding=[response valueForHTTPHeaderField:@"Content-Encoding"];
-    if(encoding.length && ![encoding.lowercaseString isEqualToString:@"identity"])return NO;
-    if([response valueForHTTPHeaderField:@"Content-Range"].length)return NO;
+    if(!AresMediaIdentityResponse(response))return NO;
     long long length=response.expectedContentLength;
     if(length!=-1 && (length<=0 || (unsigned long long)length>AresVideoFileLimit()))return NO;
     NSString *mime=response.MIMEType.lowercaseString,*ext=source.pathExtension.lowercaseString;
@@ -32,8 +31,7 @@ BOOL AresVideoResponseAllowed(NSHTTPURLResponse *response,NSURL *source){
            ([ext isEqualToString:@"mov"] && [mime isEqualToString:@"video/quicktime"]);
 }
 BOOL AresVideoReceivedLengthAllowed(int64_t received,int64_t declared){
-    return received>0 && (uint64_t)received<=AresVideoFileLimit() &&
-        (declared==-1 || declared==received);
+    return AresMediaLengthAllowed(received,declared,AresVideoFileLimit());
 }
 static bool ReadAt(void *context,uint64_t offset,unsigned char *bytes,size_t count){
     int fd=*(int *)context;
