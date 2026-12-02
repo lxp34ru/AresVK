@@ -97,7 +97,7 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     }
     [self afterProgress:^{[self clean];[self showError:error];}];
 }
-- (void)cancel{if(!self.exporting)[self finishError:nil];}
+- (void)cancel{if(self.exporting)AresCancelPendingAudioExport(self.presenter);else [self finishError:nil];}
 - (BOOL)eligibleNow{
     return !self.finished && AresVerifiedHost() && self.presenter.viewIfLoaded.window &&
         !self.presenter.isBeingDismissed && self.eligible && self.eligible();
@@ -112,7 +112,7 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     self.progress=a;self.sourceURL=url;
     self.inactiveObserver=[NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){
         AresDirectAudioSession *session=weak;
-        if(session && !session.allowsBackground && !session.exporting)[session finishError:nil];
+        if(session && !session.allowsBackground)[session cancel];
     }];
     self.allowsBackground=backgroundEnabled && self.kind==AresAudioKindMusic;
     if(self.allowsBackground){
@@ -241,7 +241,7 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
         }
         self.exporting=YES;
         __weak AresDirectAudioSession *weak=self;
-        AresPresentAuthorizedAudioExport(p,self.downloaded,self.trackName,^BOOL{
+        AresPresentAuthorizedAudioExport(p,self.downloaded,self.trackName,self.kind,^BOOL{
             AresDirectAudioSession *session=weak;
             return session && [session eligibleNow];
         },^(BOOL saved,NSError *exportError){

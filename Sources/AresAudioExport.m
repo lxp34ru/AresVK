@@ -11,6 +11,7 @@ static NSError *ExportError(NSString *message){return [NSError errorWithDomain:@
 @property(nonatomic,copy) AresAudioExportCompletion completion;
 @property(nonatomic,copy) BOOL (^eligible)(void);
 @property(nonatomic) BOOL finished;
+@property(nonatomic,strong) NSProgress *progress;
 - (void)finish:(BOOL)saved error:(NSError *)error;
 @end
 @implementation AresAudioExportSession
@@ -35,21 +36,23 @@ static NSError *ExportError(NSString *message){return [NSError errorWithDomain:@
     if(controller.presentedViewController==self.picker)[self finish:NO error:nil];
 }
 @end
-void AresPresentAuthorizedAudioExport(UIViewController *presenter,NSURL *fileURL,NSString *trackName,BOOL (^stillEligible)(void),AresAudioExportCompletion completion){
+void AresPresentAuthorizedAudioExport(UIViewController *presenter,NSURL *fileURL,NSString *trackName,AresAudioKind kind,BOOL (^stillEligible)(void),AresAudioExportCompletion completion){
     if(!completion)return;
-    if(!NSThread.isMainThread){dispatch_async(dispatch_get_main_queue(),^{AresPresentAuthorizedAudioExport(presenter,fileURL,trackName,stillEligible,completion);});return;}
+    if(!NSThread.isMainThread){dispatch_async(dispatch_get_main_queue(),^{AresPresentAuthorizedAudioExport(presenter,fileURL,trackName,kind,stillEligible,completion);});return;}
     if(!AresVerifiedHost() || !presenter.viewIfLoaded.window || presenter.presentedViewController || presenter.isBeingDismissed ||
-       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive || objc_getAssociatedObject(presenter,&SessionKey) || !stillEligible || !stillEligible()){
+       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive || objc_getAssociatedObject(presenter,&SessionKey) || !AresAudioKindLimit(kind) || !stillEligible || !stillEligible()){
         completion(NO,ExportError(@"Не удалось открыть выбор папки."));return;
     }
     AresAudioExportSession *session=[AresAudioExportSession new];session.presenter=presenter;session.completion=completion;session.eligible=stillEligible;
+    session.progress=[NSProgress progressWithTotalUnitCount:1];
     objc_setAssociatedObject(presenter,&SessionKey,session,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
         NSError *error=nil;
         NSURL *root=[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];
-        AresAudioExportFile *staged=[AresAudioExportFile stageAudioAtURL:fileURL trackName:trackName temporaryRoot:root error:&error];
+        AresAudioExportFile *staged=[AresAudioExportFile stageAudioAtURL:fileURL trackName:trackName temporaryRoot:root kind:kind progress:session.progress didCopy:nil error:&error];
         dispatch_async(dispatch_get_main_queue(),^{
             session.staged=staged;
+            if(session.progress.cancelled){[session finish:NO error:nil];return;}
             UIViewController *p=session.presenter;
             if(!staged){[session finish:NO error:error?:ExportError(@"Не удалось подготовить аудиофайл.")];return;}
             if(!AresVerifiedHost() || !p.viewIfLoaded.window || p.presentedViewController || p.isBeingDismissed ||
@@ -62,4 +65,10 @@ void AresPresentAuthorizedAudioExport(UIViewController *presenter,NSURL *fileURL
             [p presentViewController:picker animated:YES completion:^{picker.presentationController.delegate=session;}];
         });
     });
+}
+
+void AresCancelPendingAudioExport(UIViewController *presenter){
+    if(!NSThread.isMainThread || !presenter)return;
+    AresAudioExportSession *session=objc_getAssociatedObject(presenter,&SessionKey);
+    if(session && !session.finished && !session.picker)[session.progress cancel];
 }
