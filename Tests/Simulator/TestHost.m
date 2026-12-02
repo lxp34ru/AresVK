@@ -1,4 +1,5 @@
 #import "TestHost.h"
+#import "FixturePhase.h"
 #import "AresRuntime.h"
 #import "AresPreferences.h"
 #import "AresFeedProjection.h"
@@ -204,7 +205,7 @@ NSDictionary *RunExtendedTestHost(UIViewController *parent,NSString *launchID){
     AresTestHostController *host=[AresTestHostController new];host.preferences=[[AresPreferences alloc] initWithDefaults:ud];
     [parent addChildViewController:host];host.view.frame=parent.view.bounds;host.view.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
     [parent.view addSubview:host.view];[host didMoveToParentViewController:parent];assert(host.view.window);
-    NSArray *original=PostIDs(host.posts);
+    AresFixturePhase(@"extended.feed");NSArray *original=PostIDs(host.posts);
     assert([PostIDs(host.visiblePosts) isEqual:original]);
     host.feedMask=ARES_FEED_FRIENDS|ARES_FEED_ADS|ARES_FEED_CLIPS|ARES_FEED_VIDEOS;[host refresh];
     assert(([PostIDs(host.visiblePosts) isEqual:@[@"p1",@"p6"]]));
@@ -215,28 +216,28 @@ NSDictionary *RunExtendedTestHost(UIViewController *parent,NSString *launchID){
     assert(AresProjectFeedPage(allHidden,AresFixturePost.class,host.feedMask,classify)==allHidden);
     NSArray *mixed=@[host.posts[1],[AresFixtureForeignPost new]];
     assert(AresProjectFeedPage(mixed,AresFixturePost.class,host.feedMask,classify)==mixed);
-    Toggle(host,@"FeedCopy",YES);Tap(host,@"row.p1");assert([host.copiedText isEqual:@"Обычная публикация"]);
+    AresFixturePhase(@"extended.copy");Toggle(host,@"FeedCopy",YES);Tap(host,@"row.p1");assert([host.copiedText isEqual:@"Обычная публикация"]);
     Toggle(host,@"FeedCopy",NO);Tap(host,@"row.p1");assert(!host.copiedText);
-    Tap(host,@"nav.messages");Toggle(host,@"HidePeerBanner",YES);Toggle(host,@"NoCallButton",YES);
+    AresFixturePhase(@"extended.messages");Tap(host,@"nav.messages");Toggle(host,@"HidePeerBanner",YES);Toggle(host,@"NoCallButton",YES);
     assert(host.promo.hidden && !host.warning.hidden && host.audioCall.hidden && !host.videoCall.hidden);
     UIView *oldPromo=host.promo;UIBarButtonItem *oldCall=host.audioCall;
-    Tap(host,@"nav.stories");assert(!oldPromo.hidden && !oldCall.hidden);
+    AresFixturePhase(@"extended.stories");Tap(host,@"nav.stories");assert(!oldPromo.hidden && !oldCall.hidden);
     Tap(host,@"row.s1");Tap(host,@"row.s2");
-    Tap(host,@"nav.profiles");Toggle(host,@"ShowPlatform",YES);
+    AresFixturePhase(@"extended.profiles");Tap(host,@"nav.profiles");Toggle(host,@"ShowPlatform",YES);
     NSUInteger platformLabels=0;
     for(UIView *view in host.content.arrangedSubviews)if([view.accessibilityIdentifier hasPrefix:@"platform."]){platformLabels++;assert([view.accessibilityIdentifier isEqual:@"platform.101"]);}
     assert(platformLabels==1);
-    Tap(host,@"nav.music");Tap(host,@"row.a1");Tap(host,@"row.a2");
+    AresFixturePhase(@"extended.music_video");Tap(host,@"nav.music");Tap(host,@"row.a1");Tap(host,@"row.a2");
     Tap(host,@"nav.video");Tap(host,@"row.v1");Tap(host,@"row.v2");
     assert(host.ordinaryActions==4 && host.blockedActions==4);
     // Repeated navigation with several independent settings active.
-    for(unsigned i=0;i<20;i++){
+    AresFixturePhase(@"extended.navigation");for(unsigned i=0;i<20;i++){
         Tap(host,@"nav.messages");assert(host.promo.hidden && !host.warning.hidden && host.audioCall.hidden);
         UIView *promo=host.promo;UIBarButtonItem *call=host.audioCall;
         Tap(host,@"nav.feed");assert(!promo.hidden && !call.hidden && host.visiblePosts.count==2);
     }
     assert(host.preferences.visualFeatures.count==3);
-    NSData *saved=[host.preferences exportJSON:nil];assert(saved.length);
+    AresFixturePhase(@"extended.reset");NSData *saved=[host.preferences exportJSON:nil];assert(saved.length);
     [host.preferences reset];assert(host.preferences.visualFeatures.count==0);
     assert([host.preferences applyJSONData:saved error:nil] && host.preferences.visualFeatures.count==3);
     [host.preferences reset];host.feedMask=0;[host refresh];assert([PostIDs(host.visiblePosts) isEqual:original]);

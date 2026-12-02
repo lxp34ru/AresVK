@@ -6,7 +6,9 @@ if ! command -v xcrun >/dev/null 2>&1 || ! xcrun --find simctl >/dev/null 2>&1; 
 fi
 OUT=$(mktemp -d)
 DEVICE=""
+LAUNCH=""
 cleanup(){
+    if [ -n "$LAUNCH" ]; then kill "$LAUNCH" >/dev/null 2>&1 || true; fi
     if [ -n "$DEVICE" ]; then
         xcrun simctl shutdown "$DEVICE" >/dev/null 2>&1 || true
         xcrun simctl delete "$DEVICE" >/dev/null 2>&1 || true
@@ -63,20 +65,30 @@ xcrun simctl install "$DEVICE" "$APP"
 DATA=$(xcrun simctl get_app_container "$DEVICE" org.aresvk.fixture data)
 RESULT="$DATA/Documents/ares-test-result.json"
 run_fixture(){
-    rm -f "$RESULT"
-    xcrun simctl launch "$DEVICE" org.aresvk.fixture "--ares-fixture-phase=$1"
+    PHASE="$DATA/Documents/ares-test-phase.txt"
+    CONSOLE="$OUT/console-$1.log"
+    rm -f "$RESULT" "$PHASE"
+    # Attach console so assertion failures are visible in CI.
+    xcrun simctl launch --console "$DEVICE" org.aresvk.fixture "--ares-fixture-phase=$1" >"$CONSOLE" 2>&1 &
+    LAUNCH=$!
     i=0
-    while [ ! -f "$RESULT" ] && [ "$i" -lt 60 ]; do
+    while [ ! -f "$RESULT" ] && [ "$i" -lt 120 ]; do
+        if ! kill -0 "$LAUNCH" 2>/dev/null; then break; fi
         sleep 1
         i=$((i+1))
     done
     if [ ! -f "$RESULT" ]; then
-        echo "FAIL: isolated test did not produce its result"
-        xcrun simctl spawn "$DEVICE" log show --last 2m --predicate 'process == "AresVKFixture"' --style compact || true
+        echo "FAIL: isolated test did not produce its result ($1)"
+        if [ -f "$PHASE" ]; then printf 'Last fixture phase: '; cat "$PHASE"; echo; fi
+        cat "$CONSOLE" || true
+        xcrun simctl spawn "$DEVICE" log show --last 3m --predicate 'process == "AresVKFixture"' --style compact || true
         exit 1
     fi
     cp "$RESULT" "$OUT/result-$1.json"
     xcrun simctl terminate "$DEVICE" org.aresvk.fixture
+    wait "$LAUNCH" || true
+    LAUNCH=""
+    cat "$CONSOLE"
 }
 xcrun simctl privacy "$DEVICE" grant photos-add org.aresvk.fixture
 run_fixture first

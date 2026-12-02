@@ -15,6 +15,7 @@
 #import "AresHiddenViewLease.h"
 #import "AresBarItemLease.h"
 #import "TestHost.h"
+#import "FixturePhase.h"
 #include <assert.h>
 #include <dlfcn.h>
 
@@ -313,17 +314,19 @@ void TestMediaOperationLease(void);
 }
 - (void)sceneDidBecomeActive:(UIScene *)scene{
     if(self.ran)return;self.ran=YES;
+    AresFixturePhase(@"scene.active");
     dispatch_async(dispatch_get_main_queue(),^{
-        TestRuntimePolicy();RunGuards();RunHookLifecycle();
+        AresFixturePhase(@"runtime.guards");TestRuntimePolicy();RunGuards();RunHookLifecycle();
         UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
-        RunUIKit(root);TestViewPairLease();TestHiddenViewLease();TestBarItemLease();TestMenuReusePolicy();TestMediaOperationLease();
+        AresFixturePhase(@"uikit.regression");RunUIKit(root);TestViewPairLease();TestHiddenViewLease();TestBarItemLease();TestMenuReusePolicy();TestMediaOperationLease();
         NSString *launchID=NSUUID.UUID.UUIDString;
-        NSDictionary *accountless=RunAccountlessFixture(root,launchID);
-        NSDictionary *testHost=RunExtendedTestHost(root,launchID);
+        AresFixturePhase(@"accountless");NSDictionary *accountless=RunAccountlessFixture(root,launchID);
+        AresFixturePhase(@"extended.start");NSDictionary *testHost=RunExtendedTestHost(root,launchID);
         // AVFoundation and staged file tests run off the main UI thread.
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
-        TestVideoPolicy();
-        NSDictionary *photos=RunFixturePhotos([accountless[@"phase"] isEqual:@"first"]);
+        AresFixturePhase(@"video.policy");TestVideoPolicy();
+        AresFixturePhase(@"photos.start");NSDictionary *photos=RunFixturePhotos([accountless[@"phase"] isEqual:@"first"]);
+        AresFixturePhase(@"report");
         NSMutableDictionary *extended=[accountless mutableCopy];
         extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting",@"UIKit single visibility lease and owner lifetime",@"UIKit bar item visibility and changed action",@"UIKit menu reuse and current-label guard",@"shared media reservation and stale release"]];
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":launchID,
