@@ -192,6 +192,33 @@ int main(void){@autoreleasepool{
     NSURL *url=AresDirectAudioURL(@"https://example.test/a.mp3");
     NSHTTPURLResponse *good=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":@"audio/mpeg",@"Content-Length":@"1024"}];
     assert(AresDirectAudioResponse(good));
+    for(unsigned k=0;k<4;k++)for(unsigned flags=0;flags<16;flags++)
+        assert(AresAudioExportEligible((AresAudioKind)k,!!(flags&1),!!(flags&2),!!(flags&4),!!(flags&8))==(k<3 && flags==3));
+    assert(AresAudioKindLimit(AresAudioKindMusic)==AresDirectAudioLimit());
+    assert(AresAudioKindLimit(AresAudioKindClip)==AresDirectAudioLimit());
+    assert(AresAudioKindLimit(AresAudioKindVoice)==64ULL*1024*1024);
+    assert(AresAudioResponseForKind(good,url,AresAudioKindVoice));
+    assert(!AresAudioResponseForKind(good,url,(AresAudioKind)3));
+    for(unsigned k=0;k<3;k++){
+        AresAudioKind kind=(AresAudioKind)k;
+        int64_t max=(int64_t)AresAudioKindLimit(kind);
+        assert(AresAudioReceivedLengthAllowed(kind,max,max));
+        assert(AresAudioReceivedLengthAllowed(kind,max,-1));
+        assert(!AresAudioReceivedLengthAllowed(kind,max+1,-1));
+        assert(!AresAudioReceivedLengthAllowed(kind,0,-1));
+        assert(!AresAudioReceivedLengthAllowed(kind,1,-2));
+        assert(!AresAudioReceivedLengthAllowed(kind,1023,1024));
+        assert(!AresAudioReceivedLengthAllowed(kind,1025,1024));
+    }
+    NSHTTPURLResponse *voiceTooLarge=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":@"audio/mpeg",@"Content-Length":@"67108865"}];
+    assert(!AresAudioResponseForKind(voiceTooLarge,url,AresAudioKindVoice));
+    assert(AresAudioResponseForKind(voiceTooLarge,url,AresAudioKindClip));
+    for(NSDictionary *extra in @[@{@"Content-Encoding":@"gzip"},@{@"Content-Range":@"bytes 0-1023/2048"}]){
+        NSMutableDictionary *headers=[@{@"Content-Type":@"audio/mpeg",@"Content-Length":@"1024"} mutableCopy];
+        [headers addEntriesFromDictionary:extra];
+        NSHTTPURLResponse *r=[[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:headers];
+        assert(!AresDirectAudioResponse(r));
+    }
     assert(AresDirectAudioResponseForSource(good,url));
     assert(!AresDirectAudioResponseForSource(good,nil));
     assert(!AresDirectAudioResponseForSource(nil,url));

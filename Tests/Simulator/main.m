@@ -10,6 +10,7 @@
 #import "AresFeedPolicy.h"
 #import "AresVisibilityPolicy.h"
 #import "AresVideoPhotosExport.h"
+#import "AresDirectAudioDownload.h"
 #import "AresViewPairLease.h"
 #import "AresHiddenViewLease.h"
 #import "AresBarItemLease.h"
@@ -78,6 +79,10 @@ static void RunGuards(void){
     assert(!AresStartAuthorizedVideoDownload([UIViewController new],[NSURL URLWithString:@"https://example.test/fixture.mp4"],^BOOL{invoked=YES;return YES;},^(BOOL saved,NSString *error){invoked=YES;}));
     assert(!invoked);
     AresCancelAuthorizedVideoPhotosExport();
+    for(unsigned k=0;k<3;k++){
+        assert(!AresStartAuthorizedAudioDownload([UIViewController new],[NSURL URLWithString:@"https://example.test/fixture.m4a"],@"fixture",(AresAudioKind)k,^BOOL{invoked=YES;return YES;}));
+        assert(!invoked);
+    }
     Method before=class_getInstanceMethod(VKMMainController.class,@selector(isTabBarRedesignEnabled));
     IMP original=method_getImplementation(before);Method out=NULL;
     assert(AresOwnMethod(@"VKMMainController",@"isTabBarRedesignEnabled",[NSString stringWithUTF8String:method_getTypeEncoding(before)],UIViewController.class,&out)==ARES_HOST_CHANGED);

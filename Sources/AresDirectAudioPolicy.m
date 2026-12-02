@@ -1,6 +1,19 @@
 #import "AresDirectAudioPolicy.h"
 #import "AresMediaRetryPolicy.h"
 unsigned long long AresDirectAudioLimit(void){return 512ULL*1024*1024;}
+unsigned long long AresAudioKindLimit(AresAudioKind kind){
+    switch(kind){
+        case AresAudioKindMusic:case AresAudioKindClip:return AresDirectAudioLimit();
+        case AresAudioKindVoice:return 64ULL*1024*1024;
+        default:return 0;
+    }
+}
+BOOL AresAudioExportEligible(AresAudioKind kind,BOOL verifiedContext,BOOL canExport,BOOL restricted,BOOL protectedContent){
+    return AresAudioKindLimit(kind)>0 && verifiedContext && canExport && !restricted && !protectedContent;
+}
+BOOL AresAudioReceivedLengthAllowed(AresAudioKind kind,int64_t received,int64_t declared){
+    return received>0 && (uint64_t)received<=AresAudioKindLimit(kind) && (declared==-1 || declared==received);
+}
 NSURL *AresDirectAudioURL(id value){
     NSString *s=[value isKindOfClass:NSURL.class]?[(NSURL *)value absoluteString]:[value isKindOfClass:NSString.class]?value:nil;
     if(!s.length || s.length>8192 || [s containsString:@"\\"] ||
@@ -14,6 +27,9 @@ NSURL *AresDirectAudioURL(id value){
 }
 BOOL AresDirectAudioResponse(NSHTTPURLResponse *response){
     if(![response isKindOfClass:NSHTTPURLResponse.class] || response.statusCode!=200 || !AresDirectAudioURL(response.URL))return NO;
+    NSString *encoding=[response valueForHTTPHeaderField:@"Content-Encoding"];
+    if(encoding.length && ![encoding.lowercaseString isEqualToString:@"identity"])return NO;
+    if([response valueForHTTPHeaderField:@"Content-Range"].length)return NO;
     long long length=response.expectedContentLength;
     if(length< -1 || length==0 || (length>0 && (unsigned long long)length>AresDirectAudioLimit()))return NO;
     NSString *mime=response.MIMEType.lowercaseString;
@@ -23,6 +39,13 @@ BOOL AresDirectAudioResponse(NSHTTPURLResponse *response){
 
 BOOL AresDirectAudioResponseForSource(NSHTTPURLResponse *response,NSURL *source){
     return AresDirectAudioURL(source)!=nil && AresDirectAudioResponse(response) && [response.URL isEqual:source];
+}
+
+BOOL AresAudioResponseForKind(NSHTTPURLResponse *response,NSURL *source,AresAudioKind kind){
+    unsigned long long limit=AresAudioKindLimit(kind);
+    if(!limit || !AresDirectAudioResponseForSource(response,source))return NO;
+    long long length=response.expectedContentLength;
+    return length==-1 || (length>0 && (uint64_t)length<=limit);
 }
 
 #include <math.h>

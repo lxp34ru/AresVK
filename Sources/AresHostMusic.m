@@ -62,6 +62,17 @@ static NSURL *Track(UIViewController *vc,NSString **name){
     }
     return url;
 }
+static BOOL StartTrack(UIViewController *presenter,UIViewController *vc,NSURL *url,NSString *name){
+    id native=ObjectGetter(vc,Controller,@"audio",UIViewController.class);
+    if(!native || ![Track(vc,NULL) isEqual:url])return NO;
+    __weak UIViewController *weakController=vc;
+    __weak id weakAudio=native;
+    return AresStartAuthorizedAudioDownload(presenter,url,name,AresAudioKindMusic,^BOOL{
+        UIViewController *current=weakController;id audio=weakAudio;
+        return current && audio && ObjectGetter(current,Controller,@"audio",UIViewController.class)==audio &&
+            [Track(current,NULL) isEqual:url];
+    });
+}
 @interface AresMusicMenuTarget:NSObject<UIContextMenuInteractionDelegate>
 @property(nonatomic,weak) UIViewController *controller;
 @property(nonatomic,strong) UIContextMenuInteraction *interaction;
@@ -77,7 +88,7 @@ static NSURL *Track(UIViewController *vc,NSString **name){
         UIAction *save=[UIAction actionWithTitle:@"Скачать в «Файлы»" image:[UIImage systemImageNamed:@"arrow.down.to.line"] identifier:nil handler:^(UIAction *action){
             dispatch_async(dispatch_get_main_queue(),^{
                 UIViewController *p=weak;NSString *name=nil;NSURL *url=Track(p,&name);
-                if([url isEqual:initial])AresStartDirectAudioDownload(p,url,name);
+                if([url isEqual:initial])StartTrack(p,p,url,name);
             });
         }];
         return [UIMenu menuWithTitle:@"" children:[(suggested?:@[]) arrayByAddingObject:save]];
@@ -174,7 +185,7 @@ AresState AresRequestMusicButton(BOOL on){
                 UIViewController *p=match?DownloadPresenter(vc):nil;
                 NSString *name=nil;NSURL *url=p?Track(vc,&name):nil;
                 if(AresShouldRouteMusicButton(YES,match,p!=nil,url!=nil) &&
-                   AresStartDirectAudioDownload(p,url,name))return;
+                   StartTrack(p,vc,url,name))return;
             }
             ((void(*)(id,SEL,id))previous)(vc,selector,callback);
         });
