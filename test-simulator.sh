@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+MODE=${1:-both}
+case "$MODE" in both|--regression-only|--ui-only) ;; *) echo "usage: test-simulator.sh [--regression-only|--ui-only]" >&2; exit 2;; esac
+[ "$#" -le 1 ] || exit 2
+mkdir -p build/ui-test-results
+REPORTS="$(pwd)/build/ui-test-results"
 if ! command -v xcrun >/dev/null 2>&1 || ! xcrun --find simctl >/dev/null 2>&1; then
     echo "SKIP: Xcode simctl is unavailable"; exit 77
 fi
@@ -64,6 +69,10 @@ xcrun simctl bootstatus "$DEVICE" -b
 xcrun simctl install "$DEVICE" "$APP"
 DATA=$(xcrun simctl get_app_container "$DEVICE" org.aresvk.fixture data)
 RESULT="$DATA/Documents/ares-test-result.json"
+if [ "$MODE" = "--ui-only" ]; then
+    sh test-ui.sh "$DEVICE" "$APP/Frameworks/AresVK.dylib" "$REPORTS"
+    exit 0
+fi
 run_fixture(){
     PHASE="$DATA/Documents/ares-test-phase.txt"
     CONSOLE="$OUT/console-$1.log"
@@ -79,15 +88,22 @@ run_fixture(){
     done
     if [ ! -f "$RESULT" ]; then
         echo "FAIL: isolated test did not produce its result ($1)"
-        if [ -f "$PHASE" ]; then printf 'Last fixture phase: '; cat "$PHASE"; echo; fi
+        if [ -f "$PHASE" ]; then
+            printf 'Last fixture phase: '; cat "$PHASE"; echo
+            cp "$PHASE" "$REPORTS/phase-$1.txt"
+        fi
+        cp "$CONSOLE" "$REPORTS/console-$1.log" || true
         cat "$CONSOLE" || true
-        xcrun simctl spawn "$DEVICE" log show --last 3m --predicate 'process == "AresVKFixture"' --style compact || true
+        xcrun simctl spawn "$DEVICE" log show --last 3m --predicate 'process == "AresVKFixture"' --style compact >"$REPORTS/unified-$1.log" 2>&1 || true
+        tail -n 160 "$REPORTS/unified-$1.log" || true
         exit 1
     fi
     cp "$RESULT" "$OUT/result-$1.json"
     xcrun simctl terminate "$DEVICE" org.aresvk.fixture
     wait "$LAUNCH" || true
     LAUNCH=""
+    cp "$OUT/result-$1.json" "$CONSOLE" "$REPORTS/"
+    if [ -f "$PHASE" ]; then cp "$PHASE" "$REPORTS/phase-$1.txt"; fi
     cat "$CONSOLE"
 }
 xcrun simctl privacy "$DEVICE" grant photos-add org.aresvk.fixture
@@ -130,7 +146,8 @@ assert reports[1]["accountless"]["previous_launch_id"]==reports[0]["launch_id"]
 print(json.dumps({"result":"PASS","scope":"isolated dylib fixture; two fresh process launches with verified persistence","runs":reports},ensure_ascii=False,indent=2))
 PY
 
-mkdir -p build/ui-test-results
-cp "$OUT/result-first.json" "$OUT/result-relaunch.json" "$OUT/console-first.log" "$OUT/console-relaunch.log" build/ui-test-results/
-# Exercise actual accessibility-driven UI events on the already booted disposable device.
-sh test-ui.sh "$DEVICE" "$APP/Frameworks/AresVK.dylib" "$(pwd)/build/ui-test-results"
+# Keep the original one-command mode for local developers. CI uses two
+# independent disposable devices, so a failed media probe cannot mask UI tests.
+if [ "$MODE" = "both" ]; then
+    sh test-ui.sh "$DEVICE" "$APP/Frameworks/AresVK.dylib" "$REPORTS"
+fi

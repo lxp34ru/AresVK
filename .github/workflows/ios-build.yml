@@ -29,7 +29,7 @@ concurrency:
 jobs:
   build:
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Checkout own source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -72,19 +72,34 @@ jobs:
             xcrun --sdk iphoneos clang --version
             xcrun otool -L build/AresVK.dylib
           } > build/build-info.txt
-      - name: Isolated iOS Simulator tests (when runtime installed)
+      - name: Isolated iOS Simulator regressions
+        id: regression
+        timeout-minutes: 16
         run: |
           set +e
-          sh test-simulator.sh
+          sh test-simulator.sh --regression-only
           rc=$?
           set -e
           if [ "$rc" -eq 77 ]; then
-            echo 'Simulator test: SKIPPED (runtime unavailable)' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Simulator regression: BLOCKED (runtime unavailable)' >> "$GITHUB_STEP_SUMMARY"
           elif [ "$rc" -eq 0 ]; then
-            echo 'Simulator test: PASS (isolated fixture; not Hvosty)' >> "$GITHUB_STEP_SUMMARY"
-          else
-            exit "$rc"
+            echo 'Simulator regression: PASS (isolated fixture; not Hvosty)' >> "$GITHUB_STEP_SUMMARY"
           fi
+          exit "$rc"
+      - name: Independent Test Host XCUITest
+        if: ${{ !cancelled() && (steps.regression.outcome == 'success' || steps.regression.outcome == 'failure') }}
+        timeout-minutes: 20
+        run: |
+          set +e
+          sh test-simulator.sh --ui-only
+          rc=$?
+          set -e
+          if [ "$rc" -eq 77 ]; then
+            echo 'XCUITest: BLOCKED (runtime unavailable)' >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$rc" -eq 0 ]; then
+            echo 'XCUITest: PASS (synthetic host; not Hvosty)' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$rc"
       - name: Upload XCUITest result bundle
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

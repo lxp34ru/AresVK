@@ -30,10 +30,26 @@ xcodebuild test -project "$PROJECT" -scheme AresVKHost -configuration Debug \
 rc=$?
 set -e
 cat "$RESULTS/xcodebuild.log"
+# Capture only the test host's diagnostic messages. Do not query other apps
+# or enumerate files outside its dedicated output directory.
+xcrun simctl spawn "$DEVICE" log show --last 20m --predicate 'process == "AresVKFixture" AND eventMessage CONTAINS "ARES_FILES_"' --style compact >"$RESULTS/files-diagnostics.log" 2>&1 || true
+cat "$RESULTS/files-diagnostics.log" || true
 # Xcode may reinstall the target; resolve its current data container again.
 DATA=$(xcrun simctl get_app_container "$DEVICE" org.aresvk.fixture data || true)
 if [ -n "$DATA" ] && [ -f "$DATA/Documents/ares-navigation-metrics.json" ]; then
     cp "$DATA/Documents/ares-navigation-metrics.json" "$RESULTS/navigation-metrics.json"
+fi
+if [ -n "$DATA" ]; then
+    python3 - "$DATA/Documents/AresVK Export Tests" >"$RESULTS/files-output-inventory.json" <<'PY'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+items = []
+if root.is_dir() and not root.is_symlink():
+    for item in sorted(root.iterdir(), key=lambda p:p.name):
+        if item.is_file() and not item.is_symlink():
+            items.append({"name":item.name,"bytes":item.stat().st_size})
+print(json.dumps(items, ensure_ascii=False, indent=2))
+PY
 fi
 if [ "$rc" -ne 0 ]; then exit "$rc"; fi
 # Passing UI tests without the benchmark artifact is an incomplete run.
