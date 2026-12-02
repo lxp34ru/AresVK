@@ -13,7 +13,36 @@ RESULTS=$(cd "$RESULTS" && pwd)
 PROJECT="$OUT/AresVKHost.xcodeproj"
 python3 Tools/generate_ui_project.py "$ROOT" "$PROJECT" "$DYLIB"
 xcodebuild -project "$PROJECT" -list
+# Clear only this disposable app's prior benchmark report. Preserve the logs
+# and any newly produced measurements even if XCTest fails.
+DATA=$(xcrun simctl get_app_container "$DEVICE" org.aresvk.fixture data)
+rm -f "$DATA/Documents/ares-navigation-metrics.json"
+set +e
 xcodebuild test -project "$PROJECT" -scheme AresVKHost -configuration Debug \
     -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO \
     -derivedDataPath "$OUT/DerivedData" -resultBundlePath "$RESULTS/AresVKHost.xcresult" \
-    -maximum-concurrent-test-simulator-destinations 1
+    -maximum-concurrent-test-simulator-destinations 1 >"$RESULTS/xcodebuild.log" 2>&1
+rc=$?
+set -e
+cat "$RESULTS/xcodebuild.log"
+# Xcode may reinstall the target; resolve its current data container again.
+DATA=$(xcrun simctl get_app_container "$DEVICE" org.aresvk.fixture data || true)
+if [ -n "$DATA" ] && [ -f "$DATA/Documents/ares-navigation-metrics.json" ]; then
+    cp "$DATA/Documents/ares-navigation-metrics.json" "$RESULTS/navigation-metrics.json"
+fi
+if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+# Passing UI tests without the benchmark artifact is an incomplete run.
+python3 - "$RESULTS/navigation-metrics.json" <<'PY'
+import json, math, sys
+with open(sys.argv[1]) as f:
+    report = json.load(f)
+assert report["scope"] == "synthetic UIKit host; not device performance"
+assert report["cycles"] == 60
+assert isinstance(report["elapsed_ms"], (int, float)) and math.isfinite(report["elapsed_ms"]) and report["elapsed_ms"] > 0
+for key in ("footprint_before", "footprint_after"):
+    assert type(report[key]) is int and report[key] > 0
+assert type(report["immediate_release_cycles"]) is int and 0 <= report["immediate_release_cycles"] <= 60
+assert report["os_version"] and report["model"]
+print("PASS: actual synthetic navigation metrics recorded")
+print(json.dumps(report, indent=2))
+PY

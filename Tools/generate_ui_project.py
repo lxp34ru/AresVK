@@ -68,7 +68,7 @@ def main():
         "GENERATE_INFOPLIST_FILE":"NO", "HEADER_SEARCH_PATHS":[str(root/"Sources")],
         "LD_RUNPATH_SEARCH_PATHS":["$(inherited)","@executable_path/Frameworks"],
         "OTHER_LDFLAGS":["$(inherited)","-framework","Foundation","-framework","UIKit",
-                         "-framework","CoreGraphics","-framework","ImageIO","-framework","Photos"],
+                         "-framework","CoreGraphics","-framework","ImageIO","-framework","Photos","-framework","QuartzCore"],
         "ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES":"YES",
     })
     ui_config = configs({

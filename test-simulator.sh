@@ -51,7 +51,7 @@ cp Tests/Simulator/Info.plist "$APP/Info.plist"
 sh build-library.sh iphonesimulator "$ARCH-apple-ios17.6-simulator" "$APP/Frameworks/AresVK.dylib"
 xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios17.6-simulator" -isysroot "$SDK" \
     -fobjc-arc -Wall -Wextra -Wno-unused-parameter -ISources \
-    -framework Foundation -framework UIKit -framework CoreGraphics -framework ImageIO -framework Photos \
+    -framework Foundation -framework UIKit -framework CoreGraphics -framework ImageIO -framework Photos -framework QuartzCore \
     "$APP/Frameworks/AresVK.dylib" -Wl,-rpath,@executable_path/Frameworks \
     Tests/test_runtime_policy.m Tests/test_photo_policy.m Tests/test_audio_export.m Tests/test_video_policy.m Tests/test_media_lease.m \
     Tests/Simulator/Accountless.m Tests/Simulator/TestHost.m Tests/Simulator/PhotosFixture.m Tests/Simulator/FilesFixture.m Tests/Simulator/main.m -o "$APP/AresVKFixture"

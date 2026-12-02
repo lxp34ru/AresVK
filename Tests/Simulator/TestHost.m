@@ -16,7 +16,7 @@
 #import "AresAudioExportFile.h"
 #include <assert.h>
 #include <mach/mach.h>
-#include <mach/mach_time.h>
+#import <QuartzCore/QuartzCore.h>
 
 @interface AresFixturePost:NSObject
 @property(nonatomic,copy) NSString *identifier,*title,*nativeType;
@@ -258,7 +258,8 @@ static uint64_t FixtureFootprint(void){
     uint64_t after=FixtureFootprint();
     [self show:previous];
     NSDictionary *report=@{@"cycles":@60,@"elapsed_ms":@(elapsed),@"footprint_before":@(before),
-        @"footprint_after":@(after),@"immediate_release_cycles":@(released),@"scope":@"synthetic UIKit host; not device performance"};
+        @"footprint_after":@(after),@"immediate_release_cycles":@(released),@"scope":@"synthetic UIKit host; not device performance",
+        @"os_version":UIDevice.currentDevice.systemVersion,@"model":UIDevice.currentDevice.model};
     NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
     NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
     BOOL written=data && [data writeToURL:[documents URLByAppendingPathComponent:@"ares-navigation-metrics.json"] options:NSDataWritingAtomic error:nil];
