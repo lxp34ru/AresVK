@@ -4,6 +4,7 @@
 #import <AVFoundation/AVFoundation.h>
 #include <math.h>
 #import "AresBoundedCopy.h"
+#include "AresOggOpus.h"
 #include "AresTransferBudget.h"
 
 static NSString *const Domain=@"AresVK.AudioExport";
@@ -11,7 +12,31 @@ static BOOL Fail(NSError **error,NSInteger code,NSString *message){
     if(error)*error=[NSError errorWithDomain:Domain code:code userInfo:@{NSLocalizedDescriptionKey:message}];
     return NO;
 }
-static BOOL ValidFile(NSURL *url,unsigned long long limit,unsigned long long *bytes){
+static BOOL VoiceOgg(AresAudioKind kind,NSString *ext){
+    return kind==AresAudioKindVoice && ([ext.lowercaseString isEqualToString:@"ogg"] || [ext.lowercaseString isEqualToString:@"opus"]);
+}
+static bool ReadOgg(void *context,uint64_t offset,unsigned char *bytes,size_t count){
+    int fd=*(int *)context;size_t got=0;
+    while(got<count){
+        ssize_t n=pread(fd,bytes+got,count-got,(off_t)(offset+got));
+        if(n<0 && errno==EINTR)continue;
+        if(n<=0)return false;got+=(size_t)n;
+    }
+    return true;
+}
+static BOOL ValidOgg(NSURL *url){
+    const char *path=url.fileSystemRepresentation;
+    int fd=path?open(path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK):-1;
+    if(fd<0)return NO;
+    struct stat before,after;
+    BOOL valid=fstat(fd,&before)==0 && S_ISREG(before.st_mode) && before.st_size>0 &&
+        AresOggOpusAllowed((uint64_t)before.st_size,ReadOgg,&fd);
+    if(valid)valid=fstat(fd,&after)==0 && before.st_size==after.st_size &&
+        before.st_mtimespec.tv_sec==after.st_mtimespec.tv_sec && before.st_mtimespec.tv_nsec==after.st_mtimespec.tv_nsec &&
+        before.st_ctimespec.tv_sec==after.st_ctimespec.tv_sec && before.st_ctimespec.tv_nsec==after.st_ctimespec.tv_nsec;
+    close(fd);return valid;
+}
+static BOOL ValidFile(NSURL *url,AresAudioKind kind,unsigned long long limit,unsigned long long *bytes){
     NSNumber *regular=nil,*link=nil,*size=nil;
     if(!url.isFileURL ||
        ![url getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil] || !regular.boolValue ||
@@ -19,7 +44,7 @@ static BOOL ValidFile(NSURL *url,unsigned long long limit,unsigned long long *by
        ![url getResourceValue:&size forKey:NSURLFileSizeKey error:nil] ||
        !size.unsignedLongLongValue || size.unsignedLongLongValue>limit)return NO;
     UTType *type=[UTType typeWithFilenameExtension:url.pathExtension];
-    if(![type conformsToType:UTTypeAudio])return NO;
+    if(!VoiceOgg(kind,url.pathExtension) && ![type conformsToType:UTTypeAudio])return NO;
     if(bytes)*bytes=size.unsignedLongLongValue;return YES;
 }
 static NSString *SafeStem(NSString *name){
@@ -53,13 +78,13 @@ static NSString *SafeStem(NSString *name){
        progress.cancelled || !AresAudioKindLimit(kind)){Fail(error,1,@"Аудиофайл недоступен или операция отменена.");return nil;}
     BOOL scoped=[source startAccessingSecurityScopedResource];
     AresAudioExportFile *result=[self stageScoped:source trackName:trackName temporaryRoot:root
-        limit:AresAudioKindLimit(kind) progress:progress didCopy:didCopy error:error];
+        kind:kind progress:progress didCopy:didCopy error:error];
     if(scoped)[source stopAccessingSecurityScopedResource];return result;
 }
 + (instancetype)stageScoped:(NSURL *)source trackName:(NSString *)trackName temporaryRoot:(NSURL *)root
-    limit:(unsigned long long)limit progress:(NSProgress *)progress didCopy:(void (^)(uint64_t,uint64_t))didCopy error:(NSError **)error{
-    unsigned long long size=0;
-    if(progress.cancelled || !ValidFile(source,limit,&size)){Fail(error,1,@"Аудиофайл недоступен, повреждён или слишком велик.");return nil;}
+    kind:(AresAudioKind)kind progress:(NSProgress *)progress didCopy:(void (^)(uint64_t,uint64_t))didCopy error:(NSError **)error{
+    unsigned long long limit=AresAudioKindLimit(kind),size=0;
+    if(progress.cancelled || !ValidFile(source,kind,limit,&size)){Fail(error,1,@"Аудиофайл недоступен, повреждён или слишком велик.");return nil;}
     NSNumber *directory=nil,*link=nil;
     if(!root.isFileURL || ![root getResourceValue:&directory forKey:NSURLIsDirectoryKey error:nil] || !directory.boolValue ||
        ![root getResourceValue:&link forKey:NSURLIsSymbolicLinkKey error:nil] || link.boolValue){
@@ -90,9 +115,13 @@ static NSString *SafeStem(NSString *name){
     NSURL *dest=[dir URLByAppendingPathComponent:[SafeStem(stem) stringByAppendingPathExtension:ext] isDirectory:NO];
     BOOL ok=AresCopyBounded(fd,dest,&st,progress,didCopy);
     close(fd);unsigned long long copied=0;
-    if(!ok || progress.cancelled || !ValidFile(dest,limit,&copied) || copied!=size)
+    if(!ok || progress.cancelled || !ValidFile(dest,kind,limit,&copied) || copied!=size)
         ok=Fail(error,3,@"Аудиофайл не скопирован полностью или операция отменена.");
-    if(ok){
+    if(ok && VoiceOgg(kind,ext)){
+        // Original file export, not playback. Require a complete ordinary
+        // single-stream Ogg Opus container even if Apple has no Ogg decoder.
+        if(!ValidOgg(dest))ok=Fail(error,4,@"Повреждённый или неподдерживаемый Ogg/Opus.");
+    }else if(ok){
         AVAudioPlayer *probe=[[AVAudioPlayer alloc] initWithContentsOfURL:dest error:nil];
         if(!probe || !isfinite(probe.duration) || probe.duration<=0)ok=Fail(error,4,@"Не удалось открыть готовый аудиофайл.");
     }

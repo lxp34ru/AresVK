@@ -205,6 +205,12 @@ void TestMediaOperationLease(void);
     assert(AresAudioKindLimit(AresAudioKindClip)==AresDirectAudioLimit());
     assert(AresAudioKindLimit(AresAudioKindVoice)==64ULL*1024*1024);
     assert(AresAudioResponseForKind(good,url,AresAudioKindVoice));
+    NSURL *voiceURL=[NSURL URLWithString:@"https://example.test/voice.ogg"];
+    NSHTTPURLResponse *voiceResponse=[[NSHTTPURLResponse alloc] initWithURL:voiceURL statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":@"application/ogg",@"Content-Length":@"728"}];
+    assert(AresAudioResponseForKind(voiceResponse,voiceURL,AresAudioKindVoice));
+    assert(!AresAudioResponseForKind(voiceResponse,voiceURL,AresAudioKindMusic));
+    assert(!AresAudioResponseForKind(voiceResponse,voiceURL,AresAudioKindClip));
+    assert(!AresAudioResponseForKind(voiceResponse,url,AresAudioKindVoice));
     assert(!AresAudioResponseForKind(good,url,(AresAudioKind)3));
     for(unsigned k=0;k<3;k++){
         AresAudioKind kind=(AresAudioKind)k;

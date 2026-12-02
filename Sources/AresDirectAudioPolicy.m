@@ -26,15 +26,18 @@ NSURL *AresDirectAudioURL(id value){
     if(![types containsObject:c.path.pathExtension.lowercaseString])return nil;
     return c.URL;
 }
-BOOL AresDirectAudioResponse(NSHTTPURLResponse *response){
+static BOOL DirectResponse(NSHTTPURLResponse *response,BOOL voice){
     if(![response isKindOfClass:NSHTTPURLResponse.class] || response.statusCode!=200 || !AresDirectAudioURL(response.URL))return NO;
     if(!AresMediaIdentityResponse(response))return NO;
     long long length=response.expectedContentLength;
     if(length< -1 || length==0 || (length>0 && (unsigned long long)length>AresDirectAudioLimit()))return NO;
     NSString *mime=response.MIMEType.lowercaseString;
     if(!mime.length || [mime containsString:@"mpegurl"] || [mime containsString:@"playlist"])return NO;
-    return [mime hasPrefix:@"audio/"] || [mime isEqualToString:@"application/octet-stream"];
+    NSString *ext=response.URL.pathExtension.lowercaseString;
+    return [mime hasPrefix:@"audio/"] || [mime isEqualToString:@"application/octet-stream"] ||
+        (voice && [mime isEqualToString:@"application/ogg"] && ([ext isEqualToString:@"ogg"] || [ext isEqualToString:@"opus"]));
 }
+BOOL AresDirectAudioResponse(NSHTTPURLResponse *response){return DirectResponse(response,NO);}
 
 BOOL AresDirectAudioResponseForSource(NSHTTPURLResponse *response,NSURL *source){
     return AresDirectAudioURL(source)!=nil && AresDirectAudioResponse(response) && [response.URL isEqual:source];
@@ -42,7 +45,7 @@ BOOL AresDirectAudioResponseForSource(NSHTTPURLResponse *response,NSURL *source)
 
 BOOL AresAudioResponseForKind(NSHTTPURLResponse *response,NSURL *source,AresAudioKind kind){
     unsigned long long limit=AresAudioKindLimit(kind);
-    if(!limit || !AresDirectAudioResponseForSource(response,source))return NO;
+    if(!limit || !AresDirectAudioURL(source) || !DirectResponse(response,kind==AresAudioKindVoice) || ![response.URL isEqual:source])return NO;
     long long length=response.expectedContentLength;
     return length==-1 || (length>0 && (uint64_t)length<=limit);
 }

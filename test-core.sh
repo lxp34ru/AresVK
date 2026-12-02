@@ -16,3 +16,6 @@ ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISourc
 
 ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Tests/test_video_boxes.c -o "$OUT/test-video-boxes"
 "$OUT/test-video-boxes"
+
+${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Sources/AresOggOpus.c Tests/test_ogg_opus.c -o "$OUT/test-ogg-opus"
+"$OUT/test-ogg-opus"

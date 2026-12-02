@@ -59,6 +59,20 @@ void TestAudioExport(void){
     assert(changed);
     assert([longWave writeToURL:large atomically:YES]);
     assert(![AresAudioExportFile stageAudioAtURL:source trackName:nil temporaryRoot:root kind:(AresAudioKind)99 progress:[NSProgress progressWithTotalUnitCount:1] didCopy:nil error:nil]);
+    // Generated 0.25 s mono tone, libopus via FFmpeg. No VK media.
+    NSData *opus=[[NSData alloc] initWithBase64EncodedString:@"T2dnUwACAAAAAAAAAABBcjcfAAAAAApkZ6EBE09wdXNIZWFkAQE4AYC7AAAAAABPZ2dTAAAAAAAAAAAAAEFyNx8BAAAA8GgdswE9T3B1c1RhZ3MMAAAATGF2ZjYxLjcuMTAzAQAAAB0AAABlbmNvZGVyPUxhdmM2MS4xOS4xMDEgbGlib3B1c09nZ1MABBgwAAAAAAAAQXI3HwIAAAAMcEF6DTMtKCkhKCwrIjErMClIgi63bFa39AAB5c2d7Rqm6QXqFZBnYqQLkptcTJU3EEPryGUs8PyDMNiH21kInX4kEqBIpIhXrJiFA1wmCZPn0jAIBRG9gFmHyICwK0fsWCaKq82dGUl2s6aTevgoephInBtSUUUArOMPxbifySZ8fLu402Ur1ZxYYDbUSiBnzd+/zyuvbFvZSJwbUlbOH+oRQROwZGn/HVtWAJUlLQKPhrgiyVbOuXsxbTnlNTufSbBInBufdZz8STO/Qf+3kP8asY+xSkakHHCcLQpPNQD2DkRInBtXS922lJqG9PpxEO58UDjWSVRn7THimfOpxr1Dmke/kk9FHE5XSJwbn3Wc/EXvXxQ7fA9fFyfzH56gErg5qK9INHOKXrX/d+072NroYnsw4sBInBtST9nJoUiBzUAeiPYnWRMmjFWnJyhJxEMT+4hthjxewiBruXXa0MrASJwbUlbOH+oQ7gLKV7hTYZY1LUcX7zIpyy7PGiDwCqFPQEicG1G0HL+mdNJV7LfVTXj6y88gUTPcwHPv+I9WXA0NPKkcQPOVKoFUZ2z9+IKAeKBInBtXZtpRi4YvwMpqeTHPEZPwZ3Hc+1nDfznqpruZTd67Y6tj0bkaQweYSJwbUbQcv6i3+r3NePUdDjqGOrsUOGNcgELLFxWN/hS3NG2Z1r9xX6p91RnofgZ4SJ2tQJcB/depVU9II2scbEhVkxSyBXocxCm9AEyuN3F2BkxGHWzQEMI=" options:0];
+    assert(opus.length==728);
+    for(NSString *ext in @[@"opus",@"ogg"]){
+        NSURL *voice=[root URLByAppendingPathComponent:[@"voice" stringByAppendingPathExtension:ext]];
+        assert([opus writeToURL:voice atomically:YES]);
+        AresAudioExportFile *v=[AresAudioExportFile stageAudioAtURL:voice trackName:@"Голосовое сообщение" temporaryRoot:root kind:AresAudioKindVoice progress:[NSProgress progressWithTotalUnitCount:1] didCopy:nil error:nil];
+        assert(v && [[NSData dataWithContentsOfURL:v.fileURL] isEqualToData:opus]);[v discard];
+        NSMutableData *damaged=[opus mutableCopy];((unsigned char *)damaged.mutableBytes)[damaged.length-1]^=1;
+        assert([damaged writeToURL:voice atomically:YES]);
+        assert(![AresAudioExportFile stageAudioAtURL:voice trackName:nil temporaryRoot:root kind:AresAudioKindVoice progress:[NSProgress progressWithTotalUnitCount:1] didCopy:nil error:nil]);
+        assert([[NSData dataWithContentsOfURL:voice] isEqualToData:damaged]);
+    }
+    puts("PASS: real generated Ogg Opus voice file export and damaged-container rejection");
     [a discard];[a discard];assert(![fm fileExistsAtPath:a.fileURL.path]);
     assert([fm fileExistsAtPath:b.fileURL.path]);[b discard];
     assert([fm fileExistsAtPath:source.path]);
