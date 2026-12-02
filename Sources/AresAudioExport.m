@@ -42,7 +42,13 @@ UIDocumentPickerViewController *AresMakeAudioExportPicker(AresAudioExportFile *s
     if(controller==self.picker)[self finish:urls.count>0 error:urls.count?nil:ExportError(@"Не удалось сохранить аудиофайл.")];
 }
 - (void)presentationControllerDidDismiss:(UIPresentationController *)controller{
-    if(controller.presentedViewController==self.picker)[self finish:NO error:nil];
+    UIViewController *picker=controller.presentedViewController;
+    if(!picker || picker!=self.picker)return;
+    // Dismissal may precede the document delegate. Give that callback a
+    // bounded opportunity to complete before removing its staged source.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
+        if(!self.finished && picker==self.picker)[self finish:NO error:nil];
+    });
 }
 @end
 void AresPresentAuthorizedAudioExport(UIViewController *presenter,NSURL *fileURL,NSString *trackName,AresAudioKind kind,BOOL (^stillEligible)(void),AresAudioExportCompletion completion){

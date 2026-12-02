@@ -55,6 +55,7 @@ NSData *AresFixtureWave(void);
 @property(nonatomic) NSUInteger backgroundCount,activationCount;
 @property(nonatomic,strong) UILabel *lifecycle,*metrics;
 @property(nonatomic) NSUInteger exportCount;
+@property(nonatomic,copy) NSString *interactiveLaunchID;
 @property(nonatomic,strong) AresAudioExportFile *interactiveStage;
 @property(nonatomic,strong) NSURL *interactiveRoot;
 @property(nonatomic,weak) UIDocumentPickerViewController *interactivePicker;
@@ -147,7 +148,7 @@ NSData *AresFixtureWave(void);
     [self show:@"feed"];
 }
 - (void)updateLifecycle{
-    self.lifecycle.text=[NSString stringWithFormat:@"active=%lu background=%lu",(unsigned long)self.activationCount,(unsigned long)self.backgroundCount];
+    self.lifecycle.text=[NSString stringWithFormat:@"id=%@ active=%lu background=%lu",self.interactiveLaunchID?:@"none",(unsigned long)self.activationCount,(unsigned long)self.backgroundCount];
 }
 - (void)releaseVisibility{
     for(AresHiddenViewLease *lease in self.viewLeases)[lease restore];
@@ -270,7 +271,8 @@ static NSURL *FixtureExportDirectory(void){
     return [documents URLByAppendingPathComponent:@"AresVK Export Tests" isDirectory:YES];
 }
 - (void)verifyLocalExport{
-    if(!self.interactive || self.exportPending)return;
+    if(!self.interactive)return;
+    if(self.exportPending){self.status.text=@"Export still pending";NSLog(@"ARES_FILES_VERIFY pending export");return;}
     NSURL *url=[FixtureExportDirectory() URLByAppendingPathComponent:@"AresVK fixture.wav"];
     NSNumber *size=nil,*regular=nil,*link=nil;
     NSData *original=AresFixtureWave();
@@ -279,6 +281,9 @@ static NSURL *FixtureExportDirectory(void){
         [url getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil] && regular.boolValue &&
         [url getResourceValue:&link forKey:NSURLIsSymbolicLinkKey error:nil] && !link.boolValue &&
         [[NSData dataWithContentsOfURL:url] isEqual:original];
+    NSArray *names=[NSFileManager.defaultManager contentsOfDirectoryAtPath:FixtureExportDirectory().path error:nil]?:@[];
+    NSLog(@"ARES_FILES_VERIFY pending=%d expected=%@ names=%@ size=%@ bytes_match=%d",
+        self.exportPending,url.lastPathComponent,names,size,verified);
     self.status.text=verified?@"Saved WAV bytes verified":@"Saved WAV not verified";
 }
 - (void)beginFixtureExport{
@@ -301,6 +306,7 @@ static NSURL *FixtureExportDirectory(void){
             if(!picker){[self finishFixtureExport:@"Export unavailable"];return;}
             picker.directoryURL=FixtureExportDirectory();
             self.interactivePicker=picker;picker.delegate=self;self.status.text=@"Picker open";
+            NSLog(@"ARES_FILES_PICKER file=%@ requested_folder=%@",staged.fileURL.lastPathComponent,FixtureExportDirectory().lastPathComponent);
             [self presentViewController:picker animated:YES completion:^{picker.presentationController.delegate=self;}];
         });
     });
@@ -311,13 +317,20 @@ static NSURL *FixtureExportDirectory(void){
     [self.interactiveStage discard];self.interactiveStage=nil;
     if(self.interactiveRoot)[NSFileManager.defaultManager removeItemAtURL:self.interactiveRoot error:nil];self.interactiveRoot=nil;
     [self.interactiveLease releaseReservation];self.interactiveLease=nil;
-    self.status.text=status;
+    self.status.text=status;NSLog(@"ARES_FILES_FINISH %@",status);
 }
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller{
     if(controller==self.interactivePicker)[self finishFixtureExport:@"Export cancelled"];
 }
 - (void)presentationControllerDidDismiss:(UIPresentationController *)controller{
-    if(controller.presentedViewController==self.interactivePicker)[self finishFixtureExport:@"Export cancelled"];
+    UIViewController *picker=controller.presentedViewController;
+    if(!picker || picker!=self.interactivePicker)return;
+    // The system can dismiss the sheet before the document delegate returns.
+    // Keep staging alive for the final document callback; stale callbacks
+    // cannot affect a subsequent export because the exact picker is checked.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
+        if(picker==self.interactivePicker && self.exportPending)[self finishFixtureExport:@"Export cancelled"];
+    });
 }
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls{
     if(controller!=self.interactivePicker)return;
@@ -325,6 +338,7 @@ static NSURL *FixtureExportDirectory(void){
     BOOL verified=NO;
     if(urls.count==1 && urls.firstObject.isFileURL){
         NSURL *url=urls.firstObject;BOOL scoped=[url startAccessingSecurityScopedResource];
+        NSLog(@"ARES_FILES_PICKED name=%@ parent=%@",url.lastPathComponent,url.URLByDeletingLastPathComponent.lastPathComponent);
         NSNumber *size=nil;
         if([url getResourceValue:&size forKey:NSURLFileSizeKey error:nil] && size.unsignedLongLongValue==AresFixtureWave().length)
             verified=[[NSData dataWithContentsOfURL:url] isEqual:AresFixtureWave()];
@@ -335,7 +349,7 @@ static NSURL *FixtureExportDirectory(void){
 @end
 UIViewController *AresMakeInteractiveTestHost(void){
     assert(NSThread.isMainThread && !AresVerifiedHost());
-    AresTestHostController *host=[AresTestHostController new];host.interactive=YES;
+    AresTestHostController *host=[AresTestHostController new];host.interactive=YES;host.interactiveLaunchID=NSUUID.UUID.UUIDString;
     NSString *suite=@"org.aresvk.fixture.interactive.v1";
     NSUserDefaults *ud=[[NSUserDefaults alloc] initWithSuiteName:suite];assert(ud);
     if([NSProcessInfo.processInfo.arguments containsObject:@"--ares-interactive-reset"]){
