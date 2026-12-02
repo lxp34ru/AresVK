@@ -28,3 +28,6 @@ ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISourc
 
 ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Tests/test_stream_byte_policy.c -o "$OUT/test-stream-byte-policy"
 "$OUT/test-stream-byte-policy"
+
+${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Tests/test_feed_marker.c -o "$OUT/test-feed-marker"
+"$OUT/test-feed-marker"

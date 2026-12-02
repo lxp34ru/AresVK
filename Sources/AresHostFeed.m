@@ -5,6 +5,8 @@
 #import "AresFeedProjection.h"
 #import <objc/runtime.h>
 #include <stdatomic.h>
+#include "AresFeedMarkerPolicy.h"
+#import <os/lock.h>
 #include <string.h>
 
 static NSString *const MainFeed=@"pX6gnW2tvtePnkPLoS1JaSB02PXdFI1l";
@@ -31,6 +33,8 @@ static Class itemClass,legacyClass,mainClass;
 static Class typedClasses[4];
 static uint32_t typedMasks[4];
 static char ParsedMarker,ServicesParserMarker;
+static os_unfair_lock markerLock=OS_UNFAIR_LOCK_INIT;
+typedef struct { uint64_t stamp; uint32_t mask,reserved; } ParserMark;
 // Objective-C init-family convention: consumed self, retained result.
 typedef id (*AresMiniAppsInitIMP)(id __attribute__((ns_consumed)),SEL,BOOL,id) __attribute__((ns_returns_retained));
 static AresMiniAppsInitIMP miniAppsInitOriginal;
@@ -63,6 +67,7 @@ static AresStatus Status(uint32_t mask){
     if(!NSThread.isMainThread)return ARES_INIT_FAILED;
     if(atomic_load(&quarantined))return ARES_QUARANTINED;
     if(!AresVerifiedHost())return ARES_HOST_CHANGED;
+    if(feedGetter && (!feedMethod || !contentMethod || method_getImplementation(feedMethod)!=feedGetter || method_getImplementation(contentMethod)!=contentGetter))return ARES_QUARANTINED;
     for(NSUInteger i=0;i<count;i++)if(!routes[i].mask || routes[i].mask==mask){
         AresStatus s=Check(&routes[i],NULL);if(s!=ARES_READY)return s;
     }
@@ -101,29 +106,45 @@ static uint32_t KnownType(id obj){
     for(unsigned i=0;i<4;i++)if(typedClasses[i] && cls==typedClasses[i])return typedMasks[i];
     return 0;
 }
-static uint32_t ParserMask(id obj){
-    NSNumber *tag=obj?objc_getAssociatedObject(obj,&ParsedMarker):nil;
-    return [tag isKindOfClass:NSNumber.class]?tag.unsignedIntValue:0;
+static BOOL ReadParserMark(id obj,ParserMark *mark){
+    NSData *tag=obj?objc_getAssociatedObject(obj,&ParsedMarker):nil;
+    if(![tag isKindOfClass:NSData.class] || tag.length!=sizeof(*mark))return NO;
+    [tag getBytes:mark length:sizeof(*mark)];return YES;
 }
-static uint32_t ItemMask(id wrapper){
+static uint32_t ParserMask(id obj,uint64_t stamp){
+    ParserMark mark={0};
+    return ReadParserMark(obj,&mark)?AresFeedCurrentParserMask(mark.mask,mark.stamp,stamp):0;
+}
+static void RecordParserMask(id result,uint32_t observed,unsigned flags,uint64_t stamp){
+    if(!result || !AresFeedSnapshotValid(flags,atomic_load(&enabled),stamp,atomic_load(&generation),OwnershipIntact(flags)))return;
+    // Serialize only our immutable associated metadata, never native parser
+    // calls. A reused object with contradictory observations stays unknown.
+    os_unfair_lock_lock(&markerLock);
+    if(AresFeedSnapshotValid(flags,atomic_load(&enabled),stamp,atomic_load(&generation),true)){
+        ParserMark previous={0};
+        BOOL found=ReadParserMark(result,&previous);
+        ParserMark next={stamp,AresFeedMergeParserMask(previous.mask,found && previous.stamp==stamp,observed),0};
+        objc_setAssociatedObject(result,&ParsedMarker,[NSData dataWithBytes:&next length:sizeof(next)],OBJC_ASSOCIATION_RETAIN);
+    }
+    os_unfair_lock_unlock(&markerLock);
+}
+static uint32_t ItemMask(id wrapper,uint64_t stamp){
     if(object_getClass(wrapper)!=itemClass || !feedGetter || method_getImplementation(feedMethod)!=feedGetter)return 0;
     id model=((id(*)(id,SEL))feedGetter)(wrapper,method_getName(feedMethod));
-    uint32_t mask=KnownType(model)|ParserMask(model)|ParserMask(wrapper);
+    uint32_t mask=KnownType(model)|ParserMask(model,stamp)|ParserMask(wrapper,stamp);
     if(model && object_getClass(model)==legacyClass && contentGetter && method_getImplementation(contentMethod)==contentGetter){
         id content=((id(*)(id,SEL))contentGetter)(model,method_getName(contentMethod));
-        mask|=KnownType(content)|ParserMask(content);
+        mask|=KnownType(content)|ParserMask(content,stamp);
     }
     return mask;
 }
-static id Filter(id model,id result){
-    uint64_t stamp=atomic_load(&generation);
-    unsigned flags=atomic_load(&enabled);
+static id Filter(id model,id result,unsigned flags,uint64_t stamp){
     // Keep host parser threading untouched. The published route metadata is
     // read only for already enabled routes; each installed route is immutable.
     if(!flags || (stamp&1u) || !model || !mainClass || ![model isKindOfClass:mainClass] || ![result isKindOfClass:NSArray.class])return result;
-    if(!OwnershipIntact(flags))return result;
+    if(!AresFeedSnapshotValid(flags,atomic_load(&enabled),stamp,atomic_load(&generation),OwnershipIntact(flags)))return result;
     NSArray *source=result;
-    NSArray *projected=AresProjectFeedPage(source,itemClass,flags,^uint32_t(id item){return ItemMask(item);});
+    NSArray *projected=AresProjectFeedPage(source,itemClass,flags,^uint32_t(id item){return ItemMask(item,stamp);});
     if(projected==source || !AresFeedSnapshotValid(flags,atomic_load(&enabled),stamp,atomic_load(&generation),OwnershipIntact(flags)))return result;
     return projected;
 }
@@ -133,8 +154,9 @@ static AresStatus Install(Route *r){
     IMP original=method_getImplementation(m);SEL selector=method_getName(m);if(!original)return ARES_INIT_FAILED;
     IMP hook=NULL;
     if(!r->mask)hook=imp_implementationWithBlock(^id(id model,id data,NSInteger start,id context){
+        uint64_t stamp=atomic_load(&generation);unsigned flags=atomic_load(&enabled);
         id result=((id(*)(id,SEL,id,NSInteger,id))original)(model,selector,data,start,context);
-        return Filter(model,result);
+        return Filter(model,result,flags,stamp);
     });
     else if([r->selector isEqualToString:@"initWithIsGames:session:"]){
         miniAppsParserClass=objc_lookUpClass(r->cls.UTF8String);
@@ -143,12 +165,15 @@ static AresStatus Install(Route *r){
     }else{
         uint32_t mask=r->mask;Class exact=objc_lookUpClass(r->cls.UTF8String);
         hook=imp_implementationWithBlock(^id(id parser,id data){
+            uint64_t stamp=atomic_load(&generation);unsigned flags=atomic_load(&enabled);
             id result=((id(*)(id,SEL,id))original)(parser,selector,data);
-            // Mark only successful outputs of the exact native parser. Do not return nil
-            // or mutate a Swift object, its contents, availability, or access flags.
-            if(result && object_getClass(parser)==exact && (atomic_load(&enabled)&mask) &&
-               (mask!=ARES_FEED_MINIAPPS || [objc_getAssociatedObject(parser,&ServicesParserMarker) boolValue]))
-                objc_setAssociatedObject(result,&ParsedMarker,@(mask),OBJC_ASSOCIATION_RETAIN);
+            // Record only successful exact-parser outputs with a stable policy.
+            // Games/unknown or disabled routes contribute an ambiguous observation
+            // rather than inheriting an earlier recommendation tag.
+            if(result && object_getClass(parser)==exact && flags && !(stamp&1u)){
+                BOOL service=mask!=ARES_FEED_MINIAPPS || [objc_getAssociatedObject(parser,&ServicesParserMarker) boolValue];
+                RecordParserMask(result,((flags&mask) && service)?mask:0,flags,stamp);
+            }
             return result;
         });
     }

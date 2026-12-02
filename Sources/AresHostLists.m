@@ -13,6 +13,7 @@ static NSString *const MenuController=@"oag5VNIFqXu8OnwwZ8VeSu4bzNH20e2Y";
 static NSMutableSet<NSString *> *enabled;
 static NSHashTable<UIView *> *searchViews;
 static NSHashTable<UIViewController *> *menuControllers;
+static NSMapTable<UIViewController *,UITableView *> *menuOwners;
 static NSHashTable<UIView *> *ownedSearch,*ownedMenu;
 static char OwnedKey;
 typedef struct { __unsafe_unretained NSString *cls,*sel,*abi; int route; IMP hook; } Route;
@@ -206,8 +207,14 @@ static void ApplyMenuCell(UIViewController *vc,UITableView *table,UITableViewCel
 }
 static void ApplyMenu(UIViewController *vc){
     if(!NSThread.isMainThread)return;
+    UITableView *previous=[menuOwners objectForKey:vc];
     UITableView *table=Get(vc,MenuController,@"tableView",UIViewController.class);
-    if(!IsMenuTable(vc,table))return;
+    if(previous && (previous!=table || !IsMenuTable(vc,table)))RestoreOwner(previous,ownedMenu);
+    if(!IsMenuTable(vc,table)){
+        [menuOwners removeObjectForKey:vc];[menuControllers removeObject:vc];
+        return;
+    }
+    [menuOwners setObject:table forKey:vc];
     [menuControllers addObject:vc];
     if(Status(1)!=ARES_READY || !AnyEnabled(1) || !table.window ||
        table.window.windowScene.activationState!=UISceneActivationStateForegroundActive){RestoreOwner(table,ownedMenu);return;}
@@ -242,6 +249,12 @@ static AresStatus Install(Route *r){
         return cell;
     });
     else if(r->route==2)replacement=imp_implementationWithBlock(^void(UIViewController *vc){
+        if(NSThread.isMainThread && Exact(vc,MenuController)){
+            UITableView *previous=[menuOwners objectForKey:vc];
+            if(previous)RestoreOwner(previous,ownedMenu);
+            UITableView *table=Get(vc,MenuController,@"tableView",UIViewController.class);
+            if(table!=previous && IsMenuTable(vc,table))RestoreOwner(table,ownedMenu);
+        }
         ((void(*)(id,SEL))original)(vc,selector);ApplyMenu(vc);
     });
     else replacement=imp_implementationWithBlock(^void(UIViewController *vc,UITableView *table,NSIndexPath *index){
@@ -279,6 +292,7 @@ AresState AresRequestHostLists(NSString *key,BOOL on){
     AresStatus s=Status(k);if(s!=ARES_READY)return AresRequest(s,true);
     if(!enabled){
         enabled=[NSMutableSet set];searchViews=[NSHashTable weakObjectsHashTable];menuControllers=[NSHashTable weakObjectsHashTable];
+        menuOwners=[NSMapTable weakToWeakObjectsMapTable];
         ownedSearch=[NSHashTable weakObjectsHashTable];ownedMenu=[NSHashTable weakObjectsHashTable];
     }
     for(NSUInteger i=0;i<count;i++)if((routes[i].route==0)==(k==0)){
