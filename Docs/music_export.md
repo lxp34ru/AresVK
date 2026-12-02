@@ -48,3 +48,5 @@ Audio and video share the same bounded descriptor-copy routine, with per-kind st
 Direct audio, photo batch and local/remote video exports now acquire one shared media reservation on main, released after cleanup/dismissal. This prevents competing AresVK transfer dialogs and concurrent staging budgets across those routes. Native VK downloads and other unrelated native UI are not controlled. No new user setting.
 
 Voice-specific staging can validate and preserve ordinary single-stream Ogg Opus files independently of AVAudioPlayer's decoder. Portable bounded checks cover CRC, headers, packet framing, stream identity and completion. This is structural validation, not full decoding or a playback promise; other audio kinds retain existing decoder checks. Native voice adapter still unbound.
+
+Common strict HTTPS request/session construction is shared by direct photo/audio/video. A separate local macOS HTTP fixture exercises real NSURLSession download callbacks and policy rejection without a VK account; the production request builder rejects the loopback HTTP URL. Actual native transfer integration and TLS endpoint behavior remain unverified.

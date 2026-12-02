@@ -46,3 +46,5 @@ Menu reuse scenario uses real UIKit cell, identity lease and the shared current-
 Additional account-free media reservation case uses the actual shared library coordinator (contending acquisitions, stale release, deallocation, off-main rejection). Generated-photo tests add compressed/partial/length rejection. No actual network transfer or Photos write is made in this fixture.
 
 Existing audio staging scenario includes a real generated 728-byte mono Ogg Opus sample as .ogg/.opus, exact copied bytes and corrupt CRC rejection. Portable C tests cover synthetic malformed containers; no VK media or actual Files export.
+
+The macOS test-local suite now also runs a separate real NSURLSession loopback HTTP fixture. It is not part of the simulator's private host flow, and does not change the production HTTPS-only builder. See Tools/test_loopback.py and Tests/test_media_loopback.m.
