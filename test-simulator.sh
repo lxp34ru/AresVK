@@ -29,17 +29,23 @@ d=json.load(open(sys.argv[1]))
 runtimes=[r for r in d.get("runtimes",[]) if r.get("isAvailable") and r.get("identifier","").startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
 def ver(v):
     return tuple(int(x) for x in re.findall(r"\d+",v)[:3])
-runtimes.sort(key=lambda r:ver(r.get("version","")),reverse=True)
+choices=[]
 for r in runtimes:
     if ver(r.get("version","")) < (17,6): continue
     supported=r.get("supportedDeviceTypes") or []
     ids={x.get("identifier") for x in supported}
     devices=[x for x in d.get("devicetypes",[]) if x.get("name","").startswith("iPhone") and (not ids or x.get("identifier") in ids)]
-    devices.sort(key=lambda x:(x.get("name")=="iPhone 14 Pro Max", "Pro Max" in x.get("name",""), ver(x.get("name",""))),reverse=True)
-    if devices:
-        print(r["identifier"]); print(devices[0]["identifier"]); print(r.get("version","?")); print(devices[0]["name"])
-        sys.exit(0)
-sys.exit(1)
+    choices.extend((r,dev) for dev in devices)
+if not choices: sys.exit(1)
+# Device behavior matters for Files and scene transitions. Prefer the actual
+# target model across all available runtimes, then a standard iPhone window.
+def priority(pair):
+    runtime, device = pair
+    name = device["name"]
+    return (name == "iPhone 14 Pro Max", name != "iPhone Duo", ver(runtime.get("version","")),
+            "Pro Max" in name, ver(name))
+r, device = max(choices, key=priority)
+print(r["identifier"]); print(device["identifier"]); print(r.get("version","?")); print(device["name"])
 PY
 then
     echo "SKIP: no compatible installed iOS Simulator runtime/device"; exit 77
@@ -47,6 +53,7 @@ fi
 RUNTIME=$(sed -n '1p' "$OUT/selection")
 TYPE=$(sed -n '2p' "$OUT/selection")
 echo "Simulator target: $(sed -n '4p' "$OUT/selection"), iOS $(sed -n '3p' "$OUT/selection")"
+cp "$OUT/selection" "$REPORTS/simulator-${MODE#--}.txt"
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
 ARCH=$(uname -m)
 APP="$OUT/AresVKFixture.app"

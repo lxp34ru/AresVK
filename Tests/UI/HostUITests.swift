@@ -79,11 +79,9 @@ final class HostUITests: XCTestCase {
         XCTAssertNotNil(Int(before["active"] ?? ""))
         XCTAssertNotNil(Int(before["background"] ?? ""))
         XCUIDevice.shared.press(.home)
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        // XCTest's transient app state alone is not reliable. If Home does
-        // not expose SpringBoard, switch to Settings as a real foreground app.
-        if !springboard.wait(for: .runningForeground, timeout: 8) &&
-            app.state != .runningBackground && app.state != .runningBackgroundSuspended {
+        // SpringBoard can report foreground while the app's window remains
+        // active. Use another real foreground app if Home kept the host active.
+        if app.state != .runningBackground && app.state != .runningBackgroundSuspended {
             let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
             settings.activate()
             XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 15))
@@ -121,6 +119,10 @@ final class HostUITests: XCTestCase {
         tap("host.reset", app)
         XCTAssertTrue(app.staticTexts["messages.promo"].exists)
         XCTAssertEqual(app.staticTexts["messages.calls"].label, "audio visible; video visible")
+    }
+
+    func testSyntheticNavigationBenchmark() {
+        let app = host(reset: true)
         tap("host.benchmark", app)
         let metrics = app.staticTexts["host.metrics"]
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format:"label == %@", "Benchmark recorded: 60 cycles"), object: metrics)], timeout:20), .completed)
@@ -169,6 +171,8 @@ final class HostUITests: XCTestCase {
             let location = app.buttons.matching(NSPredicate(format: "identifier != %@ AND (label == %@ OR label == %@ OR label == %@)",
                                                             "BackButton", "On My iPhone", "Browse", "Locations")).firstMatch
             if location.exists && location.isHittable { location.tap(); continue }
+            let back = app.buttons["BackButton"].firstMatch
+            if back.exists && back.isHittable { back.tap(); continue }
             break
         }
         let selected = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in

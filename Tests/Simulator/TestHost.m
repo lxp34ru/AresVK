@@ -270,6 +270,7 @@ static NSURL *FixtureExportDirectory(void){
     NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
     return [documents URLByAppendingPathComponent:@"AresVK Export Tests" isDirectory:YES];
 }
+static NSString *const FixtureExportFolderMarker=@"AresVK Test Folder.txt";
 static NSURL *FixtureExportFile(void){
     return [FixtureExportDirectory() URLByAppendingPathComponent:@"AresVK fixture.wav"];
 }
@@ -290,7 +291,7 @@ static BOOL FixtureWaveMatches(NSURL *url){
     NSArray *names=[NSFileManager.defaultManager contentsOfDirectoryAtPath:FixtureExportDirectory().path error:nil];
     NSLog(@"ARES_FILES_VERIFY expected=%@ names=%@ bytes_match=%d",url.lastPathComponent,names,verified);
     if(verified)self.status.text=@"Saved WAV bytes verified";
-    else if(names && names.count==0)self.status.text=@"No saved WAV";
+    else if(names && (names.count==0 || [names isEqualToArray:@[FixtureExportFolderMarker]]))self.status.text=@"No saved WAV";
     else self.status.text=@"Saved WAV not verified";
 }
 - (void)beginFixtureExport{
@@ -373,6 +374,10 @@ UIViewController *AresMakeInteractiveTestHost(void){
         [NSFileManager.defaultManager removeItemAtURL:FixtureExportDirectory() error:nil];
     }
     assert([NSFileManager.defaultManager createDirectoryAtURL:FixtureExportDirectory() withIntermediateDirectories:YES attributes:nil error:nil]);
+    // Keep an actual visible item in the test folder so Files can discover it
+    // on a cold provider mount. The export path and WAV remain system-owned.
+    NSURL *marker=[FixtureExportDirectory() URLByAppendingPathComponent:FixtureExportFolderMarker];
+    assert([@"AresVK Test Host folder" writeToURL:marker atomically:YES encoding:NSUTF8StringEncoding error:nil]);
     host.preferences=[[AresPreferences alloc] initWithDefaults:ud];
     return host;
 }
