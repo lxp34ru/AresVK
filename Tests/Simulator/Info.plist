@@ -12,6 +12,9 @@
 <key>LSRequiresIPhoneOS</key><true/>
 <key>UIDeviceFamily</key><array><integer>1</integer></array>
 <key>UILaunchScreen</key><dict/>
+<!-- Test host only: expose its local Documents directory to the Files provider. -->
+<key>UIFileSharingEnabled</key><true/>
+<key>LSSupportsOpeningDocumentsInPlace</key><true/>
 <key>NSPhotoLibraryAddUsageDescription</key><string>AresVK Test Host imports synthetic files into the disposable simulator only.</string>
 <key>UIApplicationSceneManifest</key><dict>
   <key>UIApplicationSupportsMultipleScenes</key><false/>

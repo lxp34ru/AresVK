@@ -15,6 +15,8 @@
 #import "AresAudioExport.h"
 #import "AresAudioExportFile.h"
 #include <assert.h>
+#include <mach/mach.h>
+#include <mach/mach_time.h>
 
 @interface AresFixturePost:NSObject
 @property(nonatomic,copy) NSString *identifier,*title,*nativeType;
@@ -51,7 +53,8 @@ NSData *AresFixtureWave(void);
 @property(nonatomic) NSUInteger ordinaryActions,blockedActions;
 @property(nonatomic) BOOL interactive,backgrounded,exportPending;
 @property(nonatomic) NSUInteger backgroundCount,activationCount;
-@property(nonatomic,strong) UILabel *lifecycle;
+@property(nonatomic,strong) UILabel *lifecycle,*metrics;
+@property(nonatomic) NSUInteger exportCount;
 @property(nonatomic,strong) AresAudioExportFile *interactiveStage;
 @property(nonatomic,strong) NSURL *interactiveRoot;
 @property(nonatomic,weak) UIDocumentPickerViewController *interactivePicker;
@@ -59,6 +62,8 @@ NSData *AresFixtureWave(void);
 - (void)beginFixtureExport;
 - (void)finishFixtureExport:(NSString *)status;
 - (void)updateLifecycle;
+- (void)runNavigationBenchmark;
+- (void)verifyLocalExport;
 - (void)show:(NSString *)screen;
 - (void)refresh;
 - (void)releaseVisibility;
@@ -133,6 +138,8 @@ NSData *AresFixtureWave(void);
         [self.controls addArrangedSubview:row];
     }
     if(self.interactive){
+        self.metrics=[self label:@""];self.metrics.accessibilityIdentifier=@"host.metrics";[all addArrangedSubview:self.metrics];
+        [self.controls addArrangedSubview:[self action:@"host.benchmark" title:@"Тест навигации" perform:^{[weak runNavigationBenchmark];}]];
         [self.controls addArrangedSubview:[self action:@"host.reset" title:@"Сброс тестовых настроек" perform:^{
             AresTestHostController *host=weak;if(!host)return;[host.preferences reset];host.feedMask=0;[host refresh];
         }]];
@@ -204,7 +211,10 @@ NSData *AresFixtureWave(void);
         }
     }else if([self.screen isEqual:@"music"] || [self.screen isEqual:@"video"]){
         BOOL music=[self.screen isEqual:@"music"];
-        if(music && self.interactive)[self.content addArrangedSubview:[self action:@"row.export" title:@"Экспорт тестового WAV" perform:^{[weak beginFixtureExport];}]];
+        if(music && self.interactive){
+            [self.content addArrangedSubview:[self action:@"row.export" title:@"Экспорт тестового WAV" perform:^{[weak beginFixtureExport];}]];
+            [self.content addArrangedSubview:[self action:@"row.verify_export" title:@"Проверить сохранённый WAV" perform:^{[weak verifyLocalExport];}]];
+        }
         for(NSDictionary *media in music?self.tracks:self.videos){
             [self.content addArrangedSubview:[self label:media[@"title"]]];
             [self.content addArrangedSubview:[self action:[@"row." stringByAppendingString:media[@"id"]] title:@"Проверить экспорт" perform:^{
@@ -219,10 +229,61 @@ NSData *AresFixtureWave(void);
     }
     [self.view setNeedsLayout];[self.view layoutIfNeeded];
 }
+// Test-only resource measurements. Resident footprint is observational, not
+// a leak verdict. Compare identical simulator/runtime/build configurations.
+static uint64_t FixtureFootprint(void){
+    task_vm_info_data_t info={0};
+    mach_msg_type_number_t count=TASK_VM_INFO_COUNT;
+    if(task_info(mach_task_self(),TASK_VM_INFO,(task_info_t)&info,&count)!=KERN_SUCCESS)return 0;
+    return info.phys_footprint;
+}
+- (void)runNavigationBenchmark{
+    if(!self.interactive || self.exportPending || self.backgrounded)return;
+    NSString *previous=self.screen;
+    [self show:@"messages"];[self show:@"feed"]; // warm-up
+    uint64_t before=FixtureFootprint();
+    CFTimeInterval start=CACurrentMediaTime();
+    NSUInteger released=0;
+    for(NSUInteger i=0;i<60;i++){@autoreleasepool{
+        [self show:@"messages"];
+        __weak UIView *old=self.promo;
+        __weak UIBarButtonItem *call=self.audioCall;
+        [self show:@"feed"];
+        // The fixture retains its current message objects until explicitly
+        // releasing them. No production view ownership is altered.
+        self.promo=nil;self.warning=nil;self.audioCall=nil;self.videoCall=nil;self.chatNavigation=nil;
+        if(!old && !call)released++;
+    }}
+    double elapsed=(CACurrentMediaTime()-start)*1000.0;
+    uint64_t after=FixtureFootprint();
+    [self show:previous];
+    NSDictionary *report=@{@"cycles":@60,@"elapsed_ms":@(elapsed),@"footprint_before":@(before),
+        @"footprint_after":@(after),@"immediate_release_cycles":@(released),@"scope":@"synthetic UIKit host; not device performance"};
+    NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+    NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
+    BOOL written=data && [data writeToURL:[documents URLByAppendingPathComponent:@"ares-navigation-metrics.json"] options:NSDataWritingAtomic error:nil];
+    self.metrics.text=written?@"Benchmark recorded: 60 cycles":@"Benchmark unavailable";
+}
+static NSURL *FixtureExportDirectory(void){
+    NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+    return [documents URLByAppendingPathComponent:@"AresVK Export Tests" isDirectory:YES];
+}
+- (void)verifyLocalExport{
+    if(!self.interactive || self.exportPending)return;
+    NSURL *url=[FixtureExportDirectory() URLByAppendingPathComponent:@"AresVK fixture.wav"];
+    NSNumber *size=nil,*regular=nil,*link=nil;
+    NSData *original=AresFixtureWave();
+    BOOL verified=[url getResourceValue:&size forKey:NSURLFileSizeKey error:nil] &&
+        size.unsignedLongLongValue==original.length &&
+        [url getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil] && regular.boolValue &&
+        [url getResourceValue:&link forKey:NSURLIsSymbolicLinkKey error:nil] && !link.boolValue &&
+        [[NSData dataWithContentsOfURL:url] isEqual:original];
+    self.status.text=verified?@"Saved WAV bytes verified":@"Saved WAV not verified";
+}
 - (void)beginFixtureExport{
     if(!self.interactive || self.exportPending || self.presentedViewController || !self.view.window)return;
     AresMediaOperationLease *lease=[AresMediaOperationLease acquire];if(!lease)return;
-    self.interactiveLease=lease;self.exportPending=YES;self.status.text=@"Preparing WAV";
+    self.interactiveLease=lease;self.exportPending=YES;self.exportCount++;self.status.text=@"Preparing WAV";
     NSURL *root=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];
     self.interactiveRoot=root;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
@@ -237,6 +298,7 @@ NSData *AresFixtureWave(void);
                ![self.screen isEqual:@"music"]){[self finishFixtureExport:@"Export unavailable"];return;}
             UIDocumentPickerViewController *picker=AresMakeAudioExportPicker(staged);
             if(!picker){[self finishFixtureExport:@"Export unavailable"];return;}
+            picker.directoryURL=FixtureExportDirectory();
             self.interactivePicker=picker;picker.delegate=self;self.status.text=@"Picker open";
             [self presentViewController:picker animated:YES completion:^{picker.presentationController.delegate=self;}];
         });
@@ -275,7 +337,12 @@ UIViewController *AresMakeInteractiveTestHost(void){
     AresTestHostController *host=[AresTestHostController new];host.interactive=YES;
     NSString *suite=@"org.aresvk.fixture.interactive.v1";
     NSUserDefaults *ud=[[NSUserDefaults alloc] initWithSuiteName:suite];assert(ud);
-    if([NSProcessInfo.processInfo.arguments containsObject:@"--ares-interactive-reset"])[ud removePersistentDomainForName:suite];
+    if([NSProcessInfo.processInfo.arguments containsObject:@"--ares-interactive-reset"]){
+        [ud removePersistentDomainForName:suite];
+        // Only the disposable fixture's dedicated output, never a user's folder.
+        [NSFileManager.defaultManager removeItemAtURL:FixtureExportDirectory() error:nil];
+    }
+    assert([NSFileManager.defaultManager createDirectoryAtURL:FixtureExportDirectory() withIntermediateDirectories:YES attributes:nil error:nil]);
     host.preferences=[[AresPreferences alloc] initWithDefaults:ud];
     return host;
 }

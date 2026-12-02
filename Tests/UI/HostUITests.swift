@@ -84,6 +84,31 @@ final class HostUITests: XCTestCase {
         tap("host.reset", app)
         XCTAssertTrue(app.staticTexts["messages.promo"].exists)
         XCTAssertEqual(app.staticTexts["messages.calls"].label, "audio visible; video visible")
+        tap("host.benchmark", app)
+        XCTAssertTrue(app.staticTexts["Benchmark recorded: 60 cycles"].waitForExistence(timeout: 20))
+    }
+
+    func testActualFilesSaveAndBytes() throws {
+        let app = host(reset: true)
+        tap("nav.music", app)
+        tap("row.export", app)
+        let save = app.buttons.matching(NSPredicate(format:"label == %@ OR identifier == %@", "Save", "Save")).firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 25), "Native Files Save button not found")
+        // The test picker requests the dedicated local fixture directory.
+        // Do not guess a destination or accept a save elsewhere as success.
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        let cancel = app.buttons.matching(NSPredicate(format:"label == %@ OR identifier == %@", "Cancel", "Cancel")).firstMatch
+        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:cancel)],timeout:25), .completed)
+        tap("row.verify_export", app)
+        status("Saved WAV bytes verified", app)
+        app.terminate()
+        app.launchArguments = ["--ares-interactive", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["host.heading"].waitForExistence(timeout:20))
+        tap("nav.music", app)
+        tap("row.verify_export", app)
+        status("Saved WAV bytes verified", app)
     }
 
     func testMediaActionsAndActualFilesCancel() throws {
