@@ -19,3 +19,6 @@ ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISourc
 
 ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Sources/AresOggOpus.c Tests/test_ogg_opus.c -o "$OUT/test-ogg-opus"
 "$OUT/test-ogg-opus"
+
+${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Tests/test_bounded_copy.c -o "$OUT/test-bounded-copy"
+"$OUT/test-bounded-copy"
