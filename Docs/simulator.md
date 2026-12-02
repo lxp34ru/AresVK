@@ -48,3 +48,5 @@ Additional account-free media reservation case uses the actual shared library co
 Existing audio staging scenario includes a real generated 728-byte mono Ogg Opus sample as .ogg/.opus, exact copied bytes and corrupt CRC rejection. Portable C tests cover synthetic malformed containers; no VK media or actual Files export.
 
 The macOS test-local suite now also runs a separate real NSURLSession loopback HTTP fixture. It is not part of the simulator's private host flow, and does not change the production HTTPS-only builder. See Tools/test_loopback.py and Tests/test_media_loopback.m.
+
+Extended Test Host first stage: six public UIKit synthetic screens, test-owned models, UIControl events and shared production policy calls, plus 20 repeated navigation cycles and settings JSON roundtrip. Both launch reports must contain test_host scope, exact six screens, allowed/denied counts and unchanged host guard. Test-only source is linked into the app, not the dylib. No actual private Hvosty adapter invocation, real Photos write, Files picker or XCUITest yet. See test_host_spec.md.

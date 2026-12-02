@@ -52,7 +52,7 @@ xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios17.6-simulator" -isysr
     -framework Foundation -framework UIKit -framework CoreGraphics -framework ImageIO \
     "$APP/Frameworks/AresVK.dylib" -Wl,-rpath,@executable_path/Frameworks \
     Tests/test_runtime_policy.m Tests/test_photo_policy.m Tests/test_audio_export.m Tests/test_video_policy.m Tests/test_media_lease.m \
-    Tests/Simulator/Accountless.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
+    Tests/Simulator/Accountless.m Tests/Simulator/TestHost.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
 xcrun otool -L "$APP/AresVKFixture"
 codesign --force --sign - "$APP/Frameworks/AresVK.dylib"
 codesign --force --sign - "$APP"
@@ -86,6 +86,11 @@ reports=[json.load(open(p)) for p in sys.argv[1:]]
 for r in reports:
     assert r["result"]=="PASS" and len(r["tests"])==11
     uuid.UUID(r["launch_id"])
+    host=r["test_host"]
+    assert host["scope"]=="synthetic UIKit screens; shared production policies; NOT native Hvosty adapters"
+    assert host["screens"]==["feed","messages","stories","profiles","music","video"]
+    assert host["navigation_cycles"]==20 and host["allowed_actions"]==4 and host["denied_actions"]==4
+    assert host["source_preserved"] is True and host["settings_roundtrip"] is True and host["host_guard_intact"] is True
 assert reports[0]["launch_id"]!=reports[1]["launch_id"]
 expected_cases={"public UIKit tab projection and selection","invalid layout leaves fixture unchanged",
                 "cross-process local layout persistence","synthetic HTTP and retry policy",

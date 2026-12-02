@@ -1,0 +1,249 @@
+#import "TestHost.h"
+#import "AresRuntime.h"
+#import "AresPreferences.h"
+#import "AresFeedProjection.h"
+#import "AresFeedPolicy.h"
+#import "AresHiddenViewLease.h"
+#import "AresBarItemLease.h"
+#import "AresTextPolicy.h"
+#import "AresProfilePolicy.h"
+#import "AresPhotoFilePolicy.h"
+#import "AresDirectAudioPolicy.h"
+#import "AresVideoFilePolicy.h"
+#import "AresMediaOperationLease.h"
+#include <assert.h>
+
+@interface AresFixturePost:NSObject
+@property(nonatomic,copy) NSString *identifier,*title,*nativeType;
++ (instancetype)post:(NSString *)identifier title:(NSString *)title type:(NSString *)type;
+@end
+@implementation AresFixturePost
++ (instancetype)post:(NSString *)identifier title:(NSString *)title type:(NSString *)type{
+    AresFixturePost *p=[self new];p.identifier=identifier;p.title=title;p.nativeType=type;return p;
+}
+@end
+@interface AresFixtureForeignPost:AresFixturePost
+@end
+@implementation AresFixtureForeignPost
+@end
+
+// Own synthetic fixture models and public UIKit only. No private class
+// impersonation, real account, production adapter activation, or host bypass.
+@interface AresTestHostController:UIViewController
+@property(nonatomic,strong) AresPreferences *preferences;
+@property(nonatomic,strong) UIStackView *navigation,*controls,*content;
+@property(nonatomic,strong) UILabel *heading,*status;
+@property(nonatomic,strong) NSMutableDictionary<NSString *,UIButton *> *buttons;
+@property(nonatomic,strong) NSMutableDictionary<NSString *,UISwitch *> *switches;
+@property(nonatomic,copy) NSArray<AresFixturePost *> *posts,*visiblePosts;
+@property(nonatomic,copy) NSArray<NSDictionary *> *messages,*stories,*profiles,*tracks,*videos;
+@property(nonatomic,strong) NSMutableArray<AresHiddenViewLease *> *viewLeases;
+@property(nonatomic,strong) AresBarItemLease *callLease;
+@property(nonatomic,strong) UINavigationItem *chatNavigation;
+@property(nonatomic,strong) UIBarButtonItem *audioCall,*videoCall;
+@property(nonatomic,strong) UIView *promo,*warning;
+@property(nonatomic,copy) NSString *screen,*copiedText;
+@property(nonatomic) uint32_t feedMask;
+@property(nonatomic) NSUInteger ordinaryActions,blockedActions;
+- (void)show:(NSString *)screen;
+- (void)refresh;
+- (void)releaseVisibility;
+- (UIButton *)action:(NSString *)identifier title:(NSString *)title perform:(void (^)(void))perform;
+@end
+@implementation AresTestHostController
+- (UILabel *)label:(NSString *)text{
+    UILabel *label=[UILabel new];label.numberOfLines=0;label.text=text;
+    label.font=[UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    return label;
+}
+- (UIButton *)action:(NSString *)identifier title:(NSString *)title perform:(void (^)(void))perform{
+    UIButton *b=[UIButton buttonWithType:UIButtonTypeSystem];
+    [b setTitle:title forState:UIControlStateNormal];b.accessibilityIdentifier=identifier;
+    [b addAction:[UIAction actionWithHandler:^(UIAction *action){perform();}] forControlEvents:UIControlEventTouchUpInside];
+    self.buttons[identifier]=b;return b;
+}
+- (void)viewDidLoad{
+    [super viewDidLoad];self.view.backgroundColor=UIColor.systemBackgroundColor;
+    self.buttons=[NSMutableDictionary dictionary];self.switches=[NSMutableDictionary dictionary];self.viewLeases=[NSMutableArray array];
+    self.posts=@[[AresFixturePost post:@"p1" title:@"Обычная публикация" type:@"VKPost"],
+        [AresFixturePost post:@"p2" title:@"Рекомендуемые друзья" type:@"VKFeedFriends"],
+        [AresFixturePost post:@"p3" title:@"Реклама" type:@"VKFeedAds"],
+        [AresFixturePost post:@"p4" title:@"Клипы" type:@"_TtC7KUCedar14FeedClipsBlock"],
+        [AresFixturePost post:@"p5" title:@"Видео" type:@"_TtC7KUCedar26FeedVideosRecommendedBlock"],
+        [AresFixturePost post:@"p6" title:@"Вторая публикация" type:@"VKPost"]];
+    self.messages=@[@{@"id":@"m1",@"text":@"Тестовое сообщение"},@{@"id":@"m2",@"text":@"Голосовое сообщение",@"kind":@"voice"},@{@"id":@"m3",@"text":@"Групповой чат"}];
+    self.stories=@[@{@"id":@"s1",@"title":@"Моя фотография",@"edit":@YES},@{@"id":@"s2",@"title":@"Чужая история",@"edit":@NO}];
+    self.profiles=@[@{@"id":@"101",@"name":@"Тестовый пользователь",@"visible":@YES,@"mobile":@YES},@{@"id":@"102",@"name":@"Скрытый статус",@"visible":@NO,@"mobile":@NO}];
+    self.tracks=@[@{@"id":@"a1",@"title":@"Тестовый трек",@"url":@"https://example.test/track.wav",@"export":@YES},
+                  @{@"id":@"a2",@"title":@"Ограниченный трек",@"url":@"https://example.test/track.m4a",@"export":@NO}];
+    self.videos=@[@{@"id":@"v1",@"title":@"Тестовое видео",@"url":@"https://example.test/video.mp4",@"export":@YES},
+                  @{@"id":@"v2",@"title":@"Ограниченный клип",@"url":@"https://example.test/clip.mp4",@"export":@NO}];
+    UIScrollView *scroll=[UIScrollView new];scroll.translatesAutoresizingMaskIntoConstraints=NO;[self.view addSubview:scroll];
+    UIStackView *all=[[UIStackView alloc] init];all.axis=UILayoutConstraintAxisVertical;all.spacing=8;all.translatesAutoresizingMaskIntoConstraints=NO;
+    [scroll addSubview:all];
+    [NSLayoutConstraint activateConstraints:@[
+        [scroll.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+        [scroll.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor],
+        [scroll.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [scroll.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [all.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor constant:8],
+        [all.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-8],
+        [all.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor constant:12],
+        [all.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-12],
+        [all.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-24]]];
+    self.heading=[self label:@"AresVK Test Host — искусственные данные"];
+    self.heading.accessibilityIdentifier=@"host.heading";[all addArrangedSubview:self.heading];
+    self.navigation=[UIStackView new];self.navigation.axis=UILayoutConstraintAxisVertical;[all addArrangedSubview:self.navigation];
+    self.controls=[UIStackView new];self.controls.axis=UILayoutConstraintAxisVertical;[all addArrangedSubview:self.controls];
+    self.content=[UIStackView new];self.content.axis=UILayoutConstraintAxisVertical;self.content.spacing=6;[all addArrangedSubview:self.content];
+    self.status=[self label:@""];self.status.accessibilityIdentifier=@"host.status";[all addArrangedSubview:self.status];
+    __weak AresTestHostController *weak=self;
+    for(NSArray *item in @[@[@"feed",@"Лента"],@[@"messages",@"Сообщения"],@[@"stories",@"Истории"],
+                           @[@"profiles",@"Профили"],@[@"music",@"Музыка"],@[@"video",@"Видео и клипы"]]){
+        NSString *key=item[0];[self.navigation addArrangedSubview:[self action:[@"nav." stringByAppendingString:key] title:item[1] perform:^{[weak show:key];}]];
+    }
+    for(NSArray *item in @[@[@"FeedCopy",@"Копирование текста"],@[@"HidePeerBanner",@"Скрыть промобаннер"],@[@"NoCallButton",@"Скрыть аудиозвонок"],@[@"ShowPlatform",@"Показывать доступный статус"]]){
+        NSString *key=item[0];UISwitch *toggle=[UISwitch new];toggle.accessibilityIdentifier=[@"setting." stringByAppendingString:key];
+        [toggle setOn:[self.preferences.visualFeatures containsObject:key]];
+        [toggle addAction:[UIAction actionWithHandler:^(UIAction *action){
+            AresTestHostController *host=weak;if(!host)return;
+            UISwitch *sender=host.switches[key];assert([host.preferences setVisualFeature:key enabled:sender.on]);[host refresh];
+        }] forControlEvents:UIControlEventValueChanged];
+        self.switches[key]=toggle;
+        UIStackView *row=[[UIStackView alloc] initWithArrangedSubviews:@[[self label:item[1]],toggle]];row.alignment=UIStackViewAlignmentCenter;
+        [self.controls addArrangedSubview:row];
+    }
+    [self show:@"feed"];
+}
+- (void)releaseVisibility{
+    for(AresHiddenViewLease *lease in self.viewLeases)[lease restore];
+    [self.viewLeases removeAllObjects];[self.callLease restore];self.callLease=nil;
+}
+- (void)show:(NSString *)screen{self.screen=screen;[self refresh];}
+- (void)refresh{
+    [self releaseVisibility];
+    for(UIView *v in self.content.arrangedSubviews){[self.content removeArrangedSubview:v];[v removeFromSuperview];}
+    for(NSString *key in [self.buttons.allKeys copy])if([key hasPrefix:@"row."])[self.buttons removeObjectForKey:key];
+    self.status.text=@"";self.copiedText=nil;
+    NSSet *enabled=self.preferences.visualFeatures;
+    __weak AresTestHostController *weak=self;
+    if([self.screen isEqual:@"feed"]){
+        self.visiblePosts=AresProjectFeedPage(self.posts,AresFixturePost.class,self.feedMask,^uint32_t(AresFixturePost *p){return AresFeedClassMask(p.nativeType.UTF8String);});
+        for(AresFixturePost *p in self.visiblePosts){
+            UITextView *text=[UITextView new];text.editable=NO;text.scrollEnabled=NO;text.text=p.title;
+            text.accessibilityIdentifier=[@"post." stringByAppendingString:p.identifier];[self.content addArrangedSubview:text];
+            NSString *snapshot=AresCopyablePostText(text.text,text.editable,YES);
+            UIButton *action=[self action:[@"row." stringByAppendingString:p.identifier] title:@"Копировать" perform:^{
+                AresTestHostController *host=weak;if(!host)return;
+                if([host.preferences.visualFeatures containsObject:@"FeedCopy"] && AresPostTextStillMatches(snapshot,text.text,text.editable,YES)){
+                    host.copiedText=snapshot;host.ordinaryActions++;host.status.text=@"Текст проверен";
+                }else{host.blockedActions++;host.status.text=@"Действие недоступно";}
+            }];[self.content addArrangedSubview:action];
+        }
+    }else if([self.screen isEqual:@"messages"]){
+        for(NSDictionary *m in self.messages)[self.content addArrangedSubview:[self label:m[@"text"]]];
+        self.promo=[self label:@"Предложение включить push"];self.warning=[self label:@"Важное предупреждение"];
+        [self.content addArrangedSubview:self.promo];[self.content addArrangedSubview:self.warning];
+        if([enabled containsObject:@"HidePeerBanner"]){
+            AresHiddenViewLease *l=[AresHiddenViewLease acquireForOwner:self.content view:self.promo];if(l)[self.viewLeases addObject:l];
+        }
+        self.chatNavigation=[UINavigationItem new];
+        self.audioCall=[[UIBarButtonItem alloc] initWithTitle:@"Аудио" style:UIBarButtonItemStylePlain target:self action:@selector(description)];
+        self.videoCall=[[UIBarButtonItem alloc] initWithTitle:@"Видео" style:UIBarButtonItemStylePlain target:self action:@selector(description)];
+        self.chatNavigation.rightBarButtonItems=@[self.audioCall,self.videoCall];
+        if([enabled containsObject:@"NoCallButton"])self.callLease=[AresBarItemLease acquireForOwner:self.chatNavigation item:self.audioCall kind:0];
+    }else if([self.screen isEqual:@"stories"]){
+        for(NSDictionary *story in self.stories){
+            [self.content addArrangedSubview:[self label:story[@"title"]]];
+            [self.content addArrangedSubview:[self action:[@"row." stringByAppendingString:story[@"id"]] title:@"Проверить экспорт" perform:^{
+                AresTestHostController *host=weak;if(!host)return;
+                BOOL allowed=AresStoryPhotoPolicy(YES,[story[@"edit"] boolValue],YES,NO,0);
+                if(allowed)host.ordinaryActions++;else host.blockedActions++;
+                host.status.text=allowed?@"Разрешённый тестовый материал":@"Нет права экспорта";
+            }]];
+        }
+    }else if([self.screen isEqual:@"profiles"]){
+        for(NSDictionary *profile in self.profiles){
+            NSString *identifier=AresProfileIdentifier(profile[@"id"]);assert(identifier);
+            [self.content addArrangedSubview:[self label:profile[@"name"]]];
+            if([enabled containsObject:@"ShowPlatform"]){
+                NSString *platform=AresProfilePlatformText([profile[@"visible"] boolValue],[profile[@"mobile"] boolValue],NO);
+                if(platform){UILabel *label=[self label:platform];label.accessibilityIdentifier=[@"platform." stringByAppendingString:identifier];[self.content addArrangedSubview:label];}
+            }
+        }
+    }else if([self.screen isEqual:@"music"] || [self.screen isEqual:@"video"]){
+        BOOL music=[self.screen isEqual:@"music"];
+        for(NSDictionary *media in music?self.tracks:self.videos){
+            [self.content addArrangedSubview:[self label:media[@"title"]]];
+            [self.content addArrangedSubview:[self action:[@"row." stringByAppendingString:media[@"id"]] title:@"Проверить экспорт" perform:^{
+                AresTestHostController *host=weak;if(!host)return;
+                BOOL permitted=[media[@"export"] boolValue];
+                BOOL allowed=music?(AresDirectAudioURL(media[@"url"]) && AresAudioExportEligible(AresAudioKindMusic,YES,permitted,!permitted,NO)):
+                  (AresDirectVideoURL(media[@"url"]) && AresVideoExportEligible(YES,permitted,!permitted,NO));
+                if(allowed)host.ordinaryActions++;else host.blockedActions++;
+                host.status.text=allowed?@"Разрешённый тестовый материал":@"Нет права экспорта";
+            }]];
+        }
+    }
+    [self.view setNeedsLayout];[self.view layoutIfNeeded];
+}
+@end
+static void Tap(AresTestHostController *host,NSString *key){
+    UIButton *button=host.buttons[key];assert(button && button.enabled);[button sendActionsForControlEvents:UIControlEventTouchUpInside];
+}
+static void Toggle(AresTestHostController *host,NSString *key,BOOL value){
+    UISwitch *toggle=host.switches[key];assert(toggle);[toggle setOn:value animated:NO];[toggle sendActionsForControlEvents:UIControlEventValueChanged];
+    assert([host.preferences.visualFeatures containsObject:key]==value);
+}
+static NSArray *PostIDs(NSArray<AresFixturePost *> *posts){return [posts valueForKey:@"identifier"];}
+NSDictionary *RunExtendedTestHost(UIViewController *parent,NSString *launchID){
+    assert(NSThread.isMainThread && parent.viewIfLoaded.window && !AresVerifiedHost());
+    NSString *suite=[@"org.aresvk.fixture.extended." stringByAppendingString:launchID];
+    NSUserDefaults *ud=[[NSUserDefaults alloc] initWithSuiteName:suite];assert(ud);
+    AresTestHostController *host=[AresTestHostController new];host.preferences=[[AresPreferences alloc] initWithDefaults:ud];
+    [parent addChildViewController:host];host.view.frame=parent.view.bounds;host.view.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+    [parent.view addSubview:host.view];[host didMoveToParentViewController:parent];assert(host.view.window);
+    NSArray *original=PostIDs(host.posts);
+    assert([PostIDs(host.visiblePosts) isEqual:original]);
+    host.feedMask=ARES_FEED_FRIENDS|ARES_FEED_ADS|ARES_FEED_CLIPS|ARES_FEED_VIDEOS;[host refresh];
+    assert(([PostIDs(host.visiblePosts) isEqual:@[@"p1",@"p6"]]));
+    assert([PostIDs(host.posts) isEqual:original]);
+    // Source identity and all-hidden/mixed pages are preserved by production projection.
+    NSArray *allHidden=@[host.posts[1],host.posts[2]];
+    uint32_t (^classify)(id)=^uint32_t(AresFixturePost *p){return AresFeedClassMask(p.nativeType.UTF8String);};
+    assert(AresProjectFeedPage(allHidden,AresFixturePost.class,host.feedMask,classify)==allHidden);
+    NSArray *mixed=@[host.posts[1],[AresFixtureForeignPost new]];
+    assert(AresProjectFeedPage(mixed,AresFixturePost.class,host.feedMask,classify)==mixed);
+    Toggle(host,@"FeedCopy",YES);Tap(host,@"row.p1");assert([host.copiedText isEqual:@"Обычная публикация"]);
+    Toggle(host,@"FeedCopy",NO);Tap(host,@"row.p1");assert(!host.copiedText);
+    Tap(host,@"nav.messages");Toggle(host,@"HidePeerBanner",YES);Toggle(host,@"NoCallButton",YES);
+    assert(host.promo.hidden && !host.warning.hidden && host.audioCall.hidden && !host.videoCall.hidden);
+    UIView *oldPromo=host.promo;UIBarButtonItem *oldCall=host.audioCall;
+    Tap(host,@"nav.stories");assert(!oldPromo.hidden && !oldCall.hidden);
+    Tap(host,@"row.s1");Tap(host,@"row.s2");
+    Tap(host,@"nav.profiles");Toggle(host,@"ShowPlatform",YES);
+    NSUInteger platformLabels=0;
+    for(UIView *view in host.content.arrangedSubviews)if([view.accessibilityIdentifier hasPrefix:@"platform."]){platformLabels++;assert([view.accessibilityIdentifier isEqual:@"platform.101"]);}
+    assert(platformLabels==1);
+    Tap(host,@"nav.music");Tap(host,@"row.a1");Tap(host,@"row.a2");
+    Tap(host,@"nav.video");Tap(host,@"row.v1");Tap(host,@"row.v2");
+    assert(host.ordinaryActions==4 && host.blockedActions==4);
+    // Repeated navigation with several independent settings active.
+    for(unsigned i=0;i<20;i++){
+        Tap(host,@"nav.messages");assert(host.promo.hidden && !host.warning.hidden && host.audioCall.hidden);
+        UIView *promo=host.promo;UIBarButtonItem *call=host.audioCall;
+        Tap(host,@"nav.feed");assert(!promo.hidden && !call.hidden && host.visiblePosts.count==2);
+    }
+    assert(host.preferences.visualFeatures.count==3);
+    NSData *saved=[host.preferences exportJSON:nil];assert(saved.length);
+    [host.preferences reset];assert(host.preferences.visualFeatures.count==0);
+    assert([host.preferences applyJSONData:saved error:nil] && host.preferences.visualFeatures.count==3);
+    [host.preferences reset];host.feedMask=0;[host refresh];assert([PostIDs(host.visiblePosts) isEqual:original]);
+    [host releaseVisibility];[host willMoveToParentViewController:nil];[host.view removeFromSuperview];[host removeFromParentViewController];
+    [ud removePersistentDomainForName:suite];
+    assert(!AresVerifiedHost());
+    return @{@"scope":@"synthetic UIKit screens; shared production policies; NOT native Hvosty adapters",
+        @"screens":@[@"feed",@"messages",@"stories",@"profiles",@"music",@"video"],
+        @"navigation_cycles":@20,@"allowed_actions":@(host.ordinaryActions),@"denied_actions":@(host.blockedActions),
+        @"source_preserved":@YES,@"settings_roundtrip":@YES,@"host_guard_intact":@YES};
+}

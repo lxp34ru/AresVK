@@ -2,6 +2,7 @@
 #import "AresHostProbe.h"
 #import "AresRuntime.h"
 #import "AresFeedPolicy.h"
+#import "AresFeedProjection.h"
 #import <objc/runtime.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -122,17 +123,9 @@ static id Filter(id model,id result){
     if(!flags || (stamp&1u) || !model || !mainClass || ![model isKindOfClass:mainClass] || ![result isKindOfClass:NSArray.class])return result;
     if(!OwnershipIntact(flags))return result;
     NSArray *source=result;
-    if(source.count<2 || source.count>2048)return result;
-    // Only the native array of exact FeedItem wrappers is eligible.
-    // Unknown arrays, ordinary posts and all-hidden pages are passed through.
-    NSMutableArray *kept=[NSMutableArray arrayWithCapacity:source.count];
-    for(id item in source){
-        if(object_getClass(item)!=itemClass)return result;
-        if(!(ItemMask(item)&flags))[kept addObject:item];
-    }
-    if(!AresFeedCanFilter(source.count,source.count-kept.count,true) ||
-       !AresFeedSnapshotValid(flags,atomic_load(&enabled),stamp,atomic_load(&generation),OwnershipIntact(flags)))return result;
-    return [source isKindOfClass:NSMutableArray.class]?kept:[kept copy];
+    NSArray *projected=AresProjectFeedPage(source,itemClass,flags,^uint32_t(id item){return ItemMask(item);});
+    if(projected==source || !AresFeedSnapshotValid(flags,atomic_load(&enabled),stamp,atomic_load(&generation),OwnershipIntact(flags)))return result;
+    return projected;
 }
 static AresStatus Install(Route *r){
     Method m=NULL;AresStatus s=Check(r,&m);if(s!=ARES_READY)return s;
