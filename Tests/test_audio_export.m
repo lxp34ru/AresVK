@@ -11,6 +11,8 @@ static NSData *WaveWithBytes(uint32_t count){
     [d appendBytes:"data" length:4];U32(d,count);[d increaseLengthBy:count];return d;
 }
 static NSData *Wave(void){return WaveWithBytes(1600);}
+// Generated data used only by the separately compiled test executables.
+NSData *AresFixtureWave(void){return Wave();}
 void TestAudioExport(void){
     NSFileManager *fm=NSFileManager.defaultManager;
     NSURL *root=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];

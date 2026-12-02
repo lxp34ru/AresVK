@@ -22,6 +22,7 @@
 void TestRuntimePolicy(void);
 void TestVideoPolicy(void);
 NSDictionary *RunFixturePhotos(BOOL granted);
+NSDictionary *RunFixtureFiles(UIViewController *presenter);
 NSDictionary *RunAccountlessFixture(UIViewController *parent,NSString *launchID);
 // Deliberately similar class name inside a DIFFERENT bundle. The production guard
 // must reject it even with an otherwise matching method signature.
@@ -326,11 +327,12 @@ void TestMediaOperationLease(void);
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
         AresFixturePhase(@"video.policy");TestVideoPolicy();
         AresFixturePhase(@"photos.start");NSDictionary *photos=RunFixturePhotos([accountless[@"phase"] isEqual:@"first"]);
+        AresFixturePhase(@"files.start");NSDictionary *files=RunFixtureFiles(root);
         AresFixturePhase(@"report");
         NSMutableDictionary *extended=[accountless mutableCopy];
         extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting",@"UIKit single visibility lease and owner lifetime",@"UIKit bar item visibility and changed action",@"UIKit menu reuse and current-label guard",@"shared media reservation and stale release"]];
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":launchID,
-          @"accountless":extended,@"test_host":testHost,@"photos_fixture":photos,
+          @"accountless":extended,@"test_host":testHost,@"photos_fixture":photos,@"files_fixture":files,
           @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha"]};
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
         NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;

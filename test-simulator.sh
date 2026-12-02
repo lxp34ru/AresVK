@@ -54,7 +54,7 @@ xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios17.6-simulator" -isysr
     -framework Foundation -framework UIKit -framework CoreGraphics -framework ImageIO -framework Photos \
     "$APP/Frameworks/AresVK.dylib" -Wl,-rpath,@executable_path/Frameworks \
     Tests/test_runtime_policy.m Tests/test_photo_policy.m Tests/test_audio_export.m Tests/test_video_policy.m Tests/test_media_lease.m \
-    Tests/Simulator/Accountless.m Tests/Simulator/TestHost.m Tests/Simulator/PhotosFixture.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
+    Tests/Simulator/Accountless.m Tests/Simulator/TestHost.m Tests/Simulator/PhotosFixture.m Tests/Simulator/FilesFixture.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
 xcrun otool -L "$APP/AresVKFixture"
 codesign --force --sign - "$APP/Frameworks/AresVK.dylib"
 codesign --force --sign - "$APP"
@@ -118,6 +118,9 @@ for r,phase,state in zip(reports,("first","relaunch"),("saved","restored_and_res
     assert photos["requested"]==photos["saved"]==(3 if phase=="first" else 0)
     assert photos["photos"]==(2 if phase=="first" else 0) and photos["videos"]==(1 if phase=="first" else 0)
     assert photos["shared_writer"] is True and photos["rejected_invalid"]==4
+    files=r["files_fixture"]
+    assert files=={"presented":True,"programmatically_dismissed":True,"user_save_tested":False,
+                   "source_preserved":True,"cleanup":True,"discarded_rejected":True}
     a=r["accountless"]
     assert a["phase"]==phase and a["layout_state"]==state
     assert a["account_used"] is False and a["vk_network_used"] is False

@@ -4,6 +4,15 @@
 #import <objc/runtime.h>
 static char SessionKey,PickerSessionKey;
 static NSError *ExportError(NSString *message){return [NSError errorWithDomain:@"AresVK.AudioExport" code:5 userInfo:@{NSLocalizedDescriptionKey:message}];}
+UIDocumentPickerViewController *AresMakeAudioExportPicker(AresAudioExportFile *staged){
+    if(!NSThread.isMainThread || ![staged isKindOfClass:AresAudioExportFile.class])return nil;
+    NSURL *url=staged.fileURL;NSNumber *regular=nil,*link=nil,*size=nil;
+    if(!url.isFileURL || ![url getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil] ||
+       !regular.boolValue || ![url getResourceValue:&link forKey:NSURLIsSymbolicLinkKey error:nil] || link.boolValue ||
+       ![url getResourceValue:&size forKey:NSURLFileSizeKey error:nil] || !size.unsignedLongLongValue ||
+       size.unsignedLongLongValue>AresDirectAudioLimit())return nil;
+    return [[UIDocumentPickerViewController alloc] initForExportingURLs:@[url] asCopy:YES];
+}
 @interface AresAudioExportSession : NSObject <UIDocumentPickerDelegate,UIAdaptivePresentationControllerDelegate>
 @property(nonatomic,weak) UIViewController *presenter;
 @property(nonatomic,weak) UIDocumentPickerViewController *picker;
@@ -60,7 +69,8 @@ void AresPresentAuthorizedAudioExport(UIViewController *presenter,NSURL *fileURL
                !session.eligible || !session.eligible()){
                 [session finish:NO error:ExportError(@"Экран изменился. Повторите сохранение.")];return;
             }
-            UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc] initForExportingURLs:@[staged.fileURL] asCopy:YES];
+            UIDocumentPickerViewController *picker=AresMakeAudioExportPicker(staged);
+            if(!picker){[session finish:NO error:ExportError(@"Подготовленный файл недоступен.")];return;}
             picker.delegate=session;session.picker=picker;picker.presentationController.delegate=session;
             objc_setAssociatedObject(picker,&PickerSessionKey,session,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             [p presentViewController:picker animated:YES completion:^{picker.presentationController.delegate=session;}];
