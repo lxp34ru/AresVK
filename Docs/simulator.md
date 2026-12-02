@@ -36,3 +36,5 @@ Generated H264 staging tests include deterministic cancellation before copy and 
 Account-free UIKit paired visibility lease scenario checks the actual shared library helper on test-owned views, including mixed prior state, reparenting, detach, ownership conflict, repeated restore and new-lease isolation. No production host guard changes; it does not exercise the private creator-list adapter or native feed layout.
 
 Single visibility lease scenario covers UIKit table cells, multiple leases, reparent/detach, original native-hidden state, accessibility restoration, weak owner destruction, stale restore and conflicts. The tested shared helper is production code; private promotion classification and real host rendering are not exercised.
+
+Bar-item visibility fixture uses actual UINavigationItem/UIBarButtonItem and shared AresBarItemLease; verifies separate kinds, changed target action, movement/removal, old lease isolation, native-hidden preservation and custom item rejection. No real VK call is made and no native host check is relaxed.

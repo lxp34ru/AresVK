@@ -677,7 +677,7 @@
     "state": "host_partial",
     "source_key": "NoCallButton",
     "description_key": "NoCallButtonDesc",
-    "note": "Частично: только штатные UIBarButtonItem с точным target/action известных классов звонков после navigationItemDidUpdate. Без вмешательства в customView или меню; iPhone не проверен. Выбор сохраняется в собственном schema-2 реестре интерфейса, восстанавливается после проверки хоста."
+    "note": "Частично: только штатные UIBarButtonItem с точным target/action известных классов звонков после navigationItemDidUpdate. Привязка по идентичности кнопки и владельца, восстановление до штатного обновления даже при смене назначения или удалении кнопки. Без вмешательства в customView или меню; iPhone не проверен. Выбор сохраняется в собственном schema-2 реестре интерфейса, восстанавливается после проверки хоста."
   },
   {
     "index": 68,
@@ -827,7 +827,7 @@
     "state": "host_partial",
     "source_key": "NoVideoCallButton",
     "description_key": "NoVideoCallButtonDesc",
-    "note": "Частично: только штатные UIBarButtonItem с точным target/action известных классов звонков после navigationItemDidUpdate. Без вмешательства в customView или меню; iPhone не проверен. Выбор сохраняется в собственном schema-2 реестре интерфейса, восстанавливается после проверки хоста."
+    "note": "Частично: только штатные UIBarButtonItem с точным target/action известных классов звонков после navigationItemDidUpdate. Привязка по идентичности кнопки и владельца, восстановление до штатного обновления даже при смене назначения или удалении кнопки. Без вмешательства в customView или меню; iPhone не проверен. Выбор сохраняется в собственном schema-2 реестре интерфейса, восстанавливается после проверки хоста."
   },
   {
     "index": 83,

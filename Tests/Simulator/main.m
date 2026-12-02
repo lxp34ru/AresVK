@@ -12,6 +12,7 @@
 #import "AresVideoPhotosExport.h"
 #import "AresViewPairLease.h"
 #import "AresHiddenViewLease.h"
+#import "AresBarItemLease.h"
 #include <assert.h>
 #include <dlfcn.h>
 
@@ -242,6 +243,40 @@ static void TestHiddenViewLease(void){
     assert(!weakOwner && !orphan.owner && child.hidden);
     [orphan restore];assert(!child.hidden && ![AresHiddenViewLease leaseForView:child]);
 }
+static void TestBarItemLease(void){
+    assert(NSThread.isMainThread);
+    UINavigationItem *owner=[UINavigationItem new],*next=[UINavigationItem new];
+    NSObject *target=[NSObject new];
+    UIBarButtonItem *audio=[[UIBarButtonItem alloc] initWithTitle:@"Audio" style:UIBarButtonItemStylePlain target:target action:@selector(description)];
+    UIBarButtonItem *video=[[UIBarButtonItem alloc] initWithTitle:@"Video" style:UIBarButtonItemStylePlain target:target action:@selector(description)];
+    UIBarButtonItem *native=[[UIBarButtonItem alloc] initWithTitle:@"Native" style:UIBarButtonItemStylePlain target:target action:@selector(description)];
+    UIBarButtonItem *custom=[[UIBarButtonItem alloc] initWithCustomView:[UIView new]];
+    owner.rightBarButtonItems=@[audio,video,native,custom];native.hidden=YES;
+    assert(![AresBarItemLease acquireForOwner:owner item:native kind:0]);
+    assert(![AresBarItemLease acquireForOwner:owner item:custom kind:0]);
+    assert(![AresBarItemLease acquireForOwner:next item:audio kind:0]);
+    assert(![AresBarItemLease acquireForOwner:owner item:audio kind:2]);
+    AresBarItemLease *a=[AresBarItemLease acquireForOwner:owner item:audio kind:0];
+    AresBarItemLease *b=[AresBarItemLease acquireForOwner:owner item:video kind:1];
+    assert(a && b && a.kind==0 && b.kind==1 && audio.hidden && video.hidden);
+    assert([AresBarItemLease leaseForItem:audio]==a);
+    assert(![AresBarItemLease acquireForOwner:owner item:audio kind:1]);
+    // The target/action changes and the item is moved. Old visibility must
+    // not remain just because the item is no longer classified as audio.
+    audio.action=@selector(hash);owner.rightBarButtonItems=@[video,native,custom];
+    next.leftBarButtonItems=@[audio];
+    assert(![AresBarItemLease owner:owner containsItem:audio] && [AresBarItemLease owner:next containsItem:audio]);
+    [a restore];[a restore];
+    assert(!audio.hidden && video.hidden && native.hidden);
+    AresBarItemLease *c=[AresBarItemLease acquireForOwner:next item:audio kind:1];
+    assert(c && c!=a);[a restore];assert(audio.hidden);
+    [b restore];assert(!video.hidden && audio.hidden && native.hidden);
+    audio.hidden=NO;[c restore];
+    assert(!audio.hidden && ![AresBarItemLease leaseForItem:audio]);
+    // Removal from the navigation item does not invalidate the ownership marker.
+    AresBarItemLease *d=[AresBarItemLease acquireForOwner:next item:audio kind:0];assert(d);
+    next.leftBarButtonItems=nil;[d restore];assert(!audio.hidden);
+}
 @interface AresFixtureSceneDelegate:UIResponder<UIWindowSceneDelegate>
 @property(nonatomic,strong) UIWindow *window;
 @property(nonatomic) BOOL ran;
@@ -260,14 +295,14 @@ static void TestHiddenViewLease(void){
     dispatch_async(dispatch_get_main_queue(),^{
         TestRuntimePolicy();RunGuards();RunHookLifecycle();
         UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
-        RunUIKit(root);TestViewPairLease();TestHiddenViewLease();
+        RunUIKit(root);TestViewPairLease();TestHiddenViewLease();TestBarItemLease();
         NSString *launchID=NSUUID.UUID.UUIDString;
         NSDictionary *accountless=RunAccountlessFixture(root,launchID);
         // AVFoundation and staged file tests run off the main UI thread.
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
         TestVideoPolicy();
         NSMutableDictionary *extended=[accountless mutableCopy];
-        extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting",@"UIKit single visibility lease and owner lifetime"]];
+        extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting",@"UIKit single visibility lease and owner lifetime",@"UIKit bar item visibility and changed action"]];
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":launchID,
           @"accountless":extended,
           @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha"]};

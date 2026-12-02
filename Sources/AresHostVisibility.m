@@ -3,6 +3,7 @@
 #import "AresHostProbe.h"
 #import "AresRuntime.h"
 #import "AresVideoPhotosExport.h"
+#import "AresBarItemLease.h"
 #include <stdatomic.h>
 
 typedef struct {
@@ -101,7 +102,7 @@ AresState AresRequestVisibility(NSString *feature,BOOL enable){
 // Custom views, primary actions, menus and unrelated navigation items are left untouched.
 static BOOL buttonEnabled[2],buttonQuarantined;
 static IMP buttonUpdateReplacement;
-static NSHashTable<UIBarButtonItem *> *hiddenButtons[2];
+static NSHashTable<AresBarItemLease *> *hiddenButtons[2];
 static NSString *const buttonController=@"ChatController";
 static int CallButtonKind(UIBarButtonItem *item){
     if(!item || item.customView || item.primaryAction || item.menu || !item.target || !item.action)return -1;
@@ -116,17 +117,24 @@ static int CallButtonKind(UIBarButtonItem *item){
     if(AresOwnMethod(name,action,@"v16@0:8",UINavigationItem.class,NULL)!=ARES_READY)return -1;
     return video?1:0;
 }
-static void RestoreCallButton(int kind,UIBarButtonItem *item){
-    if(![hiddenButtons[kind] containsObject:item])return;
-    [hiddenButtons[kind] removeObject:item];
-    if(CallButtonKind(item)==kind && item.hidden)item.hidden=NO;
+static void RestoreCallButton(AresBarItemLease *lease){
+    if(!NSThread.isMainThread || !lease || lease.kind>1)return;
+    [hiddenButtons[lease.kind] removeObject:lease];[lease restore];
 }
 static void RestoreCallButtons(int kind){
     if(!NSThread.isMainThread)return;
-    for(UIBarButtonItem *item in hiddenButtons[kind].allObjects)RestoreCallButton(kind,item);
+    for(AresBarItemLease *lease in hiddenButtons[kind].allObjects)RestoreCallButton(lease);
 }
 static NSArray<UIBarButtonItem *> *CallButtons(UIViewController *vc){
     return [(vc.navigationItem.leftBarButtonItems?:@[]) arrayByAddingObjectsFromArray:(vc.navigationItem.rightBarButtonItems?:@[])];
+}
+static void RestoreNavigationItems(UINavigationItem *owner){
+    if(!NSThread.isMainThread || !owner)return;
+    for(int k=0;k<2;k++)for(AresBarItemLease *lease in hiddenButtons[k].allObjects){
+        UINavigationItem *old=lease.owner;UIBarButtonItem *item=lease.item;
+        if(!old || !item || old==owner || ![AresBarItemLease owner:old containsItem:item] ||
+           [AresBarItemLease owner:owner containsItem:item])RestoreCallButton(lease);
+    }
 }
 AresStatus AresCallButtonStatus(BOOL video){
     if(buttonQuarantined)return ARES_QUARANTINED;
@@ -145,11 +153,19 @@ static void ApplyCallButtons(UIViewController *vc){
         buttonEnabled[0]=buttonEnabled[1]=NO;buttonQuarantined=YES;
         RestoreCallButtons(0);RestoreCallButtons(1);return;
     }
+    if(![NSStringFromClass(object_getClass(vc)) isEqualToString:buttonController] ||
+       !vc.viewIfLoaded.window || vc.viewIfLoaded.window.windowScene.activationState!=UISceneActivationStateForegroundActive)return;
+    UINavigationItem *owner=vc.navigationItem;
     for(UIBarButtonItem *item in CallButtons(vc)){
         int k=CallButtonKind(item);
-        if(k<0 || !buttonEnabled[k] || item.hidden)continue;
+        AresBarItemLease *prior=[AresBarItemLease leaseForItem:item];
+        if(prior && (prior.owner!=owner || k<0 || prior.kind!=(NSUInteger)k || !buttonEnabled[k] || !item.hidden)){
+            RestoreCallButton(prior);prior=nil;
+        }
+        if(prior || k<0 || !buttonEnabled[k] || item.hidden)continue;
         if(!hiddenButtons[k])hiddenButtons[k]=[NSHashTable weakObjectsHashTable];
-        [hiddenButtons[k] addObject:item];item.hidden=YES;
+        AresBarItemLease *lease=[AresBarItemLease acquireForOwner:owner item:item kind:(NSUInteger)k];
+        if(lease)[hiddenButtons[k] addObject:lease];
     }
 }
 AresState AresRequestCallButton(BOOL video,BOOL on){
@@ -163,11 +179,17 @@ AresState AresRequestCallButton(BOOL video,BOOL on){
         IMP original=method_getImplementation(m);SEL selector=method_getName(m);
         if(!original)return AresRequest(ARES_INIT_FAILED,true);
         IMP replacement=imp_implementationWithBlock(^void(UIViewController *vc){
-            if(NSThread.isMainThread)for(UIBarButtonItem *item in CallButtons(vc)){
-                RestoreCallButton(0,item);RestoreCallButton(1,item);
+            if(!NSThread.isMainThread){
+                dispatch_async(dispatch_get_main_queue(),^{
+                    buttonEnabled[0]=buttonEnabled[1]=NO;buttonQuarantined=YES;
+                    RestoreCallButtons(0);RestoreCallButtons(1);
+                });
+                ((void(*)(id,SEL))original)(vc,selector);return;
             }
+            BOOL exact=[NSStringFromClass(object_getClass(vc)) isEqualToString:buttonController];
+            if(exact)RestoreNavigationItems(vc.navigationItem);
             ((void(*)(id,SEL))original)(vc,selector);
-            ApplyCallButtons(vc);
+            if(exact)ApplyCallButtons(vc);
         });
         if(!replacement)return AresRequest(ARES_INIT_FAILED,true);
         if(!AresInstallIMP(m,original,replacement)){imp_removeBlock(replacement);buttonQuarantined=YES;return AresRequest(ARES_QUARANTINED,true);}
