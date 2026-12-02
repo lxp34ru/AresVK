@@ -25,3 +25,6 @@ ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISourc
 
 ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Tests/test_bounded_read.c -o "$OUT/test-bounded-read"
 "$OUT/test-bounded-read"
+
+${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Tests/test_stream_byte_policy.c -o "$OUT/test-stream-byte-policy"
+"$OUT/test-stream-byte-policy"

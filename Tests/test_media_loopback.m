@@ -54,6 +54,7 @@ static FixtureDownload *Run(NSString *base,NSString *path,BOOL cancel){
     assert([NSFileManager.defaultManager createDirectoryAtURL:root withIntermediateDirectories:NO attributes:@{NSFilePosixPermissions:@0700} error:nil]);
     dispatch_queue_t queue=dispatch_queue_create("org.aresvk.loopback.callback",DISPATCH_QUEUE_SERIAL);
     NSURLSession *session=AresMediaStreamSession(cfg,root,1024*1024,^BOOL(NSHTTPURLResponse *response){
+        dispatch_sync(queue,^{d.response=response;});
         return response.statusCode==200 && [response.MIMEType isEqual:@"image/png"];
     },d,queue);
     [[session dataTaskWithRequest:request] resume];

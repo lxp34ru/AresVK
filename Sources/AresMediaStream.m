@@ -1,5 +1,6 @@
 #import "AresMediaStream.h"
 #import "AresMediaHTTPPolicy.h"
+#include "AresStreamBytePolicy.h"
 #include <fcntl.h>
 #include <unistd.h>
 #include <errno.h>
@@ -67,8 +68,7 @@ static NSError *StreamError(NSString *reason){
 - (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveData:(NSData *)data{
     if(self.completed || self.failure || task.state==NSURLSessionTaskStateCanceling)return;
     uint64_t length=data.length;
-    if(!self.accepted || self.descriptor<0 || self.received>self.limit || length>self.limit-self.received ||
-       (self.expected>=0 && (self.received>(uint64_t)self.expected || length>(uint64_t)self.expected-self.received))){
+    if(!self.accepted || self.descriptor<0 || !AresStreamCanAppend(self.received,length,self.expected,self.limit)){
         [self fail:@"Превышен допустимый размер файла." task:task];return;
     }
     if(!length)return;
