@@ -1,6 +1,7 @@
 #import "AresHost.h"
 #import "AresHostProbe.h"
 #import "AresRuntime.h"
+#import "AresHiddenViewLease.h"
 #include <stdatomic.h>
 
 typedef struct {
@@ -21,7 +22,7 @@ static Route routes[]={
 };
 static const NSUInteger count=sizeof(routes)/sizeof(routes[0]);
 static atomic_bool enabled[3],quarantine[3];
-static NSHashTable<UIView *> *hidden;
+static NSHashTable<AresHiddenViewLease *> *hidden;
 static int Kind(NSString *key){
     if([key isEqualToString:@"NoTyping"])return 0;
     if([key isEqualToString:@"DisableSwipeToCam"])return 1;
@@ -76,28 +77,53 @@ static BOOL IsPromotion(UIView *v){
     return !((BOOL(*)(id,SEL))method_getImplementation(important))(v,method_getName(important)) &&
        ((BOOL(*)(id,SEL))method_getImplementation(push))(v,method_getName(push));
 }
-static void Restore(UIView *view){
-    if(!NSThread.isMainThread || ![hidden containsObject:view])return;
-    [hidden removeObject:view];if(view.hidden)view.hidden=NO;
+static void Restore(AresHiddenViewLease *lease){
+    if(!NSThread.isMainThread || !lease)return;
+    [hidden removeObject:lease];[lease restore];
 }
 static void RestoreCell(UITableViewCell *cell){
     if(!NSThread.isMainThread)return;
-    for(UIView *view in hidden.allObjects)if([view isDescendantOfView:cell])Restore(view);
+    // Restore before native rendering, including detached or reparented views.
+    for(AresHiddenViewLease *lease in hidden.allObjects){
+        UIView *owner=lease.owner,*view=lease.view;
+        if(!owner || !view || owner==cell || [view isDescendantOfView:cell] ||
+           ![view isDescendantOfView:owner])Restore(lease);
+    }
 }
 static void RestoreAll(void){
     if(!NSThread.isMainThread)return;
-    for(UIView *view in hidden.allObjects)Restore(view);
+    for(AresHiddenViewLease *lease in hidden.allObjects)Restore(lease);
 }
 static void HidePromotions(UITableViewCell *cell){
-    if(!NSThread.isMainThread || !atomic_load(&enabled[2]) || Status(2)!=ARES_READY || !cell.window ||
-       ![NSStringFromClass(object_getClass(cell)) isEqualToString:PeerCell])return;
-    NSMutableArray<UIView *> *queue=[NSMutableArray arrayWithObject:cell.contentView];
-    // Bounded traversal of this exact cell only; never hide a whole warning cell.
-    for(NSUInteger i=0;i<queue.count && i<128;i++){
+    if(!NSThread.isMainThread){
+        if(atomic_exchange(&enabled[2],false)){
+            atomic_store(&quarantine[2],true);
+            dispatch_async(dispatch_get_main_queue(),^{RestoreAll();});
+        }
+        return;
+    }
+    if(!atomic_load(&enabled[2]))return;
+    if(Status(2)!=ARES_READY){atomic_store(&enabled[2],false);atomic_store(&quarantine[2],true);RestoreAll();return;}
+    if(!cell.window || cell.window.windowScene.activationState!=UISceneActivationStateForegroundActive ||
+       cell.selected || cell.highlighted || ![NSStringFromClass(object_getClass(cell)) isEqualToString:PeerCell])return;
+    NSMutableArray<UIView *> *queue=[NSMutableArray arrayWithObject:cell.contentView],*candidates=[NSMutableArray array];
+    // Collect the complete bounded subtree before changing any visibility.
+    for(NSUInteger i=0;i<queue.count;i++){
         UIView *v=queue[i];
-        if(IsPromotion(v)){
-            if(!v.hidden){if(!hidden)hidden=[NSHashTable weakObjectsHashTable];[hidden addObject:v];v.hidden=YES;}
-        }else if(queue.count+v.subviews.count<=128)[queue addObjectsFromArray:v.subviews];
+        if([NSStringFromClass(object_getClass(v)) isEqualToString:BannerClass]){
+            AresHiddenViewLease *prior=[AresHiddenViewLease leaseForView:v];
+            if(prior)Restore(prior);
+            if(IsPromotion(v) && !v.hidden)[candidates addObject:v];
+            continue;
+        }
+        if(queue.count+v.subviews.count>128)return;
+        [queue addObjectsFromArray:v.subviews];
+    }
+    if(!hidden)hidden=[NSHashTable weakObjectsHashTable];
+    for(UIView *v in candidates){
+        if(!IsPromotion(v) || ![v isDescendantOfView:cell.contentView])continue;
+        AresHiddenViewLease *lease=[AresHiddenViewLease acquireForOwner:cell view:v];
+        if(lease)[hidden addObject:lease];
     }
 }
 static AresStatus Install(Route *r){

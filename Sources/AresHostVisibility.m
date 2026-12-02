@@ -2,6 +2,7 @@
 #import "AresTranslationBridge.h"
 #import "AresHostProbe.h"
 #import "AresRuntime.h"
+#import "AresVideoPhotosExport.h"
 #include <stdatomic.h>
 
 typedef struct {
@@ -178,6 +179,7 @@ AresState AresRequestCallButton(BOOL video,BOOL on){
     return AresRequest(ARES_READY,true);
 }
 void AresResetHostFeatures(void){
+    AresCancelAuthorizedVideoPhotosExport();
     AresRequestCall(NO,NO);AresRequestCall(YES,NO);AresRequestCallButton(NO,NO);AresRequestCallButton(YES,NO);
     AresRequestVisibility(@"HideChatBanner",NO);AresRequestVisibility(@"NoDiscoverStories",NO);AresRequestPlayerGesture(NO);
     AresRequestStoryVisibility(@"FeedNoStoryBanner",NO);AresRequestStoryVisibility(@"NoCreateStory",NO);AresRequestMusicDownload(NO);

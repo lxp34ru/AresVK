@@ -34,3 +34,5 @@ The account-free fixture also executes the generated H264 video policy and tempo
 Generated H264 staging tests include deterministic cancellation before copy and during the first copy callback, verifying original preservation and cleanup. The fixture also asserts the production Photos entry point rejects a wrong host without evaluating its eligibility callback or presenting permission. This does not exercise a real Photos transaction or the private VK integration.
 
 Account-free UIKit paired visibility lease scenario checks the actual shared library helper on test-owned views, including mixed prior state, reparenting, detach, ownership conflict, repeated restore and new-lease isolation. No production host guard changes; it does not exercise the private creator-list adapter or native feed layout.
+
+Single visibility lease scenario covers UIKit table cells, multiple leases, reparent/detach, original native-hidden state, accessibility restoration, weak owner destruction, stale restore and conflicts. The tested shared helper is production code; private promotion classification and real host rendering are not exercised.

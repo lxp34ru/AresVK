@@ -11,6 +11,7 @@
 #import "AresVisibilityPolicy.h"
 #import "AresVideoPhotosExport.h"
 #import "AresViewPairLease.h"
+#import "AresHiddenViewLease.h"
 #include <assert.h>
 #include <dlfcn.h>
 
@@ -205,6 +206,42 @@ static void TestViewPairLease(void){
     [third restore];assert(!list.hidden && !header.hidden);
     assert(![AresViewPairLease leaseForObject:list] && ![AresViewPairLease leaseForObject:header]);
 }
+static void TestHiddenViewLease(void){
+    assert(NSThread.isMainThread);
+    UITableViewCell *cell=[UITableViewCell new],*next=[UITableViewCell new];
+    UIView *promo=[UIView new],*warning=[UIView new],*nativeHidden=[UIView new];
+    [cell.contentView addSubview:promo];[cell.contentView addSubview:warning];[cell.contentView addSubview:nativeHidden];
+    nativeHidden.hidden=YES;
+    warning.accessibilityElementsHidden=YES;
+    assert(![AresHiddenViewLease acquireForOwner:cell view:nativeHidden]);
+    assert(![AresHiddenViewLease acquireForOwner:next view:promo]);
+    AresHiddenViewLease *a=[AresHiddenViewLease acquireForOwner:cell view:promo];
+    AresHiddenViewLease *b=[AresHiddenViewLease acquireForOwner:cell view:warning];
+    assert(a && b && a.owner==cell && b.owner==cell);
+    assert(promo.hidden && warning.hidden && promo.accessibilityElementsHidden);
+    assert(![AresHiddenViewLease acquireForOwner:cell view:promo]);
+    [next.contentView addSubview:promo];
+    assert([AresHiddenViewLease leaseForView:promo]==a);
+    [a restore];[a restore];
+    assert(!promo.hidden && !promo.accessibilityElementsHidden && warning.hidden && nativeHidden.hidden);
+    assert(![AresHiddenViewLease leaseForView:promo]);
+    AresHiddenViewLease *c=[AresHiddenViewLease acquireForOwner:next view:promo];
+    assert(c && c!=a);[a restore];assert(promo.hidden);
+    // A native visible state change is distinguishable and stays visible.
+    promo.hidden=NO;promo.accessibilityElementsHidden=NO;
+    [c restore];assert(!promo.hidden && !promo.accessibilityElementsHidden);
+    [warning removeFromSuperview];[b restore];
+    assert(!warning.hidden && warning.accessibilityElementsHidden);
+    assert(nativeHidden.hidden && ![AresHiddenViewLease leaseForView:warning]);
+    // The marker survives owner destruction but does not keep the owner alive.
+    __weak UIView *weakOwner=nil;AresHiddenViewLease *orphan=nil;UIView *child=[UIView new];
+    @autoreleasepool{
+        UIView *owner=[UIView new];weakOwner=owner;[owner addSubview:child];
+        orphan=[AresHiddenViewLease acquireForOwner:owner view:child];assert(orphan);
+    }
+    assert(!weakOwner && !orphan.owner && child.hidden);
+    [orphan restore];assert(!child.hidden && ![AresHiddenViewLease leaseForView:child]);
+}
 @interface AresFixtureSceneDelegate:UIResponder<UIWindowSceneDelegate>
 @property(nonatomic,strong) UIWindow *window;
 @property(nonatomic) BOOL ran;
@@ -223,14 +260,14 @@ static void TestViewPairLease(void){
     dispatch_async(dispatch_get_main_queue(),^{
         TestRuntimePolicy();RunGuards();RunHookLifecycle();
         UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
-        RunUIKit(root);TestViewPairLease();
+        RunUIKit(root);TestViewPairLease();TestHiddenViewLease();
         NSString *launchID=NSUUID.UUID.UUIDString;
         NSDictionary *accountless=RunAccountlessFixture(root,launchID);
         // AVFoundation and staged file tests run off the main UI thread.
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
         TestVideoPolicy();
         NSMutableDictionary *extended=[accountless mutableCopy];
-        extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting"]];
+        extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting",@"UIKit single visibility lease and owner lifetime"]];
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":launchID,
           @"accountless":extended,
           @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha"]};
