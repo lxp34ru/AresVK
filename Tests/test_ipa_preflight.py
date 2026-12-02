@@ -7,21 +7,23 @@ import tempfile
 import unittest
 import zipfile
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'Tools'))
-from ipa_preflight import ARM64,X86_64,inspect_ipa,slices
+from ipa_preflight import ARM64,X86_64,inspect_ipa,slices,HOST_IDENTITY,HOST_UUID,HOST_FRAMEWORK_UUIDS
 
-def thin(cpu=ARM64,platform=7):
-    cmd=b'' if platform is None else struct.pack('<6I',0x32,24,platform,0x110600,0x1b0000,0)
-    return struct.pack('<8I',0xfeedfacf,cpu,0,2,int(bool(cmd)),len(cmd),0,0)+cmd
+def thin(cpu=ARM64,platform=7,uuid=None,filetype=2):
+    cmds=[] if platform is None else [struct.pack('<6I',0x32,24,platform,0x110600,0x1b0000,0)]
+    if uuid is not None:cmds.append(struct.pack('<2I',0x1b,24)+bytes.fromhex(uuid))
+    cmd=b''.join(cmds)
+    return struct.pack('<8I',0xfeedfacf,cpu,0,filetype,len(cmds),len(cmd),0,0)+cmd
 
 class PreflightTests(unittest.TestCase):
-    def package(self,images):
+    def package(self,images,manifest=None,mode='simulator'):
         with tempfile.TemporaryDirectory() as d:
             p=pathlib.Path(d)/'fixture.ipa'
             with zipfile.ZipFile(p,'w') as z:
-                z.writestr('Payload/Fixture.app/Info.plist',plistlib.dumps({'CFBundleExecutable':'Fixture','CFBundleIdentifier':'org.ares.fixture'}))
+                z.writestr('Payload/Fixture.app/Info.plist',plistlib.dumps(manifest if manifest is not None else {'CFBundleExecutable':'Fixture','CFBundleIdentifier':'org.ares.fixture'}))
                 for n,b in images.items():z.writestr('Payload/Fixture.app/'+n,b)
                 z.writestr('Payload/Fixture.app/data.txt','not a binary')
-            return inspect_ipa(p)
+            return inspect_ipa(p,mode=mode)
     def test_device_is_not_simulator(self):
         r=self.package({'Fixture':thin(platform=2),'Frameworks/AresVK.dylib':thin()})
         self.assertEqual(r['platform_preflight'],'BLOCKED')
@@ -70,6 +72,43 @@ class PreflightTests(unittest.TestCase):
         data=struct.pack('>2I',0xcafebabe,2)+struct.pack('>5I',ARM64,0,offset,len(a),0)*2+a
         with self.assertRaisesRegex(ValueError,'overlapping fat slices'):
             slices(io.BytesIO(data),len(data))
+    def device_fixture(self):
+        manifest=dict(zip(('CFBundleIdentifier','CFBundleShortVersionString','CFBundleVersion'),HOST_IDENTITY))
+        manifest['CFBundleExecutable']='Fixture'
+        images={'Fixture':thin(platform=2,uuid=HOST_UUID)}
+        for path,uuid in HOST_FRAMEWORK_UUIDS.items():
+            images[path]=thin(platform=2,uuid=uuid,filetype=6)
+            prefix,name=path.rsplit('/',1)
+            images[prefix+'/Info.plist']=plistlib.dumps({'CFBundleExecutable':name})
+        return manifest,images
+    def test_exact_device_identity(self):
+        manifest,images=self.device_fixture()
+        self.assertEqual(self.package(images,manifest,'device-input')['platform_preflight'],'PASS')
+        for field in ('CFBundleIdentifier','CFBundleShortVersionString','CFBundleVersion'):
+            wrong=dict(manifest);wrong[field]='wrong'
+            self.assertEqual(self.package(images,wrong,'device-input')['platform_preflight'],'BLOCKED')
+        for path in ['Fixture',*HOST_FRAMEWORK_UUIDS]:
+            for replacement in [thin(platform=2),thin(platform=2,uuid='00'*16),thin(platform=7,uuid=HOST_UUID)]:
+                bad=dict(images);bad[path]=replacement
+                self.assertEqual(self.package(bad,manifest,'device-input')['platform_preflight'],'BLOCKED')
+        self.assertEqual(self.package({**images,'Unknown.dylib':thin(platform=None)},manifest,'device-input')['platform_preflight'],'BLOCKED')
+    def test_device_assembled_requires_exact_library(self):
+        manifest,images=self.device_fixture()
+        self.assertEqual(self.package(images,manifest,'device-assembled')['platform_preflight'],'BLOCKED')
+        lib=thin(platform=2,filetype=6)
+        assembled={**images,'Frameworks/AresVK.dylib':lib}
+        self.assertEqual(self.package(assembled,manifest,'device-assembled')['platform_preflight'],'PASS')
+        self.assertEqual(self.package(assembled,manifest,'device-input')['platform_preflight'],'BLOCKED')
+        for extra in ({'AresVK.dylib':lib},{'Frameworks/AresVK.dylib':thin(platform=7,filetype=6)},
+                      {'Frameworks/AresVK.dylib':thin(platform=2,filetype=2)}):
+            self.assertEqual(self.package({**assembled,**extra},manifest,'device-assembled')['platform_preflight'],'BLOCKED')
+    def test_duplicate_uuid_is_rejected(self):
+        a=thin(uuid=HOST_UUID)
+        duplicate=a[56:80]
+        bad=bytearray(a+duplicate)
+        struct.pack_into('<II',bad,16,3,72)
+        with self.assertRaisesRegex(ValueError,'ambiguous build platform or UUID'):
+            slices(io.BytesIO(bad),len(bad))
     def test_truncated(self):
         data=thin()[:-1]
         with self.assertRaises(ValueError):slices(io.BytesIO(data),len(data))

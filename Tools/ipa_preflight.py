@@ -14,6 +14,13 @@ FAT = {b'\xca\xfe\xba\xbe': ('>', False), b'\xbe\xba\xfe\xca': ('<', False),
 ARM64, X86_64 = 0x100000c, 0x1000007
 BUNDLE_SUFFIXES = ('.app', '.appex', '.framework', '.xpc')
 MAX_PLIST_BYTES = 4*1024*1024
+# Recorded native contracts. No change to platform flags or UUIDs is allowed.
+HOST_IDENTITY = ('com.hvosty.app', '1.0.4', '29')
+HOST_UUID = '1fb9605646003aad97c14d93bdb85ebe'
+HOST_FRAMEWORK_UUIDS = {
+    'Frameworks/KUCedar.framework/KUCedar': 'f98257a747f335d584bf1b90c447cb59',
+    'Frameworks/CMGarnet.framework/CMGarnet': 'bdc065a8e69b3190b7ca2df141339475',
+}
 
 def read_at(f, off, count, limit):
     if off < 0 or count < 0 or off + count > limit:
@@ -30,11 +37,11 @@ def thin(f, off, size):
     if h[:4] not in THIN:
         raise ValueError('unsupported Mach-O slice')
     order = THIN[h[:4]]
-    _, cpu, _, _, ncmd, nbytes, _, _ = struct.unpack(order+'8I', h)
+    _, cpu, _, filetype, ncmd, nbytes, _, _ = struct.unpack(order+'8I', h)
     if nbytes > 16*1024*1024 or ncmd > nbytes//8:
         raise ValueError('invalid load commands')
     data = read_at(f, off+32, nbytes, end)
-    pos, platforms = 0, []
+    pos, platforms, uuids = 0, [], []
     for _ in range(ncmd):
         if pos+8 > len(data):
             raise ValueError('invalid load command')
@@ -45,10 +52,15 @@ def thin(f, off, size):
             if length < 24:
                 raise ValueError('invalid build version')
             platforms.append(struct.unpack_from(order+'I', data, pos+8)[0])
+        if cmd == 0x1b:
+            if length != 24:
+                raise ValueError('invalid LC_UUID')
+            uuids.append(data[pos+8:pos+24].hex())
         pos += length
-    if pos != len(data) or len(platforms) > 1:
-        raise ValueError('ambiguous build platform')
-    return {'cpu':cpu, 'platform':platforms[0] if platforms else None}
+    if pos != len(data) or len(platforms) > 1 or len(uuids) > 1:
+        raise ValueError('ambiguous build platform or UUID')
+    return {'cpu':cpu, 'platform':platforms[0] if platforms else None,
+            'filetype':filetype, 'uuid':uuids[0] if uuids else None}
 
 def slices(f, size):
     magic = f.read(4)
@@ -115,7 +127,11 @@ def nested_bundle_issues(z, prefix, names, images):
             issues.append({'bundle':root,'reason':'missing executable Mach-O','executable':relative})
     return issues
 
-def inspect_ipa(path, cpu=ARM64):
+def inspect_ipa(path, cpu=ARM64, mode='simulator'):
+    if mode not in ('simulator', 'device-input', 'device-assembled'):
+        raise ValueError('unknown preflight mode')
+    if mode != 'simulator' and cpu != ARM64:
+        raise ValueError('device preflight requires arm64')
     with zipfile.ZipFile(path) as z:
         entries=z.infolist()
         names=[e.filename for e in entries]
@@ -141,23 +157,46 @@ def inspect_ipa(path, cpu=ARM64):
                 images[entry.filename[len(prefix):]]=slices(f,entry.file_size)
         if executable not in images:
             raise ValueError('main executable Mach-O missing')
-        blockers=[n for n,v in images.items() if not any(s['cpu']==cpu and s['platform']==7 for s in v)]
+        platform = 7 if mode == 'simulator' else 2
+        blockers=[n for n,v in images.items() if not any(s['cpu']==cpu and s['platform']==platform for s in v)]
         bundle_issues=nested_bundle_issues(z,prefix,names,images)
         counts=collections.Counter(str(s['platform']) for v in images.values() for s in v)
         ares=[n for n in images if n.rsplit('/',1)[-1]=='AresVK.dylib']
-        return {'bundle':manifest.get('CFBundleIdentifier'),'version':manifest.get('CFBundleShortVersionString'),
+        identity_issues=[]
+        if mode != 'simulator':
+            if tuple(manifest.get(k) for k in ('CFBundleIdentifier','CFBundleShortVersionString','CFBundleVersion')) != HOST_IDENTITY:
+                identity_issues.append('bundle ID/version/build mismatch')
+            for name, uuid in {executable:HOST_UUID, **HOST_FRAMEWORK_UUIDS}.items():
+                expected_type=2 if name==executable else 6
+                if not any(s['cpu']==ARM64 and s['platform']==2 and s['uuid']==uuid and s['filetype']==expected_type
+                           for s in images.get(name, [])):
+                    identity_issues.append('missing or incompatible verified image: '+name)
+            if mode == 'device-input' and ares:
+                identity_issues.append('input already contains AresVK.dylib')
+            if mode == 'device-assembled':
+                if ares != ['Frameworks/AresVK.dylib']:
+                    identity_issues.append('expected one embedded Frameworks/AresVK.dylib')
+                elif not any(s['cpu']==ARM64 and s['platform']==2 and s['filetype']==6 for s in images[ares[0]]):
+                    identity_issues.append('invalid AresVK device dylib')
+        requires_ares = mode in ('simulator','device-assembled')
+        # Unknown legacy-platform images are deliberately unresolved, never silently
+        # converted into device or simulator-compatible images.
+        passed = not blockers and not bundle_issues and not identity_issues and (bool(ares) or not requires_ares)
+        return {'mode':mode,'bundle':manifest.get('CFBundleIdentifier'),'version':manifest.get('CFBundleShortVersionString'),
                 'build':manifest.get('CFBundleVersion'),'declared_platforms':manifest.get('CFBundleSupportedPlatforms',[]),
                 'main':images[executable],'image_count':len(images),'slice_platform_counts':dict(counts),
                 'requested_cpu':cpu,'incompatible_images':blockers,'ares_images':ares,
                 'nested_bundle_issues':bundle_issues,
-                'platform_preflight':'PASS' if not blockers and not bundle_issues and ares else 'BLOCKED',
-                'scope':'Mach-O platform and declared bundle executables only; not launch, signature, linkage, or functional validation'}
+                'host_identity_issues':identity_issues,
+                'platform_preflight':'PASS' if passed else 'BLOCKED',
+                'scope':'Read-only platform, identity and declared bundle executables; not launch, signature, linkage, or functional validation'}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('ipa');p.add_argument('--arch',choices=['arm64','x86_64'],default='arm64')
+    p.add_argument('--mode',choices=['simulator','device-input','device-assembled'],default='simulator')
     a=p.parse_args()
-    r=inspect_ipa(a.ipa,ARM64 if a.arch=='arm64' else X86_64)
+    r=inspect_ipa(a.ipa,ARM64 if a.arch=='arm64' else X86_64,a.mode)
     print(json.dumps(r,ensure_ascii=False,indent=2))
     return 0 if r['platform_preflight']=='PASS' else 2
 
