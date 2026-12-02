@@ -1,6 +1,7 @@
 #import "AresHost.h"
 #import "AresHostProbe.h"
 #import "AresVisibilityPolicy.h"
+#import "AresHiddenViewLease.h"
 #import <objc/runtime.h>
 #include <math.h>
 
@@ -70,7 +71,7 @@ static BOOL AnyEnabled(int kind){
 @interface AresHiddenListState:NSObject
 @property(nonatomic,copy) NSString *key;
 @property(nonatomic,weak) UIView *owner;
-@property(nonatomic) BOOL accessibilityWasHidden;
+@property(nonatomic,strong) AresHiddenViewLease *lease;
 @end
 @implementation AresHiddenListState
 @end
@@ -78,18 +79,19 @@ static void Restore(UIView *v,NSHashTable<UIView *> *owned){
     AresHiddenListState *state=objc_getAssociatedObject(v,&OwnedKey);
     if(!state || ![owned containsObject:v])return;
     [owned removeObject:v];objc_setAssociatedObject(v,&OwnedKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    v.hidden=NO;v.accessibilityElementsHidden=state.accessibilityWasHidden;
+    [state.lease restore];
 }
 static void Hide(UIView *v,UIView *owner,NSString *key,NSHashTable<UIView *> *owned){
     if(!v || !owner || !key || objc_getAssociatedObject(v,&OwnedKey) || v.hidden)return;
-    AresHiddenListState *state=[AresHiddenListState new];state.key=key;state.owner=owner;state.accessibilityWasHidden=v.accessibilityElementsHidden;
+    AresHiddenViewLease *lease=[AresHiddenViewLease acquireForOwner:owner view:v];
+    if(!lease)return;
+    AresHiddenListState *state=[AresHiddenListState new];state.key=key;state.owner=owner;state.lease=lease;
     objc_setAssociatedObject(v,&OwnedKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC);[owned addObject:v];
-    v.accessibilityElementsHidden=YES;v.hidden=YES;
 }
 static void RestoreOwner(UIView *owner,NSHashTable<UIView *> *owned){
     for(UIView *v in owned.allObjects){
         AresHiddenListState *state=objc_getAssociatedObject(v,&OwnedKey);
-        if(!state.owner || state.owner==owner)Restore(v,owned);
+        if(!state.owner || state.owner==owner || ![v isDescendantOfView:state.owner])Restore(v,owned);
     }
 }
 // Only examine the label subtree of an already scoped, specific control or menu cell.
@@ -118,7 +120,7 @@ static NSArray<NSString *> *Labels(UIView *root){
     return out;
 }
 static BOOL IsSearchOwner(UIView *view){
-    if(!Exact(view,SearchTabs) || !view.window ||
+    if(!Exact(view,SearchTabs) || !view.window || view.window.windowScene.activationState!=UISceneActivationStateForegroundActive ||
        view.effectiveUserInterfaceLayoutDirection!=UIUserInterfaceLayoutDirectionLeftToRight)return NO;
     UIResponder *r=view;
     for(NSUInteger i=0;r && i<64;i++,r=r.nextResponder){
@@ -131,6 +133,10 @@ static BOOL IsSearchOwner(UIView *view){
 static void ApplySearch(UIView *view){
     if(!NSThread.isMainThread)return;
     if(!AnyEnabled(0) || Status(0)!=ARES_READY || !IsSearchOwner(view)){RestoreOwner(view,ownedSearch);return;}
+    for(UIView *v in ownedSearch.allObjects){
+        AresHiddenListState *state=objc_getAssociatedObject(v,&OwnedKey);
+        if(!state.owner || ![v isDescendantOfView:state.owner])Restore(v,ownedSearch);
+    }
     [searchViews addObject:view];
     NSInteger n=Number(view,@"itemsCount"),selected=Number(view,@"selectedIndex");
     if(n<2 || n>10 || selected<0 || selected>=n){RestoreOwner(view,ownedSearch);return;}
@@ -174,7 +180,7 @@ static void ApplySearch(UIView *view){
         if(AresMayHideSearchTab((unsigned)n,(unsigned)selected,(unsigned)i,[enabled containsObject:key],c.selected)){
             [keep addObject:identity];
             AresHiddenListState *state=objc_getAssociatedObject(c,&OwnedKey);
-            if(state && (state.owner!=view || ![state.key isEqual:key]))Restore(c,ownedSearch);
+            if(state && (state.owner!=view || ![state.key isEqual:key] || !c.hidden))Restore(c,ownedSearch);
             Hide(c,view,key,ownedSearch);
         }else Restore(c,ownedSearch);
     }
@@ -188,11 +194,14 @@ static BOOL IsMenuTable(UIViewController *vc,UITableView *table){
         Get(vc,MenuController,@"tableView",UIViewController.class)==table && table.dataSource==(id)vc;
 }
 static void ApplyMenuCell(UIViewController *vc,UITableView *table,UITableViewCell *cell){
-    if(!NSThread.isMainThread || !IsMenuTable(vc,table) || ![cell isKindOfClass:UITableViewCell.class])return;
-    if(!AnyEnabled(1) || Status(1)!=ARES_READY){Restore(cell,ownedMenu);return;}
+    if(!NSThread.isMainThread || ![cell isKindOfClass:UITableViewCell.class])return;
+    if(!IsMenuTable(vc,table) || !table.window ||
+       table.window.windowScene.activationState!=UISceneActivationStateForegroundActive ||
+       ![cell isDescendantOfView:table] || ![table indexPathForCell:cell] || cell.selected || cell.highlighted ||
+       !AnyEnabled(1) || Status(1)!=ARES_READY){Restore(cell,ownedMenu);return;}
     NSString *key=AresVisibilityMatchLabels(Labels(cell),NO);
     AresHiddenListState *state=objc_getAssociatedObject(cell,&OwnedKey);
-    if(state && (state.owner!=table || ![state.key isEqual:key] || ![enabled containsObject:key]))Restore(cell,ownedMenu);
+    if(state && (state.owner!=table || ![state.key isEqual:key] || ![enabled containsObject:key] || !cell.hidden))Restore(cell,ownedMenu);
     if(key && [enabled containsObject:key])Hide(cell,table,key,ownedMenu);
 }
 static void ApplyMenu(UIViewController *vc){
@@ -200,8 +209,15 @@ static void ApplyMenu(UIViewController *vc){
     id table=Get(vc,MenuController,@"tableView",UIViewController.class);
     if(!IsMenuTable(vc,table))return;
     [menuControllers addObject:vc];
-    if(Status(1)!=ARES_READY || !AnyEnabled(1)){RestoreOwner(table,ownedMenu);return;}
-    for(UITableViewCell *cell in [table visibleCells])ApplyMenuCell(vc,table,cell);
+    if(Status(1)!=ARES_READY || !AnyEnabled(1) || !table.window ||
+       table.window.windowScene.activationState!=UISceneActivationStateForegroundActive){RestoreOwner(table,ownedMenu);return;}
+    NSArray *visible=[table visibleCells];
+    for(UIView *v in ownedMenu.allObjects){
+        AresHiddenListState *state=objc_getAssociatedObject(v,&OwnedKey);
+        if(!state.owner || ![v isDescendantOfView:state.owner] ||
+           (state.owner==table && [visible indexOfObjectIdenticalTo:v]==NSNotFound))Restore(v,ownedMenu);
+    }
+    for(UITableViewCell *cell in visible)ApplyMenuCell(vc,table,cell);
 }
 static AresStatus Install(Route *r){
     Method m=NULL;AresStatus s=Check(r,&m);if(s!=ARES_READY)return s;
@@ -209,25 +225,37 @@ static AresStatus Install(Route *r){
     IMP original=method_getImplementation(m);SEL selector=method_getName(m);if(!original)return ARES_INIT_FAILED;
     IMP replacement=NULL;
     if(r->route==0)replacement=imp_implementationWithBlock(^void(UIView *v){
+        if(NSThread.isMainThread && Exact(v,SearchTabs))RestoreOwner(v,ownedSearch);
         ((void(*)(id,SEL))original)(v,selector);ApplySearch(v);
     });
     else if(r->route==1)replacement=imp_implementationWithBlock(^id(UIViewController *vc,UITableView *table,NSIndexPath *index){
-        UITableViewCell *cell=((id(*)(id,SEL,id,id))original)(vc,selector,table,index);
-        if(NSThread.isMainThread && [cell isKindOfClass:UITableViewCell.class]){
-            Restore(cell,ownedMenu);ApplyMenuCell(vc,table,cell);
+        if(NSThread.isMainThread && IsMenuTable(vc,table)){
+            UITableViewCell *existing=[table cellForRowAtIndexPath:index];
+            if(existing)Restore(existing,ownedMenu);
+            for(UIView *v in ownedMenu.allObjects){
+                AresHiddenListState *state=objc_getAssociatedObject(v,&OwnedKey);
+                if(!state.owner || ![v isDescendantOfView:state.owner])Restore(v,ownedMenu);
+            }
         }
+        UITableViewCell *cell=((id(*)(id,SEL,id,id))original)(vc,selector,table,index);
+        if(NSThread.isMainThread && [cell isKindOfClass:UITableViewCell.class])ApplyMenuCell(vc,table,cell);
         return cell;
     });
     else if(r->route==2)replacement=imp_implementationWithBlock(^void(UIViewController *vc){
         ((void(*)(id,SEL))original)(vc,selector);ApplyMenu(vc);
     });
     else replacement=imp_implementationWithBlock(^void(UIViewController *vc,UITableView *table,NSIndexPath *index){
-        if(NSThread.isMainThread && IsMenuTable(vc,table) && Status(1)==ARES_READY){
+        if(NSThread.isMainThread && IsMenuTable(vc,table)){
             UITableViewCell *cell=[table cellForRowAtIndexPath:index];
             AresHiddenListState *state=cell?objc_getAssociatedObject(cell,&OwnedKey):nil;
-            if(state && state.owner==table && [enabled containsObject:state.key] && [ownedMenu containsObject:cell] && cell.hidden){
+            if(state && AresMenuSelectionMatches(state.key,Labels(cell),
+               state.owner==table && [cell isDescendantOfView:table] && [[table indexPathForCell:cell] isEqual:index],
+               [ownedMenu containsObject:cell] && [AresHiddenViewLease leaseForView:cell]==state.lease,
+               Status(1)==ARES_READY && [enabled containsObject:state.key] && table.window.windowScene.activationState==UISceneActivationStateForegroundActive,
+               cell.hidden)){
                 [table deselectRowAtIndexPath:index animated:NO];return;
             }
+            if(state)Restore(cell,ownedMenu);
         }
         ((void(*)(id,SEL,id,id))original)(vc,selector,table,index);
     });
@@ -239,7 +267,7 @@ static void Refresh(int kind){
     NSHashTable<UIView *> *owned=kind==0?ownedSearch:ownedMenu;
     for(UIView *v in owned.allObjects){
         AresHiddenListState *state=objc_getAssociatedObject(v,&OwnedKey);
-        if(!state.owner || ![enabled containsObject:state.key])Restore(v,owned);
+        if(!state.owner || ![v isDescendantOfView:state.owner] || ![enabled containsObject:state.key] || Status(kind)!=ARES_READY)Restore(v,owned);
     }
     if(kind==0)for(UIView *v in searchViews.allObjects)ApplySearch(v);
     else for(UIViewController *vc in menuControllers.allObjects)ApplyMenu(vc);

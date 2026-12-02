@@ -43,3 +43,8 @@ NSString *AresVisibilityMatchLabels(NSArray<NSString *> *labels,BOOL search){
     }
     return key;
 }
+
+BOOL AresMenuSelectionMatches(NSString *leasedKey,NSArray<NSString *> *labels,BOOL currentOwner,BOOL owned,BOOL enabled,BOOL hidden){
+    if(!currentOwner || !owned || !enabled || !hidden || ![AresVisibilityKeys(NO) containsObject:leasedKey?:@""])return NO;
+    return [AresVisibilityMatchLabels(labels,NO) isEqualToString:leasedKey];
+}

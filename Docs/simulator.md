@@ -40,3 +40,5 @@ Single visibility lease scenario covers UIKit table cells, multiple leases, repa
 Bar-item visibility fixture uses actual UINavigationItem/UIBarButtonItem and shared AresBarItemLease; verifies separate kinds, changed target action, movement/removal, old lease isolation, native-hidden preservation and custom item rejection. No real VK call is made and no native host check is relaxed.
 
 Existing generated WAV scenario now includes multi-chunk copy for all three audio kinds, exact bytes, pre/mid-copy cancellation, source growth and invalid-kind rejection, and temporary directory cleanup. Tests exercise the shared bounded copy also used by video. No actual Files picker or VK request.
+
+Menu reuse scenario uses real UIKit cell, identity lease and the shared current-label predicate: replacing a hidden Files row with Support rejects suppression and restores visibility. Fixture does not execute the private table delegate or alter real host data.

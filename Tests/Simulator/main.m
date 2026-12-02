@@ -282,6 +282,19 @@ static void TestBarItemLease(void){
     AresBarItemLease *d=[AresBarItemLease acquireForOwner:next item:audio kind:0];assert(d);
     next.leftBarButtonItems=nil;[d restore];assert(!audio.hidden);
 }
+static void TestMenuReusePolicy(void){
+    UITableView *table=[UITableView new];
+    UITableViewCell *cell=[UITableViewCell new];
+    [table addSubview:cell];cell.textLabel.text=@"Файлы";
+    AresHiddenViewLease *lease=[AresHiddenViewLease acquireForOwner:table view:cell];
+    assert(lease && cell.hidden);
+    assert(AresMenuSelectionMatches(@"RemoveDocs",@[cell.textLabel.text],YES,YES,YES,cell.hidden));
+    cell.textLabel.text=@"Поддержка";
+    assert(!AresMenuSelectionMatches(@"RemoveDocs",@[cell.textLabel.text],YES,YES,YES,cell.hidden));
+    [lease restore];assert(!cell.hidden);
+    cell.textLabel.text=@"Файлы";
+    assert(!AresMenuSelectionMatches(@"RemoveDocs",@[cell.textLabel.text],YES,NO,YES,cell.hidden));
+}
 @interface AresFixtureSceneDelegate:UIResponder<UIWindowSceneDelegate>
 @property(nonatomic,strong) UIWindow *window;
 @property(nonatomic) BOOL ran;
@@ -300,14 +313,14 @@ static void TestBarItemLease(void){
     dispatch_async(dispatch_get_main_queue(),^{
         TestRuntimePolicy();RunGuards();RunHookLifecycle();
         UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
-        RunUIKit(root);TestViewPairLease();TestHiddenViewLease();TestBarItemLease();
+        RunUIKit(root);TestViewPairLease();TestHiddenViewLease();TestBarItemLease();TestMenuReusePolicy();
         NSString *launchID=NSUUID.UUID.UUIDString;
         NSDictionary *accountless=RunAccountlessFixture(root,launchID);
         // AVFoundation and staged file tests run off the main UI thread.
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
         TestVideoPolicy();
         NSMutableDictionary *extended=[accountless mutableCopy];
-        extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting",@"UIKit single visibility lease and owner lifetime",@"UIKit bar item visibility and changed action"]];
+        extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting",@"UIKit single visibility lease and owner lifetime",@"UIKit bar item visibility and changed action",@"UIKit menu reuse and current-label guard"]];
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":launchID,
           @"accountless":extended,
           @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha"]};

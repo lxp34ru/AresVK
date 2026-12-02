@@ -87,6 +87,12 @@ int main(void){@autoreleasepool{
     for(NSString *s in @[@"https://vk.com/id1",@"https://m.vk.ru/x",@"https://vk.com./x",@"https://oauth.vk.com/x",@"https://vk.cc/x",@"https://user@example.test/x",@"https://example.test:444/x",@"file:///tmp/x",@"javascript:alert(1)",@"https://example.test\\@vk.com"])assert(!AresExternalWebURL(s));
     puts("PASS: external links exclude VK domains, credentials and non-web schemes");
     assert(AresVisibilityKeys(YES).count==10);assert(AresVisibilityKeys(NO).count==6);
+    for(unsigned flags=0;flags<16;flags++)
+        assert(AresMenuSelectionMatches(@"RemoveDocs",@[@"Файлы"],!!(flags&1),!!(flags&2),!!(flags&4),!!(flags&8))==(flags==15));
+    assert(!AresMenuSelectionMatches(@"RemoveDocs",@[@"Поддержка"],YES,YES,YES,YES));
+    assert(!AresMenuSelectionMatches(@"RemoveDocs",(@[@"Файлы",@"Поддержка"]),YES,YES,YES,YES));
+    assert(!AresMenuSelectionMatches(@"DiscNoMain",@[@"All"],YES,YES,YES,YES));
+    assert(!AresMenuSelectionMatches(nil,@[],YES,YES,YES,YES));
     assert([AresVisibilityKeyForTitle(@"Все",YES) isEqual:@"DiscNoMain"]);assert([AresVisibilityKeyForTitle(@"All",YES) isEqual:@"DiscNoMain"]);
     assert([AresVisibilityKeyForTitle(@"Музыка",YES) isEqual:@"DiscNoAudios"]);assert([AresVisibilityKeyForTitle(@"Music",YES) isEqual:@"DiscNoAudios"]);
     assert([AresVisibilityKeyForTitle(@"Клипы",YES) isEqual:@"DiscNoClips"]);assert([AresVisibilityKeyForTitle(@"Clips",YES) isEqual:@"DiscNoClips"]);
