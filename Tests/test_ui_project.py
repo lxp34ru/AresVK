@@ -78,6 +78,10 @@ class ProjectTests(unittest.TestCase):
             return [objects[objects[k]['fileRef']] for k in phase['files']]
         self.assertEqual(config(project)['SDKROOT'], 'iphonesimulator')
         self.assertEqual(config(project)['SUPPORTED_PLATFORMS'], 'iphonesimulator')
+        expected_arch = 'arm64' if CPU == 0x100000c else 'x86_64'
+        for target in (project, app, ui):
+            self.assertEqual(config(target)['ARCHS'], expected_arch)
+            self.assertEqual(config(target)['ONLY_ACTIVE_ARCH'], 'YES')
         self.assertEqual(config(app)['PRODUCT_BUNDLE_IDENTIFIER'], 'org.aresvk.fixture')
         self.assertEqual(config(ui)['TEST_TARGET_NAME'], 'AresVKFixture')
         self.assertEqual(config(ui)['PRODUCT_BUNDLE_IDENTIFIER'], 'org.aresvk.fixture.uitests')

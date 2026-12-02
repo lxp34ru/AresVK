@@ -130,5 +130,7 @@ assert reports[1]["accountless"]["previous_launch_id"]==reports[0]["launch_id"]
 print(json.dumps({"result":"PASS","scope":"isolated dylib fixture; two fresh process launches with verified persistence","runs":reports},ensure_ascii=False,indent=2))
 PY
 
+mkdir -p build/ui-test-results
+cp "$OUT/result-first.json" "$OUT/result-relaunch.json" "$OUT/console-first.log" "$OUT/console-relaunch.log" build/ui-test-results/
 # Exercise actual accessibility-driven UI events on the already booted disposable device.
 sh test-ui.sh "$DEVICE" "$APP/Frameworks/AresVK.dylib" "$(pwd)/build/ui-test-results"

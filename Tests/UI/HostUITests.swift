@@ -85,7 +85,8 @@ final class HostUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["messages.promo"].exists)
         XCTAssertEqual(app.staticTexts["messages.calls"].label, "audio visible; video visible")
         tap("host.benchmark", app)
-        XCTAssertTrue(app.staticTexts["Benchmark recorded: 60 cycles"].waitForExistence(timeout: 20))
+        let metrics = app.staticTexts["host.metrics"]
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format:"label == %@", "Benchmark recorded: 60 cycles"), object: metrics)], timeout:20), .completed)
     }
 
     func testActualFilesSaveAndBytes() throws {

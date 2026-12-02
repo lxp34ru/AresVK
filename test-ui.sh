@@ -11,6 +11,10 @@ trap 'rm -rf "$OUT"' EXIT
 mkdir -p "$RESULTS"
 RESULTS=$(cd "$RESULTS" && pwd)
 PROJECT="$OUT/AresVKHost.xcodeproj"
+ARCH=$(uname -m)
+case "$ARCH" in arm64|x86_64) ;; *) echo "Unsupported native simulator architecture: $ARCH" >&2; exit 2;; esac
+xcrun lipo -verify_arch "$ARCH" "$DYLIB"
+echo "XCUITest native simulator architecture: $ARCH"
 python3 Tools/generate_ui_project.py "$ROOT" "$PROJECT" "$DYLIB"
 xcodebuild -project "$PROJECT" -list
 # Clear only this disposable app's prior benchmark report. Preserve the logs
@@ -21,7 +25,8 @@ set +e
 xcodebuild test -project "$PROJECT" -scheme AresVKHost -configuration Debug \
     -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO \
     -derivedDataPath "$OUT/DerivedData" -resultBundlePath "$RESULTS/AresVKHost.xcresult" \
-    -maximum-concurrent-test-simulator-destinations 1 >"$RESULTS/xcodebuild.log" 2>&1
+    -maximum-concurrent-test-simulator-destinations 1 \
+    ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES >"$RESULTS/xcodebuild.log" 2>&1
 rc=$?
 set -e
 cat "$RESULTS/xcodebuild.log"

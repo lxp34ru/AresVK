@@ -18,7 +18,8 @@ def main():
         raise SystemExit("Expected existing AresVK.dylib")
     if project.suffix != ".xcodeproj":
         raise SystemExit("Expected .xcodeproj output directory")
-    cpu = {"arm64": ARM64, "aarch64": ARM64, "x86_64": X86_64}.get(platform.machine())
+    arch = {"arm64": "arm64", "aarch64": "arm64", "x86_64": "x86_64"}.get(platform.machine())
+    cpu = {"arm64": ARM64, "x86_64": X86_64}.get(arch)
     if cpu is None:
         raise SystemExit("Unsupported build architecture")
     try:
@@ -75,6 +76,8 @@ def main():
                    defaultConfigurationName="Debug")
     project_config = configs({
         "SDKROOT":"iphonesimulator", "SUPPORTED_PLATFORMS":"iphonesimulator",
+        # The dylib is built for the native simulator CPU, not a universal app.
+        "ARCHS":arch, "ONLY_ACTIVE_ARCH":"YES",
         "IPHONEOS_DEPLOYMENT_TARGET":"17.6", "TARGETED_DEVICE_FAMILY":"1",
         "CLANG_ENABLE_MODULES":"YES", "CLANG_ENABLE_OBJC_ARC":"YES",
         "SWIFT_VERSION":"5.0", "CODE_SIGN_IDENTITY":"-", "CODE_SIGN_STYLE":"Automatic",
@@ -82,6 +85,7 @@ def main():
     })
     app_config = configs({
         "PRODUCT_NAME":"AresVKFixture", "PRODUCT_BUNDLE_IDENTIFIER":"org.aresvk.fixture",
+        "ARCHS":arch, "ONLY_ACTIVE_ARCH":"YES",
         "INFOPLIST_FILE":str(root/"Tests/Simulator/Info.plist"),
         "GENERATE_INFOPLIST_FILE":"NO", "HEADER_SEARCH_PATHS":[str(root/"Sources")],
         "LD_RUNPATH_SEARCH_PATHS":["$(inherited)","@executable_path/Frameworks"],
@@ -91,6 +95,7 @@ def main():
     })
     ui_config = configs({
         "PRODUCT_NAME":"AresVKHostUITests", "PRODUCT_BUNDLE_IDENTIFIER":"org.aresvk.fixture.uitests",
+        "ARCHS":arch, "ONLY_ACTIVE_ARCH":"YES",
         "GENERATE_INFOPLIST_FILE":"YES", "TEST_TARGET_NAME":"AresVKFixture",
         "LD_RUNPATH_SEARCH_PATHS":["$(inherited)","@executable_path/Frameworks","@loader_path/Frameworks"],
     })
