@@ -92,8 +92,11 @@ static AresState RequestAndStore(NSUInteger i,BOOL on){
     }
     return result;
 }
+static BOOL visualPreferencesPending=YES;
 static void ReconcileVisualPreferences(void){
-    if(!NSThread.isMainThread || !AresVerifiedHost() || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
+    if(!NSThread.isMainThread || !AresVerifiedHost())return;
+    visualPreferencesPending=UIApplication.sharedApplication.applicationState!=UIApplicationStateActive;
+    if(visualPreferencesPending)return;
     AresPreferences *prefs=[[AresPreferences alloc] initWithDefaults:NSUserDefaults.standardUserDefaults];
     NSSet *wanted=prefs.visualFeatures;
     for(NSUInteger i=0;i<catalogCount;i++){
@@ -293,7 +296,7 @@ static void ReconcileVisualPreferences(void){
     if(![data writeToURL:dst options:NSDataWritingAtomic error:nil]){
         [self cleanup];[self alert:@"Не удалось сохранить" text:@"Не удалось создать файл настроек."];return;
     }
-    [self presentExportWhenReady:dst attempts:12];
+    [self presentExportWhenReady:dst epoch:self.documentEpoch attempts:12];
 }
 - (void)cleanup {
     if(self.temporaryDirectory) [[NSFileManager defaultManager] removeItemAtURL:self.temporaryDirectory error:nil];
@@ -305,7 +308,15 @@ static void ReconcileVisualPreferences(void){
 }
 - (void)presentationControllerDidDismiss:(UIPresentationController *)controller {
     UIViewController *dismissed=controller.presentedViewController;
-    if(dismissed && (dismissed==self.inputPicker || dismissed==self.outputPicker))[self cleanup];
+    if(!dismissed || (dismissed!=self.inputPicker && dismissed!=self.outputPicker))return;
+    NSUInteger epoch=self.documentEpoch;
+    __weak AresPanel *weak=self;
+    // The final document callback can arrive just after the system dismisses its sheet.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
+        AresPanel *panel=weak;
+        if(panel && panel.documentEpoch==epoch && (dismissed==panel.inputPicker || dismissed==panel.outputPicker))
+            [panel cleanup];
+    });
 }
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
     if(!controller || !self.exporting)return;
@@ -326,18 +337,20 @@ static void ReconcileVisualPreferences(void){
             }
             BOOL ok=data && [panel.preferences applyJSONData:data error:nil];
             if(ok)ReconcileVisualPreferences();
-            [panel cleanup];[panel rebuildRows];[panel importResult:ok attempts:12];
+            [panel cleanup];[panel rebuildRows];[panel importResult:ok epoch:panel.documentEpoch attempts:12];
         });
     });
 }
-- (void)importResult:(BOOL)ok attempts:(NSUInteger)attempts {
-    if(!self.view.window)return;
-    if(self.presentedViewController){if(attempts)dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self importResult:ok attempts:attempts-1];});return;}
+- (void)importResult:(BOOL)ok epoch:(NSUInteger)epoch attempts:(NSUInteger)attempts {
+    if(self.documentEpoch!=epoch || self.exporting || !self.viewIfLoaded.window ||
+       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
+    if(self.presentedViewController){if(attempts)dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self importResult:ok epoch:epoch attempts:attempts-1];});return;}
     [self alert:ok?@"Готово":@"Не удалось импортировать" text:ok?@"Настройки интерфейса восстановлены. Недоступные адаптеры остаются выключенными; остальные параметры и разрешения не импортируются.":@"Неподдерживаемый файл настроек."];
 }
-- (void)presentExportWhenReady:(NSURL *)url attempts:(NSUInteger)attempts {
-    if(!self.view.window || !self.exporting){[self cleanup];return;}
-    if(self.presentedViewController){if(attempts==0){[self cleanup]; [self alert:@"Не удалось сохранить" text:@"Попробуйте ещё раз."];return;} dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self presentExportWhenReady:url attempts:attempts-1];});return;}
+- (void)presentExportWhenReady:(NSURL *)url epoch:(NSUInteger)epoch attempts:(NSUInteger)attempts {
+    if(self.documentEpoch!=epoch || !self.exporting)return;
+    if(!self.viewIfLoaded.window){[self cleanup];return;}
+    if(self.presentedViewController){if(attempts==0){[self cleanup]; [self alert:@"Не удалось сохранить" text:@"Попробуйте ещё раз."];return;} dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self presentExportWhenReady:url epoch:epoch attempts:attempts-1];});return;}
     UIDocumentPickerViewController *p=[[UIDocumentPickerViewController alloc] initForExportingURLs:@[url] asCopy:YES];
     p.delegate=self;self.outputPicker=p;p.presentationController.delegate=self;
     [self presentViewController:p animated:YES completion:^{p.presentationController.delegate=self;}];
@@ -371,8 +384,11 @@ static void AresOpenPanel(UIViewController *p) {
         if(![scene isKindOfClass:UIWindowScene.class] || scene.activationState!=UISceneActivationStateForegroundActive) continue;
         for(UIWindow *w in ((UIWindowScene *)scene).windows) {
             if(!w.isKeyWindow || !w.rootViewController) continue;
-            static BOOL restored;
-            if(!restored && UIApplication.sharedApplication.applicationState==UIApplicationStateActive){restored=YES;ReconcileVisualPreferences();AresRestoreHostTabLayoutIfReady();}
+            static BOOL restoredTabs;
+            if(UIApplication.sharedApplication.applicationState==UIApplicationStateActive){
+                if(visualPreferencesPending)ReconcileVisualPreferences();
+                if(!restoredTabs){restoredTabs=YES;AresRestoreHostTabLayoutIfReady();}
+            }
             static char installed; if(objc_getAssociatedObject(w,&installed)) continue;
             UILongPressGestureRecognizer *g=[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(open:)]; g.numberOfTouchesRequired=2; g.minimumPressDuration=1.2; g.cancelsTouchesInView=NO; g.delegate=self; [w addGestureRecognizer:g]; objc_setAssociatedObject(w,&installed,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }

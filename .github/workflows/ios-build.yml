@@ -60,6 +60,14 @@ jobs:
         run: |
           python3 Tests/test_ui_project.py
           xcrun swiftc -frontend -parse -swift-version 5 Tests/UI/HostUITests.swift
+      - name: Static analysis of settings and media transport
+        run: |
+          set -o pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang --analyze -target arm64-apple-ios17.6 -isysroot "$SDK" \
+            -fobjc-arc -ISources -Xanalyzer -analyzer-output=text \
+            Sources/AresPreferences.m Sources/AresUI.m Sources/AresMediaStream.m \
+            2>&1 | tee build/validation/clang-analyzer.log
       - name: Build ARM64 iOS dylib
         run: sh build-ios.sh
       - name: Verify architecture and record build metadata
