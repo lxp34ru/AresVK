@@ -9,3 +9,7 @@ xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -ISources -framework Foundatio
 # Real HTTP traffic is confined to the separate test binary on macOS loopback.
 xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Wno-unused-parameter -ISources -framework Foundation -framework UniformTypeIdentifiers -framework ImageIO -framework CoreGraphics Sources/AresMediaTransport.m Sources/AresProfilePolicy.m Sources/AresPhotoFilePolicy.m Tests/test_media_loopback.m -o "$OUT/test-media-loopback"
 python3 Tools/test_loopback.py "$OUT/test-media-loopback"
+
+# Release metadata policy: no network or authentication in this test.
+xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -ISources -framework Foundation -framework CoreFoundation Sources/AresReleasePolicy.m Tests/test_release_policy.m -o "$OUT/test-release-policy"
+"$OUT/test-release-policy"

@@ -85,7 +85,7 @@ index,id,group,title,state,source_key,description_key,note
 83,NoVoice,Приватность,Скрыть запись аудио,planned,NoVoice,NoVoiceDesc,Не реализовано; требуется отдельный адаптер и тест
 84,NotchImage,Интерфейс,Иконка островка,planned,NotchImage,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: ModifyNotch.
 85,NotchText,Интерфейс,Текст островка,planned,NotchText,,Не реализовано; требуется отдельный адаптер и тест Контекстное действие/подпараметр; не отдельный переключатель в настройках. Связанный раздел: ModifyNotch.
-86,NotifyUpdates,Общие,Проверять обновления AresVK,planned,NotifyUpdates,NotifyUpdatesDesc,Не реализовано; требуется отдельный адаптер и тест
+86,NotifyUpdates,Общие,Проверять обновления AresVK,planned,NotifyUpdates,NotifyUpdatesDesc,"Кандидат в отдельной ветке: добровольная проверка стабильных публичных релизов AresVK через GitHub, без автоматической установки. Локальная числовая проверка версий пройдена; Foundation, сеть и UI требуют CI. Публичных релизов пока нет."
 87,Offline,Приватность,Режим «Офлайн»,planned,Offline,OfflineDesc,Не реализовано; требуется отдельный адаптер и тест
 88,OledKeyboard,Прочее,Oled клавиатура,excluded,OledKeyboard,OledKeyboardDesc,Исключено по запросу
 89,OledTheme,Прочее,Oled режим,excluded,OledTheme,OledThemeDesc,Исключено по запросу
