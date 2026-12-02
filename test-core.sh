@@ -22,3 +22,6 @@ ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISourc
 
 ${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Tests/test_bounded_copy.c -o "$OUT/test-bounded-copy"
 "$OUT/test-bounded-copy"
+
+${CC:-clang} -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -ISources Tests/test_bounded_read.c -o "$OUT/test-bounded-read"
+"$OUT/test-bounded-read"

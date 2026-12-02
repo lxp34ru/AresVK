@@ -78,7 +78,6 @@
 { @"NoVoice", @"Приватность", @"Скрыть запись аудио", ARES_UNIMPLEMENTED },
 { @"NotchImage", @"Интерфейс", @"Иконка островка", ARES_UNIMPLEMENTED },
 { @"NotchText", @"Интерфейс", @"Текст островка", ARES_UNIMPLEMENTED },
-{ @"NotifyUpdates", @"Общие", @"Проверять обновления AresVK", ARES_UNIMPLEMENTED },
 { @"Offline", @"Приватность", @"Режим «Офлайн»", ARES_UNIMPLEMENTED },
 { @"OpenArticle", @"Лента", @"Открыть статью", ARES_UNIMPLEMENTED },
 { @"OpenFromLink", @"Общие", @"Перейти по ссылке", ARES_UNIMPLEMENTED },

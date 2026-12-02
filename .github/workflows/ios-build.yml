@@ -23,7 +23,8 @@ permissions:
 
 concurrency:
   group: aresvk-ios-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve an already running full simulator/XCUITest result when a new commit lands.
+  cancel-in-progress: false
 
 jobs:
   build:

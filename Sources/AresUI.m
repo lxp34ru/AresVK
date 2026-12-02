@@ -103,7 +103,7 @@ static void ReconcileVisualPreferences(void){
         if(Enabled(i)!=enable)Request(i,enable);
     }
 }
-@interface AresPanel : UITableViewController <UIDocumentPickerDelegate>
+@interface AresPanel : UITableViewController <UIDocumentPickerDelegate,UIAdaptivePresentationControllerDelegate>
 @property(nonatomic,strong) NSArray<NSString *> *groups;
 @property(nonatomic,strong) NSArray<NSArray<NSNumber *> *> *rows;
 @property(nonatomic,strong) NSURL *temporaryDirectory;
@@ -113,6 +113,7 @@ static void ReconcileVisualPreferences(void){
 @property(nonatomic,strong) AresPreferences *preferences;
 @property(nonatomic,copy) NSString *selectedGroup;
 @property(nonatomic) BOOL importingPreferences;
+@property(nonatomic) NSUInteger documentEpoch;
 @property(nonatomic) BOOL modalRoot;
 @property(nonatomic,strong) UIColor *hostTint;
 @end
@@ -144,6 +145,7 @@ static void ReconcileVisualPreferences(void){
 }
 - (BOOL)hasViewOption {return [self.selectedGroup isEqualToString:@"Общие"];}
 - (void)changeViewOption:(UISwitch *)sw {
+    if(self.exporting){sw.on=[self.preferences.snapshot[@"showUnavailable"] boolValue];return;}
     [self.preferences setShowUnavailable:sw.on];[self rebuildRows];
 }
 - (void)closePanel {if(!self.exporting)[self dismissViewControllerAnimated:YES completion:nil];}
@@ -195,13 +197,16 @@ static void ReconcileVisualPreferences(void){
 }
 - (void)requestSwitch:(UISwitch *)sw {
     if(sw.tag<0 || (NSUInteger)sw.tag>=catalogCount) {sw.on=NO; return;}
-    NSUInteger i=(NSUInteger)sw.tag;AresState result=RequestAndStore(i,sw.on);
+    NSUInteger i=(NSUInteger)sw.tag;
+    if(self.exporting){sw.on=Enabled(i);return;}
+    AresState result=RequestAndStore(i,sw.on);
     [sw setOn:result.enabled animated:YES];
     if(IsMusicButton(i) || IsMusicDownload(i))[self rebuildRows];
     if(!result.enabled && result.status!=ARES_READY) [self alert:@"Не удалось включить" text:Reason(result.status)];
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     [t deselectRowAtIndexPath:p animated:YES];
+    if(self.exporting)return;
     if(!self.selectedGroup){AresPanel *child=[[AresPanel alloc] initWithStyle:UITableViewStyleInsetGrouped];child.selectedGroup=self.groups[p.row];child.hostTint=self.hostTint;[self.navigationController pushViewController:child animated:YES];return;}
     if([self hasViewOption] && p.section==(NSInteger)self.groups.count)return;
     NSUInteger i=self.rows[p.section][p.row].unsignedIntegerValue;
@@ -268,47 +273,61 @@ static void ReconcileVisualPreferences(void){
 }
 - (void)importPreferences {
     if(self.exporting || self.presentedViewController)return;
-    self.exporting=YES;self.importingPreferences=YES;
+    self.exporting=YES;self.importingPreferences=YES;self.documentEpoch++;
     UIDocumentPickerViewController *p=[[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeJSON] asCopy:YES];
     p.allowsMultipleSelection=NO;p.delegate=self;self.inputPicker=p;
-    [self presentViewController:p animated:YES completion:nil];
+    p.presentationController.delegate=self;
+    [self presentViewController:p animated:YES completion:^{p.presentationController.delegate=self;}];
 }
 - (void)exportPreferences {
     if(self.exporting || self.presentedViewController)return;
-    self.exporting=YES;
+    self.exporting=YES;self.documentEpoch++;
     NSData *data=[self.preferences exportJSON:nil];
     NSURL *dir=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[@"AresVK-" stringByAppendingString:NSUUID.UUID.UUIDString]] isDirectory:YES];
     NSURL *dst=[dir URLByAppendingPathComponent:@"AresVK-settings.json"];
+    if(!data || ![NSFileManager.defaultManager createDirectoryAtURL:dir withIntermediateDirectories:NO attributes:@{NSFilePosixPermissions:@0700} error:nil]){
+        [self cleanup];[self alert:@"Не удалось сохранить" text:@"Не удалось создать файл настроек."];return;
+    }
     self.temporaryDirectory=dir;
-    if(!data || ![NSFileManager.defaultManager createDirectoryAtURL:dir withIntermediateDirectories:NO attributes:nil error:nil] || ![data writeToURL:dst options:NSDataWritingAtomic error:nil]){
+    if(![data writeToURL:dst options:NSDataWritingAtomic error:nil]){
         [self cleanup];[self alert:@"Не удалось сохранить" text:@"Не удалось создать файл настроек."];return;
     }
     [self presentExportWhenReady:dst attempts:12];
 }
 - (void)cleanup {
     if(self.temporaryDirectory) [[NSFileManager defaultManager] removeItemAtURL:self.temporaryDirectory error:nil];
+    self.documentEpoch++;
     self.temporaryDirectory=nil; self.exporting=NO; self.importingPreferences=NO; self.inputPicker=nil; self.outputPicker=nil;
 }
-- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {[self cleanup];}
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
+    if(controller && (controller==self.inputPicker || controller==self.outputPicker))[self cleanup];
+}
+- (void)presentationControllerDidDismiss:(UIPresentationController *)controller {
+    UIViewController *dismissed=controller.presentedViewController;
+    if(dismissed && (dismissed==self.inputPicker || dismissed==self.outputPicker))[self cleanup];
+}
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
-    if(controller==self.outputPicker){[self cleanup]; return;}
-    if(controller!=self.inputPicker || urls.count!=1){[self cleanup];return;}
-    NSURL *input=urls.firstObject; self.inputPicker=nil;
-    if(self.importingPreferences){
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
-            BOOL scoped=[input startAccessingSecurityScopedResource];NSNumber *size=nil,*regular=nil;
-            BOOL valid=[input getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil] && regular.boolValue &&
-              [input getResourceValue:&size forKey:NSURLFileSizeKey error:nil] && size.unsignedLongLongValue>0 && size.unsignedLongLongValue<=65536;
-            NSData *d=valid?[NSData dataWithContentsOfURL:input options:NSDataReadingMappedIfSafe error:nil]:nil;
-            if(scoped)[input stopAccessingSecurityScopedResource];
-            dispatch_async(dispatch_get_main_queue(),^{
-                BOOL ok=d && [self.preferences applyJSONData:d error:nil];
-                if(ok)ReconcileVisualPreferences();[self cleanup];[self rebuildRows];
-                [self importResult:ok attempts:12];
-            });
-        });return;
-    }
-    [self cleanup];
+    if(!controller || !self.exporting)return;
+    if(controller==self.outputPicker){[self cleanup];return;}
+    if(controller!=self.inputPicker)return; // A stale callback must not cancel a newer operation.
+    if(!self.importingPreferences || urls.count!=1){[self cleanup];return;}
+    NSURL *input=urls.firstObject;self.inputPicker=nil;
+    NSUInteger epoch=self.documentEpoch;
+    __weak AresPanel *weak=self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+        NSData *data=AresReadPreferencesFile(input);
+        dispatch_async(dispatch_get_main_queue(),^{
+            AresPanel *panel=weak;
+            if(!panel || panel.documentEpoch!=epoch || !panel.exporting || !panel.importingPreferences)return;
+            if(!panel.viewIfLoaded.window || panel.isBeingDismissed || panel.isMovingFromParentViewController ||
+               panel.navigationController.isBeingDismissed || (panel.navigationController && panel.navigationController.topViewController!=panel)){
+                [panel cleanup];return;
+            }
+            BOOL ok=data && [panel.preferences applyJSONData:data error:nil];
+            if(ok)ReconcileVisualPreferences();
+            [panel cleanup];[panel rebuildRows];[panel importResult:ok attempts:12];
+        });
+    });
 }
 - (void)importResult:(BOOL)ok attempts:(NSUInteger)attempts {
     if(!self.view.window)return;
@@ -318,7 +337,9 @@ static void ReconcileVisualPreferences(void){
 - (void)presentExportWhenReady:(NSURL *)url attempts:(NSUInteger)attempts {
     if(!self.view.window || !self.exporting){[self cleanup];return;}
     if(self.presentedViewController){if(attempts==0){[self cleanup]; [self alert:@"Не удалось сохранить" text:@"Попробуйте ещё раз."];return;} dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self presentExportWhenReady:url attempts:attempts-1];});return;}
-    UIDocumentPickerViewController *p=[[UIDocumentPickerViewController alloc] initForExportingURLs:@[url] asCopy:YES]; p.delegate=self; self.outputPicker=p; [self presentViewController:p animated:YES completion:nil];
+    UIDocumentPickerViewController *p=[[UIDocumentPickerViewController alloc] initForExportingURLs:@[url] asCopy:YES];
+    p.delegate=self;self.outputPicker=p;p.presentationController.delegate=self;
+    [self presentViewController:p animated:YES completion:^{p.presentationController.delegate=self;}];
 }
 - (void)dealloc { if(_temporaryDirectory) [NSFileManager.defaultManager removeItemAtURL:_temporaryDirectory error:nil]; }
 @end

@@ -1,5 +1,17 @@
 #import "AresPreferences.h"
 #import <CoreFoundation/CoreFoundation.h>
+#include "AresBoundedReadCore.h"
+#define ARES_SETTINGS_MAX_BYTES 65536u
+NSData *AresReadPreferencesFile(NSURL *url){
+    if(![url isKindOfClass:NSURL.class] || !url.isFileURL)return nil;
+    BOOL scoped=[url startAccessingSecurityScopedResource];
+    NSMutableData *snapshot=[NSMutableData dataWithLength:ARES_SETTINGS_MAX_BYTES];
+    size_t count=AresReadBoundedPath(url.fileSystemRepresentation,snapshot.mutableBytes,snapshot.length);
+    if(scoped)[url stopAccessingSecurityScopedResource];
+    if(!count)return nil;
+    snapshot.length=count;
+    return [snapshot copy];
+}
 static NSString *const PrefKey=@"AresVK.preferences.v1";
 NSArray<NSString *> *AresPersistedVisualFeatureKeys(void){
     static NSArray *keys;static dispatch_once_t once;
@@ -57,7 +69,7 @@ static BOOL Fail(NSError **error){
     [_defaults setObject:d forKey:PrefKey];return YES;
 }
 - (BOOL)applyJSONData:(NSData *)data error:(NSError **)error {
-    if(!data || !data.length || data.length>65536)return Fail(error);
+    if(!data || !data.length || data.length>ARES_SETTINGS_MAX_BYTES)return Fail(error);
     id obj=[NSJSONSerialization JSONObjectWithData:data options:0 error:error];
     NSDictionary *normalized=Normalize(obj,self.snapshot[@"visualFeatures"]);
     if(!normalized)return Fail(error);

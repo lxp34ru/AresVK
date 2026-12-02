@@ -24,8 +24,12 @@ print('PASS: contextual actions remain in inventory without duplicate settings s
 
 partial={r['id'] for r in rows if r['state']=='host_partial'}
 assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','NoDiscoverStories','PauseGesture','NoCallButton','NoVideoCallButton','FeedNoStoryBanner','NoCreateStory','MusicDownload','DownloadAudio','AddCbAction','OpenFromLink','SafariRedirect','NoTyping','DisableSwipeToCam','HidePeerBanner','AutoCheckCb','DownloadViaChips','BackgroundSupport','ClearCache','AutoClearCache','DiscNoMain','DiscNoAudios','DiscNoClips','DiscNoGames','DiscNoGoods','DiscNoGroups','DiscNoMiniApps','DiscNoNews','DiscNoPeople','DiscNoVideos','RemoveDocs','RemoveFaves','RemoveQrScan','RemoveSupport','RemoveSecurity','RemoveVKPay','FeedNoFriends','FeedNoMiniApps','FeedNoClips','FeedNoVKVids','NoAds','ProfilePic','ProfileInfo','ShowPlatform','FeedCopy','RedesignedTabs','DisableMarusya','StartupTab','MsgBadge','ActiveTabs','InactiveTabs','FeedPostAsImage','HideWidgets','DisableTracking','CopyRepostsText','OpenArticle','FeedTranslate','TranslateText','LanguageHeader','EcoGraffities','FeedDownload','DownloadImage','CopyLink','DownloadAllImages','DownloadStories','DownloadStory','DownloadAllStories','FeedNoCreators'}
-assert sum(r['state']=='planned' for r in rows)==37
-print('PASS: seventy partial entries, 37 planned entries; no premature promotion to ready')
+assert sum(r['state']=='planned' for r in rows)==36
+assert sum(r['state']=='excluded' for r in rows)==11
+assert next(r for r in rows if r['id']=='NotifyUpdates')['state']=='excluded'
+assert 'NotifyUpdates' not in visible
+assert not (root/'Sources/AresUpdateCheck.m').exists()
+print('PASS: seventy partial entries, 36 planned entries, 11 exclusions; no update notification or premature promotion')
 
 assert {r['id'] for r in rows if r['state']=='local_source'}=={'ExportPreferences','ImportPreferences','OpenInAppSafari','ResetSettings','LocalDiagnostics'}
 assert {'ImportedAudios','LocalAudioExport','AudioDeleteConfirmation'}<={r['id'] for r in rows if r['state']=='excluded'}
