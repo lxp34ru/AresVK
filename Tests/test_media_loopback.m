@@ -34,7 +34,7 @@
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error{
     self.error=error;
-    if([task.response isKindOfClass:NSHTTPURLResponse.class])self.response=(NSHTTPURLResponse *)task.response;
+    if(!self.response && [task.response isKindOfClass:NSHTTPURLResponse.class])self.response=(NSHTTPURLResponse *)task.response;
     dispatch_semaphore_signal(self.done);
 }
 @end
@@ -121,6 +121,10 @@ int main(int argc,const char *argv[]){@autoreleasepool{
     assert(!Complete(chunked) && !chunked.bytes && chunked.callbacks>0 && chunked.maxReceived<=1024*1024 &&
            [chunked.error.domain isEqual:@"AresVK.MediaStream"]);
     assert(!AresMediaMayRetry(chunked.error,1,YES,NO,NO));
+    FixtureDownload *exact=Run(base,@"/exact-limit",NO);
+    assert(Complete(exact) && exact.bytes.length==1024*1024 && exact.maxReceived==1024*1024);
+    FixtureDownload *unknown=Run(base,@"/chunked-ok",NO);
+    assert(Photo(unknown,root) && [unknown.bytes isEqual:ok.bytes]);
     assert([fm contentsOfDirectoryAtURL:root includingPropertiesForKeys:nil options:0 error:nil].count==0);
     assert([fm removeItemAtURL:root error:nil]);
     puts("PASS: real loopback NSURLSession downloads, valid/corrupt PNG, HTTP 206/403, redirect, encoding, truncated transfer, slow cancellation, strict declared and chunked byte limits and cleanup");

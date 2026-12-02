@@ -52,7 +52,7 @@ static NSError *StreamError(NSString *reason){
     int64_t length=response.expectedContentLength;
     if(self.completed || self.accepted || self.failure || task.state==NSURLSessionTaskStateCanceling ||
        ![response isKindOfClass:NSHTTPURLResponse.class] || ![response.URL isEqual:task.originalRequest.URL] ||
-       !AresMediaIdentityResponse((id)response) || !self.policy((id)response) ||
+       !self.policy((id)response) || !AresMediaIdentityResponse((id)response) ||
        (length!=-1 && (length<=0 || (uint64_t)length>self.limit))){
         self.failure=StreamError(@"Ответ или размер файла не поддерживается.");completionHandler(NSURLSessionResponseCancel);return;
     }

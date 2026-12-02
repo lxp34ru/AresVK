@@ -46,9 +46,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 body = b"x" * (512 * 1024)
             if p in ("/large", "/chunked-large"):
                 body = b"x" * (1024*1024+65536)
+            elif p == "/exact-limit":
+                body = b"x" * (1024*1024)
             self.send_response(status)
             self.send_header("Content-Type", "image/png")
-            if p == "/chunked-large":
+            if p in ("/chunked-large", "/chunked-ok"):
                 self.send_header("Transfer-Encoding", "chunked")
             else:
                 self.send_header("Content-Length", str(len(body) + (4096 if p == "/cut" else 0)))
@@ -62,11 +64,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send_header("Connection", "close")
                 self.close_connection = True
             self.end_headers()
-            if p == "/chunked-large":
+            if p in ("/chunked-large", "/chunked-ok"):
                 for offset in range(0, len(body), 8192):
                     block = body[offset:offset+8192]
                     self.wfile.write(f"{len(block):x}\r\n".encode() + block + b"\r\n")
                     self.wfile.flush()
+                    time.sleep(0.002)
                 self.wfile.write(b"0\r\n\r\n")
                 self.wfile.flush()
             elif p == "/slow":
@@ -93,7 +96,7 @@ def main():
             server.shutdown()
             thread.join(timeout=5)
     assert seen["/ok"] == 2, seen
-    for p in ("/corrupt","/partial","/redirect","/denied","/encoded","/cut","/slow","/large","/chunked-large"):
+    for p in ("/corrupt","/partial","/redirect","/denied","/encoded","/cut","/slow","/large","/chunked-large","/exact-limit","/chunked-ok"):
         assert seen[p] >= 1, (p, seen)
     assert seen["/must-not-follow"] == 0, seen
     assert not violations, violations
