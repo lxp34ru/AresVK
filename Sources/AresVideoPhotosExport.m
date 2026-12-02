@@ -4,6 +4,7 @@
 #import "AresTransferBudget.h"
 #import "AresRuntime.h"
 #import "AresMediaOperationLease.h"
+#import "AresMediaTransport.h"
 #import "AresMediaRetryPolicy.h"
 #import <Photos/Photos.h>
 
@@ -87,14 +88,10 @@ static AresVideoPhotosSession *activeVideo;
     }
     self.attempts++;self.networkFailure=nil;self.lastUpdate=0;self.lastCapacity=0;
     self.alert.message=@"Загрузка видео…";
-    NSURLSessionConfiguration *cfg=NSURLSessionConfiguration.ephemeralSessionConfiguration;
-    cfg.HTTPCookieStorage=nil;cfg.HTTPShouldSetCookies=NO;cfg.URLCredentialStorage=nil;cfg.URLCache=nil;
-    cfg.requestCachePolicy=NSURLRequestReloadIgnoringLocalCacheData;
-    cfg.timeoutIntervalForRequest=30;cfg.timeoutIntervalForResource=600;
+    NSMutableURLRequest *request=AresMediaGETRequest(self.remoteSource);
+    if(!request){[self finish:NO message:@"Источник видео изменился."];return;}
+    NSURLSessionConfiguration *cfg=AresMediaSessionConfiguration(600);
     self.network=[NSURLSession sessionWithConfiguration:cfg delegate:self delegateQueue:NSOperationQueue.mainQueue];
-    NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:self.remoteSource];
-    request.HTTPMethod=@"GET";request.HTTPShouldHandleCookies=NO;
-    [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
     self.task=[self.network downloadTaskWithRequest:request];[self.task resume];
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request completionHandler:(void (^)(NSURLRequest *))completionHandler{

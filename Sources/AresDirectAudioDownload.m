@@ -4,6 +4,7 @@
 #import "AresAudioExport.h"
 #import "AresRuntime.h"
 #import "AresMediaOperationLease.h"
+#import "AresMediaTransport.h"
 #import "AresHost.h"
 #import <objc/runtime.h>
 static char SessionKey;
@@ -65,7 +66,7 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     self.allowsBackground=NO;
     if(self.waitingForForeground){[self finishError:nil];return;}
     [self endBackgroundAllowance];
-    if(UIApplication.sharedApplication.applicationState==UIApplicationStateBackground && !self.exporting)[self finishError:nil];
+    if(UIApplication.sharedApplication.applicationState==UIApplicationStateBackground)[self cancel];
 }
 - (void)clean{
     [self clearForegroundWait];[self endBackgroundAllowance];
@@ -120,6 +121,7 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     if(self.allowsBackground){
         self.backgroundTask=[UIApplication.sharedApplication beginBackgroundTaskWithName:@"AresVK.MediaDownload" expirationHandler:^{
             AresDirectAudioSession *session=weak;if(!session)return;
+            if(session.exporting){[session cancel];[session endBackgroundAllowance];return;}
             [session finishError:Failure(@"Время фоновой загрузки истекло.")];
         }];
         if(self.backgroundTask==UIBackgroundTaskInvalid)self.allowsBackground=NO;
@@ -127,18 +129,15 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     [p presentViewController:a animated:YES completion:^{if(!self.finished)[self beginAttempt];}];
 }
 - (void)beginAttempt{
-    if(self.finished || self.attempts>=2 || !self.sourceURL)return;
-    if(![self eligibleNow] || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){
+    if(self.finished || self.task || self.attempts>=2 || !self.sourceURL)return;
+    if(![self eligibleNow] || !self.progress || self.presenter.presentedViewController!=self.progress || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive){
         [self finishError:nil];return;
     }
-    self.attempts++;self.lastProgressTime=0;self.lastCapacityCheck=0;
-    NSURLSessionConfiguration *cfg=NSURLSessionConfiguration.ephemeralSessionConfiguration;
-    cfg.HTTPCookieStorage=nil;cfg.HTTPShouldSetCookies=NO;cfg.URLCredentialStorage=nil;cfg.URLCache=nil;
-    cfg.requestCachePolicy=NSURLRequestReloadIgnoringLocalCacheData;cfg.timeoutIntervalForRequest=30;cfg.timeoutIntervalForResource=600;
-    cfg.HTTPAdditionalHeaders=@{};cfg.allowsCellularAccess=YES;
+    self.attempts++;self.failure=nil;self.lastProgressTime=0;self.lastCapacityCheck=0;
+    NSMutableURLRequest *request=AresMediaGETRequest(self.sourceURL);
+    if(!request){[self finishError:Failure(@"Источник аудио изменился.")];return;}
+    NSURLSessionConfiguration *cfg=AresMediaSessionConfiguration(600);
     self.network=[NSURLSession sessionWithConfiguration:cfg delegate:self delegateQueue:NSOperationQueue.mainQueue];
-    NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:self.sourceURL];request.HTTPMethod=@"GET";request.HTTPShouldHandleCookies=NO;
-    [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
     self.task=[self.network downloadTaskWithRequest:request];
     [self.task resume];
 }

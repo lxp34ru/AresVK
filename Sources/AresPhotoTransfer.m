@@ -5,6 +5,7 @@
 #import "AresProfilePolicy.h"
 #import "AresRuntime.h"
 #import "AresMediaOperationLease.h"
+#import "AresMediaTransport.h"
 #import <Photos/Photos.h>
 @interface AresPhotoTransfer:NSObject<NSURLSessionDownloadDelegate>
 @property(nonatomic,weak) UIViewController *presenter;
@@ -83,12 +84,10 @@ static AresPhotoTransfer *active;
     self.attemptsForCurrent++;
     self.source=self.sources[self.nextIndex];self.failure=nil;self.file=nil;self.mime=nil;self.lastProgress=0;self.lastCapacityCheck=0;
     self.progress.message=[NSString stringWithFormat:@"Загрузка фото %lu из %lu…",(unsigned long)self.nextIndex+1,(unsigned long)self.sources.count];
-    NSURLSessionConfiguration *cfg=NSURLSessionConfiguration.ephemeralSessionConfiguration;
-    cfg.HTTPCookieStorage=nil;cfg.HTTPShouldSetCookies=NO;cfg.URLCredentialStorage=nil;cfg.URLCache=nil;
-    cfg.requestCachePolicy=NSURLRequestReloadIgnoringLocalCacheData;cfg.timeoutIntervalForRequest=30;cfg.timeoutIntervalForResource=120;
+    NSMutableURLRequest *request=AresMediaGETRequest(self.source);
+    if(!request){[self finish:@"Источник фото изменился."];return;}
+    NSURLSessionConfiguration *cfg=AresMediaSessionConfiguration(120);
     self.session=[NSURLSession sessionWithConfiguration:cfg delegate:self delegateQueue:NSOperationQueue.mainQueue];
-    NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:self.source];request.HTTPMethod=@"GET";request.HTTPShouldHandleCookies=NO;
-    [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
     self.task=[self.session downloadTaskWithRequest:request];
     [self.task resume];
 }

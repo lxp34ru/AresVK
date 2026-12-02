@@ -56,7 +56,8 @@ void AresPresentAuthorizedAudioExport(UIViewController *presenter,NSURL *fileURL
             UIViewController *p=session.presenter;
             if(!staged){[session finish:NO error:error?:ExportError(@"Не удалось подготовить аудиофайл.")];return;}
             if(!AresVerifiedHost() || !p.viewIfLoaded.window || p.presentedViewController || p.isBeingDismissed ||
-               UIApplication.sharedApplication.applicationState!=UIApplicationStateActive || !session.eligible || !session.eligible()){
+               UIApplication.sharedApplication.applicationState!=UIApplicationStateActive || p.viewIfLoaded.window.windowScene.activationState!=UISceneActivationStateForegroundActive ||
+               !session.eligible || !session.eligible()){
                 [session finish:NO error:ExportError(@"Экран изменился. Повторите сохранение.")];return;
             }
             UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc] initForExportingURLs:@[staged.fileURL] asCopy:YES];
