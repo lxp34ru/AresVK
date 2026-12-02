@@ -126,9 +126,10 @@
     for(NSString *key in [self.buttons.allKeys copy])if([key hasPrefix:@"row."])[self.buttons removeObjectForKey:key];
     self.status.text=@"";self.copiedText=nil;
     NSSet *enabled=self.preferences.visualFeatures;
+    for(NSString *key in self.switches)[self.switches[key] setOn:[enabled containsObject:key] animated:NO];
     __weak AresTestHostController *weak=self;
     if([self.screen isEqual:@"feed"]){
-        self.visiblePosts=AresProjectFeedPage(self.posts,AresFixturePost.class,self.feedMask,^uint32_t(AresFixturePost *p){return AresFeedClassMask(p.nativeType.UTF8String);});
+        self.visiblePosts=AresProjectFeedPage(self.posts,AresFixturePost.class,self.feedMask,^uint32_t(id item){AresFixturePost *p=item;return AresFeedClassMask(p.nativeType.UTF8String);});
         for(AresFixturePost *p in self.visiblePosts){
             UITextView *text=[UITextView new];text.editable=NO;text.scrollEnabled=NO;text.text=p.title;
             text.accessibilityIdentifier=[@"post." stringByAppendingString:p.identifier];[self.content addArrangedSubview:text];
@@ -210,7 +211,7 @@ NSDictionary *RunExtendedTestHost(UIViewController *parent,NSString *launchID){
     assert([PostIDs(host.posts) isEqual:original]);
     // Source identity and all-hidden/mixed pages are preserved by production projection.
     NSArray *allHidden=@[host.posts[1],host.posts[2]];
-    uint32_t (^classify)(id)=^uint32_t(AresFixturePost *p){return AresFeedClassMask(p.nativeType.UTF8String);};
+    uint32_t (^classify)(id)=^uint32_t(id item){AresFixturePost *p=item;return AresFeedClassMask(p.nativeType.UTF8String);};
     assert(AresProjectFeedPage(allHidden,AresFixturePost.class,host.feedMask,classify)==allHidden);
     NSArray *mixed=@[host.posts[1],[AresFixtureForeignPost new]];
     assert(AresProjectFeedPage(mixed,AresFixturePost.class,host.feedMask,classify)==mixed);

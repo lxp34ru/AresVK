@@ -49,10 +49,10 @@ cp Tests/Simulator/Info.plist "$APP/Info.plist"
 sh build-library.sh iphonesimulator "$ARCH-apple-ios17.6-simulator" "$APP/Frameworks/AresVK.dylib"
 xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios17.6-simulator" -isysroot "$SDK" \
     -fobjc-arc -Wall -Wextra -Wno-unused-parameter -ISources \
-    -framework Foundation -framework UIKit -framework CoreGraphics -framework ImageIO \
+    -framework Foundation -framework UIKit -framework CoreGraphics -framework ImageIO -framework Photos \
     "$APP/Frameworks/AresVK.dylib" -Wl,-rpath,@executable_path/Frameworks \
     Tests/test_runtime_policy.m Tests/test_photo_policy.m Tests/test_audio_export.m Tests/test_video_policy.m Tests/test_media_lease.m \
-    Tests/Simulator/Accountless.m Tests/Simulator/TestHost.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
+    Tests/Simulator/Accountless.m Tests/Simulator/TestHost.m Tests/Simulator/PhotosFixture.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
 xcrun otool -L "$APP/AresVKFixture"
 codesign --force --sign - "$APP/Frameworks/AresVK.dylib"
 codesign --force --sign - "$APP"
@@ -78,7 +78,9 @@ run_fixture(){
     cp "$RESULT" "$OUT/result-$1.json"
     xcrun simctl terminate "$DEVICE" org.aresvk.fixture
 }
+xcrun simctl privacy "$DEVICE" grant photos-add org.aresvk.fixture
 run_fixture first
+xcrun simctl privacy "$DEVICE" revoke photos-add org.aresvk.fixture
 run_fixture relaunch
 python3 - "$OUT/result-first.json" "$OUT/result-relaunch.json" <<'PY'
 import json,sys,uuid
@@ -98,6 +100,10 @@ expected_cases={"public UIKit tab projection and selection","invalid layout leav
                 "generated H264 video validation and staging","UIKit paired visibility lease reuse and reparenting","UIKit single visibility lease and owner lifetime","UIKit bar item visibility and changed action","UIKit menu reuse and current-label guard","shared media reservation and stale release"}
 for r,phase,state in zip(reports,("first","relaunch"),("saved","restored_and_reset")):
     assert r["scope"]=="isolated iOS simulator fixture; NOT Hvosty"
+    photos=r["photos_fixture"]
+    assert photos["source_preserved"] is True
+    assert photos["authorization"]==("granted" if phase=="first" else "denied")
+    assert photos["requested"]==photos["saved"]==(2 if phase=="first" else 0)
     a=r["accountless"]
     assert a["phase"]==phase and a["layout_state"]==state
     assert a["account_used"] is False and a["vk_network_used"] is False
