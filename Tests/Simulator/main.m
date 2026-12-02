@@ -306,9 +306,10 @@ void TestMediaOperationLease(void);
 @end
 @implementation AresFixtureSceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options{
+    self.interactive=[NSProcessInfo.processInfo.arguments containsObject:@"--ares-interactive"];
+    if(!self.interactive)AresFixturePhase(@"scene.connect");
     assert([scene isKindOfClass:UIWindowScene.class]);
     self.window=[[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-    self.interactive=[NSProcessInfo.processInfo.arguments containsObject:@"--ares-interactive"];
     UIViewController *root=self.interactive?AresMakeInteractiveTestHost():[UIViewController new];root.title=self.interactive?@"AresVK Test Host":@"AresVK isolated test";
     root.view.backgroundColor=UIColor.systemBackgroundColor;
     self.window.rootViewController=[[UINavigationController alloc] initWithRootViewController:root];
@@ -355,4 +356,10 @@ void TestMediaOperationLease(void);
     configuration.delegateClass=AresFixtureSceneDelegate.class;return configuration;
 }
 @end
-int main(int argc,char **argv){@autoreleasepool{return UIApplicationMain(argc,argv,nil,NSStringFromClass(AresFixtureAppDelegate.class));}}
+int main(int argc,char **argv){
+    @autoreleasepool{
+        if(![NSProcessInfo.processInfo.arguments containsObject:@"--ares-interactive"])
+            AresFixturePhase(@"process.main");
+        return UIApplicationMain(argc,argv,nil,NSStringFromClass(AresFixtureAppDelegate.class));
+    }
+}

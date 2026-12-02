@@ -23,7 +23,7 @@ Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executa
 - Experimental DisableTracking: opt-out of exact post-text selection/copy analytics only. No global request interception or account/security changes. Session-only, all other tracking routes remain unverified.
 - Local diagnostic screen. No telemetry.
 
-Inventory: 122 preliminary positions (37 planned, 70 partial entries, 10 excluded, 0 restricted, 5 local source). This is not a count of working independent host features. No runtime tests on iPhone yet. Excluded OLED, donations, credits UI, automatic likes. Upstream attribution remains in documentation: OrwellVK 1.2 by dvntm.
+Inventory: 122 entries (36 planned, 70 partially implemented for the target host, 11 excluded, 5 local source). Physical iPhone acceptance remains pending. Exclusions include OLED, donations, credits UI, automatic likes and update notifications. Upstream attribution remains in the technical documentation (OrwellVK 1.2 by dvntm).
 
 ## Validation
 `sh test-core.sh`: portable C tests (ASan/UBSan).

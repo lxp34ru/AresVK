@@ -270,21 +270,28 @@ static NSURL *FixtureExportDirectory(void){
     NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
     return [documents URLByAppendingPathComponent:@"AresVK Export Tests" isDirectory:YES];
 }
-- (void)verifyLocalExport{
-    if(!self.interactive)return;
-    if(self.exportPending){self.status.text=@"Export still pending";NSLog(@"ARES_FILES_VERIFY pending export");return;}
-    NSURL *url=[FixtureExportDirectory() URLByAppendingPathComponent:@"AresVK fixture.wav"];
+static NSURL *FixtureExportFile(void){
+    return [FixtureExportDirectory() URLByAppendingPathComponent:@"AresVK fixture.wav"];
+}
+static BOOL FixtureWaveMatches(NSURL *url){
     NSNumber *size=nil,*regular=nil,*link=nil;
     NSData *original=AresFixtureWave();
-    BOOL verified=[url getResourceValue:&size forKey:NSURLFileSizeKey error:nil] &&
+    return [url getResourceValue:&size forKey:NSURLFileSizeKey error:nil] &&
         size.unsignedLongLongValue==original.length &&
         [url getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil] && regular.boolValue &&
         [url getResourceValue:&link forKey:NSURLIsSymbolicLinkKey error:nil] && !link.boolValue &&
         [[NSData dataWithContentsOfURL:url] isEqual:original];
-    NSArray *names=[NSFileManager.defaultManager contentsOfDirectoryAtPath:FixtureExportDirectory().path error:nil]?:@[];
-    NSLog(@"ARES_FILES_VERIFY pending=%d expected=%@ names=%@ size=%@ bytes_match=%d",
-        self.exportPending,url.lastPathComponent,names,size,verified);
-    self.status.text=verified?@"Saved WAV bytes verified":@"Saved WAV not verified";
+}
+- (void)verifyLocalExport{
+    if(!self.interactive)return;
+    if(self.exportPending){self.status.text=@"Export still pending";NSLog(@"ARES_FILES_VERIFY pending export");return;}
+    NSURL *url=FixtureExportFile();
+    BOOL verified=FixtureWaveMatches(url);
+    NSArray *names=[NSFileManager.defaultManager contentsOfDirectoryAtPath:FixtureExportDirectory().path error:nil];
+    NSLog(@"ARES_FILES_VERIFY expected=%@ names=%@ bytes_match=%d",url.lastPathComponent,names,verified);
+    if(verified)self.status.text=@"Saved WAV bytes verified";
+    else if(names && names.count==0)self.status.text=@"No saved WAV";
+    else self.status.text=@"Saved WAV not verified";
 }
 - (void)beginFixtureExport{
     if(!self.interactive || self.exportPending || self.presentedViewController || !self.view.window)return;
@@ -314,8 +321,16 @@ static NSURL *FixtureExportDirectory(void){
 - (void)finishFixtureExport:(NSString *)status{
     if(!self.exportPending)return;
     self.exportPending=NO;self.interactivePicker=nil;
+    NSFileManager *fm=NSFileManager.defaultManager;
+    NSURL *root=self.interactiveRoot;
+    if(self.interactiveStage && !FixtureWaveMatches([root URLByAppendingPathComponent:@"source.wav"]))
+        status=@"Original WAV changed";
     [self.interactiveStage discard];self.interactiveStage=nil;
-    if(self.interactiveRoot)[NSFileManager.defaultManager removeItemAtURL:self.interactiveRoot error:nil];self.interactiveRoot=nil;
+    if(root){
+        [fm removeItemAtURL:root error:nil];
+        if([fm fileExistsAtPath:root.path])status=@"Staging cleanup failed";
+    }
+    self.interactiveRoot=nil;
     [self.interactiveLease releaseReservation];self.interactiveLease=nil;
     self.status.text=status;NSLog(@"ARES_FILES_FINISH %@",status);
 }
@@ -329,19 +344,19 @@ static NSURL *FixtureExportDirectory(void){
     // Keep staging alive for the final document callback; stale callbacks
     // cannot affect a subsequent export because the exact picker is checked.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        if(picker==self.interactivePicker && self.exportPending)[self finishFixtureExport:@"Export cancelled"];
+        if(picker==self.interactivePicker && self.exportPending)[self finishFixtureExport:@"Export dismissed"];
     });
 }
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls{
     if(controller!=self.interactivePicker)return;
-    // A user-selected destination is not proof of byte-for-byte export.
     BOOL verified=NO;
     if(urls.count==1 && urls.firstObject.isFileURL){
         NSURL *url=urls.firstObject;BOOL scoped=[url startAccessingSecurityScopedResource];
-        NSLog(@"ARES_FILES_PICKED name=%@ parent=%@",url.lastPathComponent,url.URLByDeletingLastPathComponent.lastPathComponent);
-        NSNumber *size=nil;
-        if([url getResourceValue:&size forKey:NSURLFileSizeKey error:nil] && size.unsignedLongLongValue==AresFixtureWave().length)
-            verified=[[NSData dataWithContentsOfURL:url] isEqual:AresFixtureWave()];
+        NSURL *expected=FixtureExportFile();
+        BOOL correctPath=[url.URLByResolvingSymlinksInPath.path isEqual:expected.URLByResolvingSymlinksInPath.path];
+        verified=correctPath && FixtureWaveMatches(expected);
+        NSLog(@"ARES_FILES_PICKED name=%@ parent=%@ exact=%d bytes_match=%d",
+              url.lastPathComponent,url.URLByDeletingLastPathComponent.lastPathComponent,correctPath,verified);
         if(scoped)[url stopAccessingSecurityScopedResource];
     }
     [self finishFixtureExport:verified?@"Export verified":@"Export destination unverified"];

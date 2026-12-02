@@ -16,6 +16,8 @@ on:
       - 'Docs/feature_inventory.json'
       - 'Docs/feature_inventory.csv'
       - '.github/workflows/ios-build.yml'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -35,6 +37,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Official Apple toolchain
         run: |
           xcodebuild -version
@@ -42,13 +45,20 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           xcrun --sdk iphoneos clang --version
       - name: Core tests
-        run: sh test-core.sh
+        run: |
+          set -o pipefail
+          mkdir -p build/validation
+          sh test-core.sh 2>&1 | tee build/validation/core-tests.log
       - name: Local feature tests
-        run: sh test-local.sh
+        run: |
+          set -o pipefail
+          sh test-local.sh 2>&1 | tee build/validation/local-tests.log
       - name: Inventory consistency
         run: python3 Tests/test_inventory.py
       - name: Full-app package platform preflight unit tests
-        run: python3 Tests/test_ipa_preflight.py
+        run: |
+          set -o pipefail
+          python3 Tests/test_ipa_preflight.py 2>&1 | tee build/validation/ipa-preflight-tests.log
       - name: Test Host Xcode project structural preflight
         run: |
           python3 Tests/test_ui_project.py
@@ -60,7 +70,11 @@ jobs:
           xcrun lipo -verify_arch arm64 build/AresVK.dylib
           file build/AresVK.dylib
           xcrun otool -hv build/AresVK.dylib
-          xcrun otool -L build/AresVK.dylib
+          xcrun nm -gjU build/AresVK.dylib > build/exported-symbols.txt
+          if grep -Eq 'AresFixture|RunFixture|RunExtendedTestHost|RunAccountlessFixture' build/exported-symbols.txt; then
+            echo 'Unexpected Test Host symbol in the device library' >&2
+            exit 1
+          fi
           (
             cd build
             shasum -a 256 AresVK.dylib > SHA256SUMS
@@ -70,8 +84,19 @@ jobs:
             xcodebuild -version
             xcrun --sdk iphoneos --show-sdk-version
             xcrun --sdk iphoneos clang --version
+            xcrun vtool -show-build build/AresVK.dylib
             xcrun otool -L build/AresVK.dylib
           } > build/build-info.txt
+      - name: Upload compiled ARM64 library
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AresVK-Core-0.4-arm64
+          path: |
+            build/AresVK.dylib
+            build/SHA256SUMS
+            build/build-info.txt
+            build/exported-symbols.txt
+          if-no-files-found: error
       - name: Isolated iOS Simulator regressions
         id: regression
         timeout-minutes: 16
@@ -108,13 +133,12 @@ jobs:
           path: build/ui-test-results/
           if-no-files-found: warn
           retention-days: 7
-      - name: Upload prototype library
+      - name: Upload unit test evidence
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: AresVK-Core-0.4-arm64
-          path: |
-            build/AresVK.dylib
-            build/SHA256SUMS
-            build/build-info.txt
-          if-no-files-found: error
+          name: AresVK-unit-test-evidence
+          path: build/validation/
+          if-no-files-found: warn
+          retention-days: 7
           retention-days: 7

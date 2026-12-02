@@ -126,55 +126,73 @@ final class HostUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format:"label == %@", "Benchmark recorded: 60 cycles"), object: metrics)], timeout:20), .completed)
     }
 
-    private func folderTitle(_ name: String, _ app: XCUIApplication) -> Bool {
-        app.navigationBars[name].exists || app.navigationBars.staticTexts[name].exists
+    private let exportFolder = "AresVK Export Tests"
+
+    private func openFiles(_ app: XCUIApplication) -> XCUIElement {
+        tap("row.export", app)
+        let save = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                                                    "DOCPicker.actionButton", "Save")).firstMatch
+        let opened = save.waitForExistence(timeout: 25)
+        if !opened { evidence(app, "files-open") }
+        XCTAssertTrue(opened, "Native Files Save button not found")
+        return save
     }
 
-    private func tapLocation(_ name: String, _ app: XCUIApplication) -> Bool {
-        let candidates = [app.cells[name], app.cells.containing(.staticText, identifier: name).firstMatch,
-                          app.buttons[name], app.staticTexts[name]]
-        for element in candidates {
-            if element.exists && element.isHittable { element.tap(); return true }
+    private func atExportFolder(_ app: XCUIApplication) -> Bool {
+        let browserID = "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: \(exportFolder)"
+        let bar = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].firstMatch
+        if bar.exists {
+            return app.otherElements[browserID].firstMatch.exists || bar.buttons["\(exportFolder), Actions Menu"].exists
         }
-        return false
+        return app.navigationBars[exportFolder].exists || app.navigationBars.staticTexts[exportFolder].exists
+    }
+
+    private func tapFolder(_ name: String, in app: XCUIApplication) -> Bool {
+        let cell = app.cells.matching(NSPredicate(format: "identifier == %@ OR identifier BEGINSWITH %@ OR label == %@ OR label BEGINSWITH %@",
+                                                  name, name + ", ", name, name + ", ")).firstMatch
+        let folder = cell.exists ? cell : app.cells.containing(.staticText, identifier: name).firstMatch
+        guard folder.exists, folder.isHittable else { return false }
+        let icon = folder.images.firstMatch
+        if icon.exists && !icon.frame.isEmpty {
+            icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        } else {
+            folder.tap()
+        }
+        return true
     }
 
     private func selectLocalExportFolder(_ app: XCUIApplication) {
-        let folder = "AresVK Export Tests"
-        if folderTitle(folder, app) { return }
-        // directoryURL is a hint, not proof of the active provider. Explicitly
-        // locate the fixture folder using only exact system accessibility labels.
         for _ in 0..<4 {
-            if folderTitle(folder, app) { return }
-            if tapLocation(folder, app) { break }
-            if tapLocation("AresVK Test Host", app) || tapLocation("AresVKFixture", app) { continue }
-            if tapLocation("On My iPhone", app) { continue }
-            if tapLocation("Browse", app) || tapLocation("Locations", app) { continue }
+            if atExportFolder(app) { return }
+            if tapFolder(exportFolder, in: app) { break }
+            if tapFolder("AresVK Test Host", in: app) || tapFolder("On My iPhone", in: app) { continue }
+            let location = app.buttons.matching(NSPredicate(format: "identifier != %@ AND (label == %@ OR label == %@ OR label == %@)",
+                                                            "BackButton", "On My iPhone", "Browse", "Locations")).firstMatch
+            if location.exists && location.isHittable { location.tap(); continue }
             break
         }
-        if !folderTitle(folder, app) { evidence(app, "files-destination") }
-        XCTAssertTrue(folderTitle(folder, app), "The dedicated local fixture directory was not selected")
+        let selected = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.atExportFolder(app)
+        }, object: app)], timeout: 10)
+        if selected != .completed { evidence(app, "files-destination") }
+        XCTAssertEqual(selected, .completed, "The dedicated local fixture directory was not selected")
+    }
+
+    private func waitForFilesToClose(_ save: XCUIElement) {
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: save)],
+                                      timeout: 15), .completed, "Files remained open")
     }
 
     func testActualFilesSaveAndBytes() throws {
         let app = host(reset: true)
         tap("nav.music", app)
-        tap("row.export", app)
-        let save = app.buttons.matching(NSPredicate(format:"label == %@ OR identifier == %@", "Save", "Save")).firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: 25), "Native Files Save button not found")
+        let save = openFiles(app)
         selectLocalExportFolder(app)
         evidence(app, "files-selected-destination")
         XCTAssertTrue(save.isEnabled)
         save.tap()
-        let cancel = app.buttons.matching(NSPredicate(format:"label == %@ OR identifier == %@", "Cancel", "Cancel")).firstMatch
-        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:cancel)],timeout:25), .completed)
-        // The document callback must finish before asking for the actual
-        // destination bytes. The local-file verification remains mandatory.
-        let exportStatus = app.staticTexts["host.status"]
-        let finished = NSPredicate(format:"label == %@ OR label == %@", "Export verified", "Export destination unverified")
-        let finishedResult = XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:finished,object:exportStatus)],timeout:15)
-        if finishedResult != .completed { evidence(app, "files-delegate") }
-        XCTAssertEqual(finishedResult, .completed)
+        waitForFilesToClose(save)
+        status("Export verified", app)
         tap("row.verify_export", app)
         status("Saved WAV bytes verified", app)
         app.terminate()
@@ -197,15 +215,24 @@ final class HostUITests: XCTestCase {
         tap("nav.music", app)
         tap("row.a1", app); status("Разрешённый тестовый материал", app)
         tap("row.a2", app); status("Нет права экспорта", app)
-        tap("row.export", app)
-        let cancel = app.buttons.matching(NSPredicate(format:"label == %@ OR identifier == %@", "Cancel", "Cancel")).firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout:25), "Native Files Cancel button not found")
-        cancel.tap()
-        status("Export cancelled", app)
         // Reopening proves the previous operation released the shared reservation.
-        tap("row.export", app)
-        XCTAssertTrue(cancel.waitForExistence(timeout:25))
-        cancel.tap()
-        status("Export cancelled", app)
+        for _ in 0..<2 {
+            let save = openFiles(app)
+            let cancel = app.buttons["Cancel"].firstMatch
+            if cancel.exists && cancel.isHittable {
+                cancel.tap()
+            } else {
+                // iOS 27.2 can expose the close control in the host as an AX proxy.
+                let proxy = app.otherElements.matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
+                let actionable = proxy.exists && !proxy.frame.isEmpty && app.frame.contains(proxy.frame)
+                if !actionable { evidence(app, "files-cancel") }
+                XCTAssertTrue(actionable, "Native Files Cancel control not found")
+                proxy.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
+            waitForFilesToClose(save)
+            status("Export cancelled", app)
+        }
+        tap("row.verify_export", app)
+        status("No saved WAV", app)
     }
 }

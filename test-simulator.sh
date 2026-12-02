@@ -75,35 +75,51 @@ if [ "$MODE" = "--ui-only" ]; then
 fi
 run_fixture(){
     PHASE="$DATA/Documents/ares-test-phase.txt"
-    CONSOLE="$OUT/console-$1.log"
+    CONSOLE="$REPORTS/console-$1.log"
+    STDOUT="$REPORTS/stdout-$1.log"
+    LAUNCH_LOG="$REPORTS/launch-$1.log"
     rm -f "$RESULT" "$PHASE"
-    # Attach console so assertion failures are visible in CI.
-    xcrun simctl launch --console "$DEVICE" org.aresvk.fixture "--ares-fixture-phase=$1" >"$CONSOLE" 2>&1 &
+    : > "$CONSOLE"
+    : > "$STDOUT"
+    # Keep launch acknowledgement separate from the app's output and lifetime.
+    xcrun simctl launch --stdout="$STDOUT" --stderr="$CONSOLE" "$DEVICE" org.aresvk.fixture \
+        "--ares-fixture-phase=$1" >"$LAUNCH_LOG" 2>&1 &
     LAUNCH=$!
     i=0
-    while [ ! -f "$RESULT" ] && [ "$i" -lt 120 ]; do
-        if ! kill -0 "$LAUNCH" 2>/dev/null; then break; fi
+    launch_status=pending
+    while [ "$i" -lt 120 ]; do
+        if [ -n "$LAUNCH" ] && ! kill -0 "$LAUNCH" 2>/dev/null; then
+            launch_status=0
+            wait "$LAUNCH" || launch_status=$?
+            LAUNCH=""
+            if [ "$launch_status" != 0 ]; then break; fi
+        fi
+        if [ "$launch_status" = 0 ] && [ -f "$RESULT" ]; then break; fi
         sleep 1
         i=$((i+1))
     done
-    if [ ! -f "$RESULT" ]; then
-        echo "FAIL: isolated test did not produce its result ($1)"
-        if [ -f "$PHASE" ]; then
-            printf 'Last fixture phase: '; cat "$PHASE"; echo
-            cp "$PHASE" "$REPORTS/phase-$1.txt"
+    if [ -f "$PHASE" ]; then cp "$PHASE" "$REPORTS/phase-$1.txt"; fi
+    if [ "$launch_status" != 0 ] || [ ! -f "$RESULT" ]; then
+        echo "FAIL: isolated test did not produce its result ($1, simctl launch: $launch_status)"
+        if [ -n "$LAUNCH" ]; then
+            kill "$LAUNCH" 2>/dev/null || true
+            wait "$LAUNCH" || true
+            LAUNCH=""
         fi
-        cp "$CONSOLE" "$REPORTS/console-$1.log" || true
+        cat "$LAUNCH_LOG" || true
+        if [ -f "$PHASE" ]; then printf 'Last fixture phase: '; cat "$PHASE"; echo; fi
         cat "$CONSOLE" || true
-        xcrun simctl spawn "$DEVICE" log show --last 3m --predicate 'process == "AresVKFixture"' --style compact >"$REPORTS/unified-$1.log" 2>&1 || true
+        xcrun simctl io "$DEVICE" screenshot "$REPORTS/simulator-$1.png" || true
+        xcrun simctl spawn "$DEVICE" log show --last 3m \
+            --predicate 'process == "AresVKFixture" OR eventMessage CONTAINS "org.aresvk.fixture"' \
+            --style compact >"$REPORTS/unified-$1.log" 2>&1 || true
         tail -n 160 "$REPORTS/unified-$1.log" || true
         exit 1
     fi
     cp "$RESULT" "$OUT/result-$1.json"
+    cp "$RESULT" "$REPORTS/result-$1.json"
     xcrun simctl terminate "$DEVICE" org.aresvk.fixture
-    wait "$LAUNCH" || true
-    LAUNCH=""
-    cp "$OUT/result-$1.json" "$CONSOLE" "$REPORTS/"
-    if [ -f "$PHASE" ]; then cp "$PHASE" "$REPORTS/phase-$1.txt"; fi
+    cat "$LAUNCH_LOG"
     cat "$CONSOLE"
 }
 xcrun simctl privacy "$DEVICE" grant photos-add org.aresvk.fixture
