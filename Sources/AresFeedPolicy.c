@@ -16,3 +16,9 @@ bool AresFeedCanFilter(size_t originalCount,size_t removedCount,bool allWrappers
 bool AresCreatorHeaderMatches(const char *title){
     return title && (!strcmp(title,"Авторы для вас") || !strcmp(title,"Creators for You"));
 }
+
+bool AresFeedSnapshotValid(uint32_t initialMask,uint32_t currentMask,uint64_t initialGeneration,uint64_t currentGeneration,bool ownershipIntact){
+    const uint32_t known=ARES_FEED_FRIENDS|ARES_FEED_MINIAPPS|ARES_FEED_CLIPS|ARES_FEED_VIDEOS|ARES_FEED_ADS;
+    return ownershipIntact && initialMask && !(initialMask&~known) && initialMask==currentMask &&
+           initialGeneration==currentGeneration && !(initialGeneration&1u);
+}

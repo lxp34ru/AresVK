@@ -9,17 +9,21 @@
 static NSString *const MainFeed=@"pX6gnW2tvtePnkPLoS1JaSB02PXdFI1l";
 static NSString *const Item=@"FeedItem";
 static NSString *const Legacy=@"VKFeedLegacyBlock";
-typedef struct { __unsafe_unretained NSString *cls,*selector,*abi; uint32_t mask; IMP hook; } Route;
+typedef struct { __unsafe_unretained NSString *cls,*selector,*abi; uint32_t mask; IMP hook; Method installedMethod; } Route;
 static Route routes[]={
-    {@"GAwXjI7NTU0JkDNUZhVbsxODxKHnonZ2",@"feedItemsWithData:startIndex:context:",@"@40@0:8@16q24@32",0,NULL},
-    {@"q1bDrEOwlV2ELWoa75dZD2wu3E1TA1IT",@"feedItemsWithData:startIndex:context:",@"@40@0:8@16q24@32",0,NULL},
-    {@"_TtC8JPQuartz31FeedRecommendedUsersBlockParser",@"itemFor:",@"@24@0:8@16",ARES_FEED_FRIENDS,NULL},
-    {@"_TtC14VZMistralFrost34FeedRecommendedMiniAppsBlockParser",@"itemFor:",@"@24@0:8@16",ARES_FEED_MINIAPPS,NULL},
-    {@"_TtC14VZMistralFrost34FeedRecommendedMiniAppsBlockParser",@"initWithIsGames:session:",@"@28@0:8B16@20",ARES_FEED_MINIAPPS,NULL}
+    {@"GAwXjI7NTU0JkDNUZhVbsxODxKHnonZ2",@"feedItemsWithData:startIndex:context:",@"@40@0:8@16q24@32",0,NULL,NULL},
+    {@"q1bDrEOwlV2ELWoa75dZD2wu3E1TA1IT",@"feedItemsWithData:startIndex:context:",@"@40@0:8@16q24@32",0,NULL,NULL},
+    {@"_TtC8JPQuartz31FeedRecommendedUsersBlockParser",@"itemFor:",@"@24@0:8@16",ARES_FEED_FRIENDS,NULL,NULL},
+    {@"_TtC14VZMistralFrost34FeedRecommendedMiniAppsBlockParser",@"itemFor:",@"@24@0:8@16",ARES_FEED_MINIAPPS,NULL,NULL},
+    {@"_TtC14VZMistralFrost34FeedRecommendedMiniAppsBlockParser",@"initWithIsGames:session:",@"@28@0:8B16@20",ARES_FEED_MINIAPPS,NULL,NULL}
 };
 static const NSUInteger count=sizeof(routes)/sizeof(routes[0]);
 static atomic_uint enabled;
-static BOOL quarantined;
+static atomic_bool quarantined;
+static atomic_uint_fast64_t generation;
+// All writes occur on the main queue; odd generation marks a policy update.
+static void BeginUpdate(void){atomic_fetch_add(&generation,1);}
+static void EndUpdate(void){atomic_fetch_add(&generation,1);}
 static Method feedMethod,contentMethod;
 static IMP feedGetter,contentGetter;
 static Class itemClass,legacyClass,mainClass;
@@ -56,7 +60,7 @@ static AresStatus Check(Route *r,Method *out){
 static AresStatus Status(uint32_t mask){
     if(!mask)return ARES_UNIMPLEMENTED;
     if(!NSThread.isMainThread)return ARES_INIT_FAILED;
-    if(quarantined)return ARES_QUARANTINED;
+    if(atomic_load(&quarantined))return ARES_QUARANTINED;
     if(!AresVerifiedHost())return ARES_HOST_CHANGED;
     for(NSUInteger i=0;i<count;i++)if(!routes[i].mask || routes[i].mask==mask){
         AresStatus s=Check(&routes[i],NULL);if(s!=ARES_READY)return s;
@@ -73,6 +77,19 @@ static AresStatus Status(uint32_t mask){
 }
 AresStatus AresHostFeedStatus(NSString *key){return [key isEqualToString:@"FeedNoCreators"]?AresCreatorsStatus():Status(Mask(key));}
 BOOL AresHostFeedEnabled(NSString *key){if([key isEqualToString:@"FeedNoCreators"])return AresCreatorsEnabled();uint32_t mask=Mask(key);return mask && (atomic_load(&enabled)&mask) && Status(mask)==ARES_READY;}
+// Background parsers must not use AresOwnMethod (main-queue only).
+// Methods and IMPs are published before enabled becomes nonzero. No route
+// is rewritten after publication; new routes are published before their mask.
+static BOOL OwnershipIntact(uint32_t flags){
+    if(atomic_load(&quarantined) || !feedMethod || !contentMethod || !feedGetter || !contentGetter ||
+       method_getImplementation(feedMethod)!=feedGetter || method_getImplementation(contentMethod)!=contentGetter)return NO;
+    for(NSUInteger i=0;i<count;i++){
+        Route *r=&routes[i];
+        if(r->mask && !(flags&r->mask))continue;
+        if(!r->installedMethod || !r->hook || method_getImplementation(r->installedMethod)!=r->hook)return NO;
+    }
+    return YES;
+}
 static uint32_t KnownType(id obj){
     if(!obj)return 0;
     Class cls=object_getClass(obj);
@@ -98,8 +115,12 @@ static uint32_t ItemMask(id wrapper){
     return mask;
 }
 static id Filter(id model,id result){
+    uint64_t stamp=atomic_load(&generation);
     unsigned flags=atomic_load(&enabled);
-    if(!flags || !model || !mainClass || ![model isKindOfClass:mainClass] || ![result isKindOfClass:NSArray.class])return result;
+    // Keep host parser threading untouched. The published route metadata is
+    // read only for already enabled routes; each installed route is immutable.
+    if(!flags || (stamp&1u) || !model || !mainClass || ![model isKindOfClass:mainClass] || ![result isKindOfClass:NSArray.class])return result;
+    if(!OwnershipIntact(flags))return result;
     NSArray *source=result;
     if(source.count<2 || source.count>2048)return result;
     // Only the native array of exact FeedItem wrappers is eligible.
@@ -109,7 +130,8 @@ static id Filter(id model,id result){
         if(object_getClass(item)!=itemClass)return result;
         if(!(ItemMask(item)&flags))[kept addObject:item];
     }
-    if(!AresFeedCanFilter(source.count,source.count-kept.count,true))return result;
+    if(!AresFeedCanFilter(source.count,source.count-kept.count,true) ||
+       !AresFeedSnapshotValid(flags,atomic_load(&enabled),stamp,atomic_load(&generation),OwnershipIntact(flags)))return result;
     return [source isKindOfClass:NSMutableArray.class]?kept:[kept copy];
 }
 static AresStatus Install(Route *r){
@@ -139,13 +161,13 @@ static AresStatus Install(Route *r){
     }
     if(!hook)return ARES_INIT_FAILED;
     if(!AresInstallIMP(m,original,hook)){if(hook!=(IMP)AresMiniAppsInit)imp_removeBlock(hook);return ARES_QUARANTINED;}
-    r->hook=hook;return ARES_READY;
+    r->hook=hook;r->installedMethod=m;return ARES_READY;
 }
 AresState AresRequestHostFeed(NSString *key,BOOL on){
     if([key isEqualToString:@"FeedNoCreators"])return AresRequestCreators(on);
     uint32_t mask=Mask(key);if(!mask)return AresRequest(ARES_UNIMPLEMENTED,false);
     if(!NSThread.isMainThread)return AresRequest(ARES_INIT_FAILED,false);
-    if(!on){atomic_fetch_and(&enabled,~mask);return AresRequest(Status(mask),false);}
+    if(!on){BeginUpdate();atomic_fetch_and(&enabled,~mask);EndUpdate();return AresRequest(Status(mask),false);}
     AresStatus s=Status(mask);if(s!=ARES_READY)return AresRequest(s,true);
     if(!feedGetter){
         s=AresOwnMethod(Item,@"feed",@"@16@0:8",NSObject.class,&feedMethod);if(s!=ARES_READY)return AresRequest(s,true);
@@ -160,9 +182,10 @@ AresState AresRequestHostFeed(NSString *key,BOOL on){
             if(c && AresVerifiedClassImage(c,Framework,UUID)){typedClasses[i]=c;typedMasks[i]=AresFeedClassMask(class_getName(c));}
         }
     }
+    BeginUpdate();
     for(NSUInteger i=0;i<count;i++)if(!routes[i].mask || routes[i].mask==mask){
-        s=Install(&routes[i]);if(s!=ARES_READY){atomic_store(&enabled,0);quarantined=YES;return AresRequest(s,true);}
+        s=Install(&routes[i]);if(s!=ARES_READY){atomic_store(&enabled,0);atomic_store(&quarantined,true);EndUpdate();return AresRequest(s,true);}
     }
-    atomic_fetch_or(&enabled,mask);return AresRequest(ARES_READY,true);
+    atomic_fetch_or(&enabled,mask);EndUpdate();return AresRequest(ARES_READY,true);
 }
-void AresResetHostFeed(void){atomic_store(&enabled,0);AresRequestCreators(NO);}
+void AresResetHostFeed(void){if(!NSThread.isMainThread)return;BeginUpdate();atomic_store(&enabled,0);EndUpdate();AresRequestCreators(NO);}

@@ -59,6 +59,10 @@ int main(void) {
     for(size_t n=0;n<12;n++)for(size_t removed=0;removed<12;removed++)for(int verified=0;verified<2;verified++)
         assert(AresFeedCanFilter(n,removed,verified)==(verified && n>1 && removed>0 && removed<n));
     assert(!AresFeedCanFilter(2049,1,true));
+    for(uint32_t first=0;first<64;first++)for(uint32_t current=0;current<64;current++)
+        for(uint64_t a=0;a<4;a++)for(uint64_t b=0;b<4;b++)for(unsigned ok=0;ok<2;ok++)
+            assert(AresFeedSnapshotValid(first,current,a,b,ok)==(ok && first>0 && first<32 && first==current && a==b && !(a&1)));
+    puts("PASS: feed snapshot rejects stale settings, incomplete publication and hook conflict");
     puts("PASS: exact feed model classification, ordinary content retained, no empty/unknown pages");
     for(unsigned flags=0;flags<4;flags++){
         bool expected=flags==3;

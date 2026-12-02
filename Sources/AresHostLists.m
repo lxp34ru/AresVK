@@ -206,7 +206,7 @@ static void ApplyMenuCell(UIViewController *vc,UITableView *table,UITableViewCel
 }
 static void ApplyMenu(UIViewController *vc){
     if(!NSThread.isMainThread)return;
-    id table=Get(vc,MenuController,@"tableView",UIViewController.class);
+    UITableView *table=Get(vc,MenuController,@"tableView",UIViewController.class);
     if(!IsMenuTable(vc,table))return;
     [menuControllers addObject:vc];
     if(Status(1)!=ARES_READY || !AnyEnabled(1) || !table.window ||
