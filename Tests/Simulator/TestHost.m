@@ -12,6 +12,8 @@
 #import "AresDirectAudioPolicy.h"
 #import "AresVideoFilePolicy.h"
 #import "AresMediaOperationLease.h"
+#import "AresAudioExport.h"
+#import "AresAudioExportFile.h"
 #include <assert.h>
 
 @interface AresFixturePost:NSObject
@@ -30,7 +32,8 @@
 
 // Own synthetic fixture models and public UIKit only. No private class
 // impersonation, real account, production adapter activation, or host bypass.
-@interface AresTestHostController:UIViewController
+NSData *AresFixtureWave(void);
+@interface AresTestHostController:UIViewController<UIDocumentPickerDelegate,UIAdaptivePresentationControllerDelegate>
 @property(nonatomic,strong) AresPreferences *preferences;
 @property(nonatomic,strong) UIStackView *navigation,*controls,*content;
 @property(nonatomic,strong) UILabel *heading,*status;
@@ -46,6 +49,16 @@
 @property(nonatomic,copy) NSString *screen,*copiedText;
 @property(nonatomic) uint32_t feedMask;
 @property(nonatomic) NSUInteger ordinaryActions,blockedActions;
+@property(nonatomic) BOOL interactive,backgrounded,exportPending;
+@property(nonatomic) NSUInteger backgroundCount,activationCount;
+@property(nonatomic,strong) UILabel *lifecycle;
+@property(nonatomic,strong) AresAudioExportFile *interactiveStage;
+@property(nonatomic,strong) NSURL *interactiveRoot;
+@property(nonatomic,weak) UIDocumentPickerViewController *interactivePicker;
+@property(nonatomic,strong) AresMediaOperationLease *interactiveLease;
+- (void)beginFixtureExport;
+- (void)finishFixtureExport:(NSString *)status;
+- (void)updateLifecycle;
 - (void)show:(NSString *)screen;
 - (void)refresh;
 - (void)releaseVisibility;
@@ -95,13 +108,18 @@
     self.heading=[self label:@"AresVK Test Host — искусственные данные"];
     self.heading.accessibilityIdentifier=@"host.heading";[all addArrangedSubview:self.heading];
     self.navigation=[UIStackView new];self.navigation.axis=UILayoutConstraintAxisVertical;[all addArrangedSubview:self.navigation];
+    if(self.interactive){self.lifecycle=[self label:@""];self.lifecycle.accessibilityIdentifier=@"host.lifecycle";[all addArrangedSubview:self.lifecycle];[self updateLifecycle];}
     self.controls=[UIStackView new];self.controls.axis=UILayoutConstraintAxisVertical;[all addArrangedSubview:self.controls];
     self.content=[UIStackView new];self.content.axis=UILayoutConstraintAxisVertical;self.content.spacing=6;[all addArrangedSubview:self.content];
     self.status=[self label:@""];self.status.accessibilityIdentifier=@"host.status";[all addArrangedSubview:self.status];
     __weak AresTestHostController *weak=self;
-    for(NSArray *item in @[@[@"feed",@"Лента"],@[@"messages",@"Сообщения"],@[@"stories",@"Истории"],
-                           @[@"profiles",@"Профили"],@[@"music",@"Музыка"],@[@"video",@"Видео и клипы"]]){
-        NSString *key=item[0];[self.navigation addArrangedSubview:[self action:[@"nav." stringByAppendingString:key] title:item[1] perform:^{[weak show:key];}]];
+    NSArray *pages=@[@[@"feed",@"Лента"],@[@"messages",@"Сообщения"],@[@"stories",@"Истории"],
+                           @[@"profiles",@"Профили"],@[@"music",@"Музыка"],@[@"video",@"Видео и клипы"]];
+    UIStackView *navRow=nil;
+    for(NSUInteger i=0;i<pages.count;i++){
+        NSArray *item=pages[i];NSString *key=item[0];
+        if(i%3==0){navRow=[UIStackView new];navRow.distribution=UIStackViewDistributionFillEqually;navRow.spacing=4;[self.navigation addArrangedSubview:navRow];}
+        [navRow addArrangedSubview:[self action:[@"nav." stringByAppendingString:key] title:item[1] perform:^{[weak show:key];}]];
     }
     for(NSArray *item in @[@[@"FeedCopy",@"Копирование текста"],@[@"HidePeerBanner",@"Скрыть промобаннер"],@[@"NoCallButton",@"Скрыть аудиозвонок"],@[@"ShowPlatform",@"Показывать доступный статус"]]){
         NSString *key=item[0];UISwitch *toggle=[UISwitch new];toggle.accessibilityIdentifier=[@"setting." stringByAppendingString:key];
@@ -114,7 +132,15 @@
         UIStackView *row=[[UIStackView alloc] initWithArrangedSubviews:@[[self label:item[1]],toggle]];row.alignment=UIStackViewAlignmentCenter;
         [self.controls addArrangedSubview:row];
     }
+    if(self.interactive){
+        [self.controls addArrangedSubview:[self action:@"host.reset" title:@"Сброс тестовых настроек" perform:^{
+            AresTestHostController *host=weak;if(!host)return;[host.preferences reset];host.feedMask=0;[host refresh];
+        }]];
+    }
     [self show:@"feed"];
+}
+- (void)updateLifecycle{
+    self.lifecycle.text=[NSString stringWithFormat:@"active=%lu background=%lu",(unsigned long)self.activationCount,(unsigned long)self.backgroundCount];
 }
 - (void)releaseVisibility{
     for(AresHiddenViewLease *lease in self.viewLeases)[lease restore];
@@ -126,6 +152,7 @@
     for(UIView *v in self.content.arrangedSubviews){[self.content removeArrangedSubview:v];[v removeFromSuperview];}
     for(NSString *key in [self.buttons.allKeys copy])if([key hasPrefix:@"row."])[self.buttons removeObjectForKey:key];
     self.status.text=@"";self.copiedText=nil;
+    self.heading.text=[@"AresVK Test Host — " stringByAppendingString:self.screen?:@"feed"];
     NSSet *enabled=self.preferences.visualFeatures;
     for(NSString *key in self.switches)[self.switches[key] setOn:[enabled containsObject:key] animated:NO];
     __weak AresTestHostController *weak=self;
@@ -144,7 +171,8 @@
         }
     }else if([self.screen isEqual:@"messages"]){
         for(NSDictionary *m in self.messages)[self.content addArrangedSubview:[self label:m[@"text"]]];
-        self.promo=[self label:@"Предложение включить push"];self.warning=[self label:@"Важное предупреждение"];
+        self.promo=[self label:@"Предложение включить push"];self.promo.accessibilityIdentifier=@"messages.promo";
+        self.warning=[self label:@"Важное предупреждение"];self.warning.accessibilityIdentifier=@"messages.warning";
         [self.content addArrangedSubview:self.promo];[self.content addArrangedSubview:self.warning];
         if([enabled containsObject:@"HidePeerBanner"]){
             AresHiddenViewLease *l=[AresHiddenViewLease acquireForOwner:self.content view:self.promo];if(l)[self.viewLeases addObject:l];
@@ -154,6 +182,7 @@
         self.videoCall=[[UIBarButtonItem alloc] initWithTitle:@"Видео" style:UIBarButtonItemStylePlain target:self action:@selector(description)];
         self.chatNavigation.rightBarButtonItems=@[self.audioCall,self.videoCall];
         if([enabled containsObject:@"NoCallButton"])self.callLease=[AresBarItemLease acquireForOwner:self.chatNavigation item:self.audioCall kind:0];
+        if(self.interactive){UILabel *calls=[self label:self.audioCall.hidden?@"audio hidden; video visible":@"audio visible; video visible"];calls.accessibilityIdentifier=@"messages.calls";[self.content addArrangedSubview:calls];}
     }else if([self.screen isEqual:@"stories"]){
         for(NSDictionary *story in self.stories){
             [self.content addArrangedSubview:[self label:story[@"title"]]];
@@ -175,6 +204,7 @@
         }
     }else if([self.screen isEqual:@"music"] || [self.screen isEqual:@"video"]){
         BOOL music=[self.screen isEqual:@"music"];
+        if(music && self.interactive)[self.content addArrangedSubview:[self action:@"row.export" title:@"Экспорт тестового WAV" perform:^{[weak beginFixtureExport];}]];
         for(NSDictionary *media in music?self.tracks:self.videos){
             [self.content addArrangedSubview:[self label:media[@"title"]]];
             [self.content addArrangedSubview:[self action:[@"row." stringByAppendingString:media[@"id"]] title:@"Проверить экспорт" perform:^{
@@ -189,7 +219,77 @@
     }
     [self.view setNeedsLayout];[self.view layoutIfNeeded];
 }
+- (void)beginFixtureExport{
+    if(!self.interactive || self.exportPending || self.presentedViewController || !self.view.window)return;
+    AresMediaOperationLease *lease=[AresMediaOperationLease acquire];if(!lease)return;
+    self.interactiveLease=lease;self.exportPending=YES;self.status.text=@"Preparing WAV";
+    NSURL *root=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];
+    self.interactiveRoot=root;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+        NSFileManager *fm=NSFileManager.defaultManager;
+        NSURL *source=[root URLByAppendingPathComponent:@"source.wav"];
+        BOOL ok=[fm createDirectoryAtURL:root withIntermediateDirectories:NO attributes:@{NSFilePosixPermissions:@0700} error:nil] &&
+            [AresFixtureWave() writeToURL:source atomically:YES];
+        AresAudioExportFile *staged=ok?[AresAudioExportFile stageAudioAtURL:source trackName:@"AresVK fixture" temporaryRoot:root error:nil]:nil;
+        dispatch_async(dispatch_get_main_queue(),^{
+            self.interactiveStage=staged;
+            if(!staged || self.backgrounded || self.presentedViewController || !self.view.window ||
+               ![self.screen isEqual:@"music"]){[self finishFixtureExport:@"Export unavailable"];return;}
+            UIDocumentPickerViewController *picker=AresMakeAudioExportPicker(staged);
+            if(!picker){[self finishFixtureExport:@"Export unavailable"];return;}
+            self.interactivePicker=picker;picker.delegate=self;self.status.text=@"Picker open";
+            [self presentViewController:picker animated:YES completion:^{picker.presentationController.delegate=self;}];
+        });
+    });
+}
+- (void)finishFixtureExport:(NSString *)status{
+    if(!self.exportPending)return;
+    self.exportPending=NO;self.interactivePicker=nil;
+    [self.interactiveStage discard];self.interactiveStage=nil;
+    if(self.interactiveRoot)[NSFileManager.defaultManager removeItemAtURL:self.interactiveRoot error:nil];self.interactiveRoot=nil;
+    [self.interactiveLease releaseReservation];self.interactiveLease=nil;
+    self.status.text=status;
+}
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller{
+    if(controller==self.interactivePicker)[self finishFixtureExport:@"Export cancelled"];
+}
+- (void)presentationControllerDidDismiss:(UIPresentationController *)controller{
+    if(controller.presentedViewController==self.interactivePicker)[self finishFixtureExport:@"Export cancelled"];
+}
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls{
+    if(controller!=self.interactivePicker)return;
+    // A user-selected destination is not proof of byte-for-byte export.
+    BOOL verified=NO;
+    if(urls.count==1 && urls.firstObject.isFileURL){
+        NSURL *url=urls.firstObject;BOOL scoped=[url startAccessingSecurityScopedResource];
+        NSNumber *size=nil;
+        if([url getResourceValue:&size forKey:NSURLFileSizeKey error:nil] && size.unsignedLongLongValue==AresFixtureWave().length)
+            verified=[[NSData dataWithContentsOfURL:url] isEqual:AresFixtureWave()];
+        if(scoped)[url stopAccessingSecurityScopedResource];
+    }
+    [self finishFixtureExport:verified?@"Export verified":@"Export destination unverified"];
+}
 @end
+UIViewController *AresMakeInteractiveTestHost(void){
+    assert(NSThread.isMainThread && !AresVerifiedHost());
+    AresTestHostController *host=[AresTestHostController new];host.interactive=YES;
+    NSString *suite=@"org.aresvk.fixture.interactive.v1";
+    NSUserDefaults *ud=[[NSUserDefaults alloc] initWithSuiteName:suite];assert(ud);
+    if([NSProcessInfo.processInfo.arguments containsObject:@"--ares-interactive-reset"])[ud removePersistentDomainForName:suite];
+    host.preferences=[[AresPreferences alloc] initWithDefaults:ud];
+    return host;
+}
+void AresInteractiveHostBackground(UIViewController *controller){
+    if(![controller isKindOfClass:AresTestHostController.class])return;
+    AresTestHostController *host=(id)controller;if(!host.interactive)return;
+    host.backgrounded=YES;host.backgroundCount++;[host releaseVisibility];[host updateLifecycle];
+}
+void AresInteractiveHostActive(UIViewController *controller){
+    if(![controller isKindOfClass:AresTestHostController.class])return;
+    AresTestHostController *host=(id)controller;if(!host.interactive)return;
+    host.backgrounded=NO;host.activationCount++;
+    if(host.isViewLoaded && !host.exportPending)[host refresh];[host updateLifecycle];
+}
 static void Tap(AresTestHostController *host,NSString *key){
     UIButton *button=host.buttons[key];assert(button && button.enabled);[button sendActionsForControlEvents:UIControlEventTouchUpInside];
 }

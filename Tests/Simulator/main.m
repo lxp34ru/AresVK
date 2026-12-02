@@ -302,18 +302,23 @@ static void TestMenuReusePolicy(void){
 void TestMediaOperationLease(void);
 @interface AresFixtureSceneDelegate:UIResponder<UIWindowSceneDelegate>
 @property(nonatomic,strong) UIWindow *window;
-@property(nonatomic) BOOL ran;
+@property(nonatomic) BOOL ran,interactive;
 @end
 @implementation AresFixtureSceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options{
     assert([scene isKindOfClass:UIWindowScene.class]);
     self.window=[[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-    UIViewController *root=[UIViewController new];root.title=@"AresVK isolated test";
+    self.interactive=[NSProcessInfo.processInfo.arguments containsObject:@"--ares-interactive"];
+    UIViewController *root=self.interactive?AresMakeInteractiveTestHost():[UIViewController new];root.title=self.interactive?@"AresVK Test Host":@"AresVK isolated test";
     root.view.backgroundColor=UIColor.systemBackgroundColor;
     self.window.rootViewController=[[UINavigationController alloc] initWithRootViewController:root];
     [self.window makeKeyAndVisible];
 }
+- (void)sceneDidEnterBackground:(UIScene *)scene{
+    if(self.interactive)AresInteractiveHostBackground(((UINavigationController *)self.window.rootViewController).topViewController);
+}
 - (void)sceneDidBecomeActive:(UIScene *)scene{
+    if(self.interactive){AresInteractiveHostActive(((UINavigationController *)self.window.rootViewController).topViewController);return;}
     if(self.ran)return;self.ran=YES;
     AresFixturePhase(@"scene.active");
     dispatch_async(dispatch_get_main_queue(),^{
