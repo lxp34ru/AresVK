@@ -10,6 +10,7 @@
 #import "AresCategories.h"
 #import "AresTranslationBridge.h"
 #import <SafariServices/SafariServices.h>
+#include <stdio.h>
 
 typedef struct { __unsafe_unretained NSString *key; __unsafe_unretained NSString *group; __unsafe_unretained NSString *title; AresStatus status; } AresEntry;
 static const AresEntry catalog[]={
@@ -386,17 +387,31 @@ static void AresOpenPanel(UIViewController *p) {
     AresOpenPanel(p);
 }
 @end
+static void AresStartupEvent(BOOL diagnostic,const char *phase){
+    if(diagnostic)fprintf(stderr,"AresVK startup: %s\n",phase);
+}
 __attribute__((constructor)) static void AresStart(void) {
     dispatch_async(dispatch_get_main_queue(),^{
-        if(!AresVerifiedHost())return;
+        BOOL diagnostic=[NSProcessInfo.processInfo.arguments containsObject:@"--ares-diagnose-startup"] &&
+            [NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.hvosty.app"];
+        AresStartupEvent(diagnostic,"library initialized on main queue");
+        if(!AresVerifiedHost()){
+            AresStartupEvent(diagnostic,"host guard rejected bundle, version, build or UUID");
+            return;
+        }
+        AresStartupEvent(diagnostic,"host guard passed");
         static AresEntryPoint *entry; entry=[AresEntryPoint new];
         [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){[entry attach];}];
         [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeKeyNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){[entry attach];}];
-        AresInstallSettingsEntry(^(UIViewController *p){AresOpenPanel(p);});
+        AresStatus settings=AresInstallSettingsEntry(^(UIViewController *p){AresOpenPanel(p);});
+        if(diagnostic)fprintf(stderr,"AresVK startup: settings entry status %d\n",(int)settings);
+        AresStartupEvent(diagnostic,"restoring local preferences");
         AresRestoreHostTabSettings();
         AresInstallSharedTabContext();
         AresRunAutoCacheAtLaunch();
         AresRestoreAutoClipboardCheck();
+        AresStartupEvent(diagnostic,"attaching to a foreground window if available");
         [entry attach];
+        AresStartupEvent(diagnostic,"startup initialization completed");
     });
 }

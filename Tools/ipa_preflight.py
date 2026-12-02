@@ -12,6 +12,8 @@ THIN = {b'\xcf\xfa\xed\xfe': '<', b'\xfe\xed\xfa\xcf': '>'}
 FAT = {b'\xca\xfe\xba\xbe': ('>', False), b'\xbe\xba\xfe\xca': ('<', False),
        b'\xca\xfe\xba\xbf': ('>', True), b'\xbf\xba\xfe\xca': ('<', True)}
 ARM64, X86_64 = 0x100000c, 0x1000007
+LC_VERSION_MIN_IPHONEOS = 0x25
+LEGACY_PLATFORM_COMMANDS = {0x24, LC_VERSION_MIN_IPHONEOS, 0x2f, 0x30}
 BUNDLE_SUFFIXES = ('.app', '.appex', '.framework', '.xpc')
 MAX_PLIST_BYTES = 4*1024*1024
 # Recorded native contracts. No change to platform flags or UUIDs is allowed.
@@ -41,7 +43,7 @@ def thin(f, off, size):
     if nbytes > 16*1024*1024 or ncmd > nbytes//8:
         raise ValueError('invalid load commands')
     data = read_at(f, off+32, nbytes, end)
-    pos, platforms, uuids = 0, [], []
+    pos, platforms, legacy, uuids = 0, [], [], []
     for _ in range(ncmd):
         if pos+8 > len(data):
             raise ValueError('invalid load command')
@@ -51,15 +53,28 @@ def thin(f, off, size):
         if cmd == 0x32:
             if length < 24:
                 raise ValueError('invalid build version')
-            platforms.append(struct.unpack_from(order+'I', data, pos+8)[0])
+            platform, _, _, tools = struct.unpack_from(order+'4I', data, pos+8)
+            if length != 24 + tools*8:
+                raise ValueError('invalid build version tools')
+            platforms.append(platform)
+        if cmd in LEGACY_PLATFORM_COMMANDS:
+            if length != 16:
+                raise ValueError('invalid legacy version command')
+            legacy.append(cmd)
         if cmd == 0x1b:
             if length != 24:
                 raise ValueError('invalid LC_UUID')
             uuids.append(data[pos+8:pos+24].hex())
         pos += length
-    if pos != len(data) or len(platforms) > 1 or len(uuids) > 1:
+    if pos != len(data) or len(platforms) + len(legacy) > 1 or len(uuids) > 1:
         raise ValueError('ambiguous build platform or UUID')
-    return {'cpu':cpu, 'platform':platforms[0] if platforms else None,
+    platform = platforms[0] if platforms else None
+    platform_source = 'LC_BUILD_VERSION' if platforms else None
+    # Apple dyld's forEachPlatformLoadCommand maps ARM64 LC_VERSION_MIN_IPHONEOS
+    # to iOS device. Simulator acceptance still requires LC_BUILD_VERSION.
+    if cpu == ARM64 and legacy == [LC_VERSION_MIN_IPHONEOS]:
+        platform, platform_source = 2, 'LC_VERSION_MIN_IPHONEOS'
+    return {'cpu':cpu, 'platform':platform, 'platform_source':platform_source,
             'filetype':filetype, 'uuid':uuids[0] if uuids else None}
 
 def slices(f, size):
@@ -179,12 +194,13 @@ def inspect_ipa(path, cpu=ARM64, mode='simulator'):
                 elif not any(s['cpu']==ARM64 and s['platform']==2 and s['filetype']==6 for s in images[ares[0]]):
                     identity_issues.append('invalid AresVK device dylib')
         requires_ares = mode in ('simulator','device-assembled')
-        # Unknown legacy-platform images are deliberately unresolved, never silently
-        # converted into device or simulator-compatible images.
         passed = not blockers and not bundle_issues and not identity_issues and (bool(ares) or not requires_ares)
+        legacy_ios_images = [name for name, records in images.items()
+                             if any(s['platform_source']=='LC_VERSION_MIN_IPHONEOS' for s in records)]
         return {'mode':mode,'bundle':manifest.get('CFBundleIdentifier'),'version':manifest.get('CFBundleShortVersionString'),
                 'build':manifest.get('CFBundleVersion'),'declared_platforms':manifest.get('CFBundleSupportedPlatforms',[]),
                 'main':images[executable],'image_count':len(images),'slice_platform_counts':dict(counts),
+                'legacy_ios_images':legacy_ios_images,
                 'requested_cpu':cpu,'incompatible_images':blockers,'ares_images':ares,
                 'nested_bundle_issues':bundle_issues,
                 'host_identity_issues':identity_issues,
