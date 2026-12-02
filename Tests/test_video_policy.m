@@ -5,6 +5,7 @@
 #include <assert.h>
 #include <stdio.h>
 static BOOL Probe(NSURL *url){
+    fprintf(stderr,"Video probe: %s\n",url.lastPathComponent.UTF8String);fflush(stderr);
     dispatch_semaphore_t done=dispatch_semaphore_create(0);
     __block BOOL result=NO;
     AresProbeVideoFile(url,^(BOOL playable){
@@ -14,6 +15,7 @@ static BOOL Probe(NSURL *url){
     return result;
 }
 static AresVideoExportFile *Stage(NSURL *url,NSURL *root){
+    fprintf(stderr,"Video stage: %s\n",url.lastPathComponent.UTF8String);fflush(stderr);
     dispatch_semaphore_t done=dispatch_semaphore_create(0);
     __block AresVideoExportFile *result=nil;
     [AresVideoExportFile stageVideoAtURL:url temporaryRoot:root completion:^(AresVideoExportFile *file){
@@ -37,7 +39,34 @@ static void TestCancelledStage(NSURL *url,NSURL *root,BOOL preCancelled){
     assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC))==0);
     assert(chunks==(preCancelled?0:1));
 }
+static void TestProbeDeadline(void){
+    // Deterministic work and cleanup block independently. The deadline must
+    // still deliver failure, and a late successful callback must be ignored.
+    dispatch_semaphore_t entered=dispatch_semaphore_create(0),release=dispatch_semaphore_create(0);
+    dispatch_semaphore_t cleaned=dispatch_semaphore_create(0),releaseCleanup=dispatch_semaphore_create(0);
+    dispatch_semaphore_t delivered=dispatch_semaphore_create(0),late=dispatch_semaphore_create(0);
+    AresRunVideoProbeDeadline(0.5,^(BOOL (^pending)(void),void (^finish)(BOOL),void (^registerCleanup)(dispatch_block_t)){
+        assert(!NSThread.isMainThread);
+        registerCleanup(^{dispatch_semaphore_signal(cleaned);assert(dispatch_semaphore_wait(releaseCleanup,dispatch_time(DISPATCH_TIME_NOW,5*NSEC_PER_SEC))==0);});
+        dispatch_semaphore_signal(entered);
+        assert(dispatch_semaphore_wait(release,dispatch_time(DISPATCH_TIME_NOW,5*NSEC_PER_SEC))==0);
+        assert(!pending());finish(YES);dispatch_semaphore_signal(late);
+    },^(BOOL result){assert(!NSThread.isMainThread && !result);dispatch_semaphore_signal(delivered);});
+    assert(dispatch_semaphore_wait(entered,dispatch_time(DISPATCH_TIME_NOW,5*NSEC_PER_SEC))==0);
+    assert(dispatch_semaphore_wait(delivered,dispatch_time(DISPATCH_TIME_NOW,5*NSEC_PER_SEC))==0);
+    assert(dispatch_semaphore_wait(cleaned,dispatch_time(DISPATCH_TIME_NOW,5*NSEC_PER_SEC))==0);
+    dispatch_semaphore_signal(release);dispatch_semaphore_signal(releaseCleanup);
+    assert(dispatch_semaphore_wait(late,dispatch_time(DISPATCH_TIME_NOW,5*NSEC_PER_SEC))==0);
+    assert(dispatch_semaphore_wait(delivered,DISPATCH_TIME_NOW)!=0);
+    AresRunVideoProbeDeadline(5,^(BOOL (^pending)(void),void (^finish)(BOOL),void (^registerCleanup)(dispatch_block_t)){
+        assert(pending());finish(YES);finish(NO);
+    },^(BOOL result){assert(result);dispatch_semaphore_signal(delivered);});
+    assert(dispatch_semaphore_wait(delivered,dispatch_time(DISPATCH_TIME_NOW,6*NSEC_PER_SEC))==0);
+    assert(dispatch_semaphore_wait(delivered,DISPATCH_TIME_NOW)!=0);
+    puts("PASS: probe deadline independent of blocked worker and cleanup; late completion rejected");
+}
 void TestVideoPolicy(void){
+    TestProbeDeadline();
     for(unsigned flags=0;flags<16;flags++)
         assert(AresVideoExportEligible(!!(flags&1),!!(flags&2),!!(flags&4),!!(flags&8))==(flags==3));
     NSURL *mp4=AresDirectVideoURL(@"https://example.test/clip.MP4?token=sample");

@@ -4,6 +4,7 @@
 #import <AVFoundation/AVFoundation.h>
 #include <math.h>
 #include "AresVideoBoxPolicy.h"
+#include "AresBoundedCopyCore.h"
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -54,44 +55,88 @@ BOOL AresVideoFileStructureAllowed(NSURL *url){
     struct stat before,after;
     BOOL valid=fstat(fd,&before)==0 && S_ISREG(before.st_mode) && before.st_size>0 &&
       AresVideoBoxesAllowed((uint64_t)before.st_size,ReadAt,&fd);
-    if(valid)valid=fstat(fd,&after)==0 && before.st_size==after.st_size &&
-      before.st_mtimespec.tv_sec==after.st_mtimespec.tv_sec && before.st_mtimespec.tv_nsec==after.st_mtimespec.tv_nsec;
+    if(valid)valid=fstat(fd,&after)==0 && AresCopySameSource(&before,&after);
     close(fd);return valid;
 }
 
+// The deadline queue never calls AVFoundation. A blocked framework call
+// cannot hold the completion lock or postpone the timeout callback.
+@interface AresVideoProbeDeadline:NSObject
+@property(nonatomic) NSTimeInterval expires;
+@property(nonatomic,copy) void (^completion)(BOOL);
+@property(nonatomic,copy) dispatch_block_t cleanup;
+@property(nonatomic) BOOL timedOut;
+- (BOOL)pending;
+- (void)registerCleanup:(dispatch_block_t)cleanup;
+- (void)finish:(BOOL)value timeout:(BOOL)timeout;
+@end
+@implementation AresVideoProbeDeadline
+- (BOOL)pending{
+    @synchronized(self){return self.completion!=nil && NSProcessInfo.processInfo.systemUptime<self.expires;}
+}
+- (void)registerCleanup:(dispatch_block_t)cleanup{
+    if(!cleanup)return;
+    BOOL run=NO;
+    @synchronized(self){
+        if(self.completion)self.cleanup=cleanup;
+        else run=self.timedOut;
+    }
+    if(run)dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),cleanup);
+}
+- (void)finish:(BOOL)value timeout:(BOOL)timeout{
+    void (^done)(BOOL)=nil;dispatch_block_t cleanup=nil;
+    @synchronized(self){
+        if(!self.completion)return;
+        self.timedOut=timeout || NSProcessInfo.processInfo.systemUptime>=self.expires;
+        done=self.completion;self.completion=nil;
+        if(self.timedOut){value=NO;cleanup=self.cleanup;}
+        self.cleanup=nil;
+    }
+    // Deliver exactly once, without waiting for cancelLoading or other
+    // potentially blocked framework operations. No lock covers callbacks.
+    if(cleanup)dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),cleanup);
+    done(value);
+}
+@end
+void AresRunVideoProbeDeadline(NSTimeInterval seconds,AresVideoProbeWork work,void (^completion)(BOOL)){
+    if(!completion)return;
+    dispatch_queue_t queue=dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0);
+    if(!work || !isfinite(seconds) || seconds<=0 || seconds>60){
+        dispatch_async(queue,^{completion(NO);});return;
+    }
+    AresVideoProbeDeadline *gate=[AresVideoProbeDeadline new];gate.completion=completion;
+    gate.expires=NSProcessInfo.processInfo.systemUptime+seconds;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(seconds*NSEC_PER_SEC)),queue,^{[gate finish:NO timeout:YES];});
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+        if(![gate pending])return;
+        work(^BOOL{return [gate pending];},^(BOOL value){[gate finish:value timeout:NO];},
+             ^(dispatch_block_t cleanup){[gate registerCleanup:cleanup];});
+    });
+}
 void AresProbeVideoFile(NSURL *url,void (^completion)(BOOL)){
     if(!completion)return;
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
-        if(!AresVideoFileStructureAllowed(url)){completion(NO);return;}
+    AresRunVideoProbeDeadline(10,^(BOOL (^pending)(void),void (^deliver)(BOOL),void (^registerCleanup)(dispatch_block_t)){
+        if(!AresVideoFileStructureAllowed(url) || !pending()){deliver(NO);return;}
         AVURLAsset *asset=[AVURLAsset URLAssetWithURL:url options:@{
             AVURLAssetPreferPreciseDurationAndTimingKey:@NO
         }];
+        registerCleanup(^{[asset cancelLoading];});
+        if(!pending()){deliver(NO);return;}
         NSArray<NSString *> *keys=@[@"playable",@"hasProtectedContent",@"duration",@"tracks"];
-        // The asynchronous key-loading interface is supported by the deployment
-        // target. No synchronous asset property load is performed on the UI thread.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-        // Serialize delivery and timeout; an AVFoundation callback after the
-        // deadline cannot report success or invoke completion a second time.
-        dispatch_queue_t resultQueue=dispatch_queue_create("org.aresvk.video.probe",DISPATCH_QUEUE_SERIAL);
-        __block BOOL delivered=NO;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,10*NSEC_PER_SEC),resultQueue,^{
-            if(delivered)return;
-            delivered=YES;[asset cancelLoading];completion(NO);
-        });
         [asset loadValuesAsynchronouslyForKeys:keys completionHandler:^{
-            dispatch_async(resultQueue,^{
-                if(delivered)return;
-                delivered=YES;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+                if(!pending())return;
                 for(NSString *key in keys)
-                    if([asset statusOfValueForKey:key error:nil]!=AVKeyValueStatusLoaded){completion(NO);return;}
+                    if([asset statusOfValueForKey:key error:nil]!=AVKeyValueStatusLoaded){deliver(NO);return;}
                 double duration=CMTimeGetSeconds(asset.duration);
                 BOOL valid=asset.playable && !asset.hasProtectedContent &&
                     isfinite(duration) && duration>0 && [asset tracksWithMediaType:AVMediaTypeVideo].count>0 &&
                     AresVideoFileStructureAllowed(url);
-                completion(valid);
+                deliver(valid);
             });
         }];
 #pragma clang diagnostic pop
-    });
+    },completion);
 }

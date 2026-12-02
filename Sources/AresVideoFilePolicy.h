@@ -13,4 +13,8 @@ BOOL AresVideoFileStructureAllowed(NSURL * _Nullable url);
 // Asynchronous local AVFoundation metadata probe. Completion runs on a
 // background queue. Does not verify every decoded frame or grant export rights.
 void AresProbeVideoFile(NSURL * _Nullable url,void (^completion)(BOOL playable));
+// Shared deadline seam: starts work off main, delivers once off main,
+// even when the worker or timeout cleanup is blocked. Late success is refused.
+typedef void (^AresVideoProbeWork)(BOOL (^pending)(void),void (^deliver)(BOOL),void (^registerTimeoutCleanup)(dispatch_block_t cleanup));
+void AresRunVideoProbeDeadline(NSTimeInterval seconds,AresVideoProbeWork work,void (^completion)(BOOL));
 NS_ASSUME_NONNULL_END
