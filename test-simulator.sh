@@ -2,8 +2,8 @@
 set -eu
 cd "$(dirname "$0")"
 MODE=${1:-both}
-case "$MODE" in both|--regression-only|--ui-only) ;; *) echo "usage: test-simulator.sh [--regression-only|--ui-only]" >&2; exit 2;; esac
-[ "$#" -le 1 ] || exit 2
+case "$MODE" in both|--regression-only|--ui-only) ;; *) echo "usage: test-simulator.sh [--regression-only|--ui-only] [TestHost.app]" >&2; exit 2;; esac
+[ "$#" -le 2 ] || exit 2
 mkdir -p build/ui-test-results
 REPORTS="$(pwd)/build/ui-test-results"
 if ! command -v xcrun >/dev/null 2>&1 || ! xcrun --find simctl >/dev/null 2>&1; then
@@ -54,22 +54,21 @@ RUNTIME=$(sed -n '1p' "$OUT/selection")
 TYPE=$(sed -n '2p' "$OUT/selection")
 echo "Simulator target: $(sed -n '4p' "$OUT/selection"), iOS $(sed -n '3p' "$OUT/selection")"
 cp "$OUT/selection" "$REPORTS/simulator-${MODE#--}.txt"
-SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
-ARCH=$(uname -m)
-APP="$OUT/AresVKFixture.app"
-mkdir -p "$APP/Frameworks"
-cp Tests/Simulator/Info.plist "$APP/Info.plist"
-# Use the same library build as the device, with simulator platform target.
-sh build-library.sh iphonesimulator "$ARCH-apple-ios17.6-simulator" "$APP/Frameworks/AresVK.dylib"
-xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios17.6-simulator" -isysroot "$SDK" \
-    -fobjc-arc -Wall -Wextra -Wno-unused-parameter -ISources \
-    -framework Foundation -framework UIKit -framework CoreGraphics -framework ImageIO -framework Photos -framework QuartzCore \
-    "$APP/Frameworks/AresVK.dylib" -Wl,-rpath,@executable_path/Frameworks \
-    Tests/test_runtime_policy.m Tests/test_photo_policy.m Tests/test_audio_export.m Tests/test_video_policy.m Tests/test_media_lease.m \
-    Tests/Simulator/Accountless.m Tests/Simulator/TestHost.m Tests/Simulator/PhotosFixture.m Tests/Simulator/FilesFixture.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
-xcrun otool -L "$APP/AresVKFixture"
-codesign --force --sign - "$APP/Frameworks/AresVK.dylib"
-codesign --force --sign - "$APP"
+if [ "$#" -eq 2 ]; then
+    APP=$2
+    python3 - "$APP/Info.plist" <<'PY'
+import pathlib, plistlib, sys
+
+info = plistlib.loads(pathlib.Path(sys.argv[1]).read_bytes())
+if (info.get('CFBundleIdentifier'), info.get('CFBundleExecutable'), info.get('CFBundleSupportedPlatforms')) != (
+        'org.aresvk.fixture', 'AresVKFixture', ['iPhoneSimulator']):
+    raise SystemExit('Expected the AresVK Simulator Test Host bundle')
+PY
+    codesign --verify --deep --strict "$APP"
+else
+    APP="$OUT/AresVKFixture.app"
+    sh build-test-host.sh iphonesimulator "$APP"
+fi
 DEVICE=$(xcrun simctl create "AresVK disposable test" "$TYPE" "$RUNTIME")
 xcrun simctl boot "$DEVICE"
 xcrun simctl bootstatus "$DEVICE" -b

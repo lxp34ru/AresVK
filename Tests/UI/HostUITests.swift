@@ -5,9 +5,10 @@ final class HostUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func host(reset: Bool) -> XCUIApplication {
+    private func host(reset: Bool, explicitInteractive: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--ares-interactive", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        if explicitInteractive { app.launchArguments.append("--ares-interactive") }
         if reset { app.launchArguments.append("--ares-interactive-reset") }
         app.launch()
         XCTAssertTrue(app.staticTexts["host.heading"].waitForExistence(timeout: 20))
@@ -122,7 +123,7 @@ final class HostUITests: XCTestCase {
     }
 
     func testSyntheticNavigationBenchmark() {
-        let app = host(reset: true)
+        let app = host(reset: true, explicitInteractive: false)
         tap("host.benchmark", app)
         let metrics = app.staticTexts["host.metrics"]
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format:"label == %@", "Benchmark recorded: 60 cycles"), object: metrics)], timeout:20), .completed)

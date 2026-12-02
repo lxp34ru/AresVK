@@ -71,11 +71,14 @@ static void RunHookLifecycle(void){
     [a fixtureEvent];assert(a.calls==501);
 }
 static void RequireInactive(AresState s){assert(!s.enabled && s.status!=ARES_READY);}
-static void RunGuards(void){
+static void VerifyFixtureLibrary(void){
     Dl_info image={0};
     assert(dladdr((const void *)&AresVerifiedHost,&image) && image.dli_fname);
     assert([[[NSString stringWithUTF8String:image.dli_fname] lastPathComponent] isEqualToString:@"AresVK.dylib"]);
     assert(!AresVerifiedHost());
+}
+static void RunGuards(void){
+    VerifyFixtureLibrary();
     // A matching test UI may not start a production video Photos transaction.
     __block BOOL invoked=NO;
     assert(!AresStartAuthorizedVideoPhotosExport([UIViewController new],[NSURL fileURLWithPath:@"/fixture.mp4"],^BOOL{invoked=YES;return YES;},^(BOOL saved,NSString *error){invoked=YES;}));
@@ -300,14 +303,23 @@ static void TestMenuReusePolicy(void){
     assert(!AresMenuSelectionMatches(@"RemoveDocs",@[cell.textLabel.text],YES,NO,YES,cell.hidden));
 }
 void TestMediaOperationLease(void);
+static BOOL FixtureRunsRegression(void){
+    NSArray<NSString *> *arguments=NSProcessInfo.processInfo.arguments;
+    if([arguments containsObject:@"--ares-interactive"])return NO;
+    for(NSString *argument in arguments){
+        if([argument hasPrefix:@"--ares-fixture-phase="])return YES;
+    }
+    return NO;
+}
 @interface AresFixtureSceneDelegate:UIResponder<UIWindowSceneDelegate>
 @property(nonatomic,strong) UIWindow *window;
 @property(nonatomic) BOOL ran,interactive;
 @end
 @implementation AresFixtureSceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options{
-    self.interactive=[NSProcessInfo.processInfo.arguments containsObject:@"--ares-interactive"];
-    if(!self.interactive)AresFixturePhase(@"scene.connect");
+    self.interactive=!FixtureRunsRegression();
+    if(self.interactive)VerifyFixtureLibrary();
+    else AresFixturePhase(@"scene.connect");
     assert([scene isKindOfClass:UIWindowScene.class]);
     self.window=[[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     UIViewController *root=self.interactive?AresMakeInteractiveTestHost():[UIViewController new];root.title=self.interactive?@"AresVK Test Host":@"AresVK isolated test";
@@ -358,8 +370,7 @@ void TestMediaOperationLease(void);
 @end
 int main(int argc,char **argv){
     @autoreleasepool{
-        if(![NSProcessInfo.processInfo.arguments containsObject:@"--ares-interactive"])
-            AresFixturePhase(@"process.main");
+        if(FixtureRunsRegression())AresFixturePhase(@"process.main");
         return UIApplicationMain(argc,argv,nil,NSStringFromClass(AresFixtureAppDelegate.class));
     }
 }

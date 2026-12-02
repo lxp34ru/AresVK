@@ -15,7 +15,7 @@
 <!-- Test host only: expose its local Documents directory to the Files provider. -->
 <key>UIFileSharingEnabled</key><true/>
 <key>LSSupportsOpeningDocumentsInPlace</key><true/>
-<key>NSPhotoLibraryAddUsageDescription</key><string>AresVK Test Host imports synthetic files into the disposable simulator only.</string>
+<key>NSPhotoLibraryAddUsageDescription</key><string>AresVK Test Host saves generated test photos and videos.</string>
 <key>UIApplicationSceneManifest</key><dict>
   <key>UIApplicationSupportsMultipleScenes</key><false/>
   <key>UISceneConfigurations</key><dict>

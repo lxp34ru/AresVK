@@ -7,7 +7,12 @@ DYLIB=$2
 RESULTS=$3
 ROOT=$(pwd)
 OUT=$(mktemp -d)
-trap 'rm -rf "$OUT"' EXIT
+LOGGER=""
+cleanup(){
+    if [ -n "$LOGGER" ]; then kill "$LOGGER" 2>/dev/null || true; fi
+    rm -rf "$OUT"
+}
+trap cleanup EXIT
 mkdir -p "$RESULTS"
 RESULTS=$(cd "$RESULTS" && pwd)
 PROJECT="$OUT/AresVKHost.xcodeproj"
@@ -16,20 +21,23 @@ case "$ARCH" in arm64|x86_64) ;; *) echo "Unsupported native simulator architect
 xcrun lipo -verify_arch "$ARCH" "$DYLIB"
 echo "XCUITest native simulator architecture: $ARCH"
 python3 Tools/generate_ui_project.py "$ROOT" "$PROJECT" "$DYLIB"
-xcodebuild -project "$PROJECT" -list
 # Clear only this disposable app's prior benchmark report. Preserve the logs
 # and any newly produced measurements even if XCTest fails.
 DATA=$(xcrun simctl get_app_container "$DEVICE" org.aresvk.fixture data)
 rm -f "$DATA/Documents/ares-navigation-metrics.json"
-set +e
+PIPE="$OUT/xcodebuild.pipe"
+mkfifo "$PIPE"
+# Stream and retain the same log, including a partial run stopped by CI.
+tee "$RESULTS/xcodebuild.log" <"$PIPE" &
+LOGGER=$!
+rc=0
 xcodebuild test -project "$PROJECT" -scheme AresVKHost -configuration Debug \
     -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO \
     -derivedDataPath "$OUT/DerivedData" -resultBundlePath "$RESULTS/AresVKHost.xcresult" \
     -maximum-concurrent-test-simulator-destinations 1 \
-    ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES >"$RESULTS/xcodebuild.log" 2>&1
-rc=$?
-set -e
-cat "$RESULTS/xcodebuild.log"
+    ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES >"$PIPE" 2>&1 || rc=$?
+wait "$LOGGER"
+LOGGER=""
 # Capture only the test host's diagnostic messages. Do not query other apps
 # or enumerate files outside its dedicated output directory.
 xcrun simctl spawn "$DEVICE" log show --last 20m --predicate 'process == "AresVKFixture" AND eventMessage CONTAINS "ARES_FILES_"' --style compact >"$RESULTS/files-diagnostics.log" 2>&1 || true

@@ -9,6 +9,7 @@ on:
       - 'Tools/**'
       - 'build-ios.sh'
       - 'build-library.sh'
+      - 'build-test-host.sh'
       - 'test-core.sh'
       - 'test-local.sh'
       - 'test-simulator.sh'
@@ -102,12 +103,50 @@ jobs:
             build/build-info.txt
             build/exported-symbols.txt
           if-no-files-found: error
+      - name: Build standalone Simulator Test Host
+        id: simulator_app
+        run: |
+          sh build-test-host.sh iphonesimulator build/test-host-simulator/AresVKFixture.app
+          cd build/test-host-simulator
+          ditto -c -k --keepParent AresVKFixture.app AresVK-TestHost-Simulator.zip
+          shasum -a 256 AresVK-TestHost-Simulator.zip > SHA256SUMS
+          git rev-parse HEAD > revision.txt
+      - name: Upload standalone Simulator Test Host
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AresVK-TestHost-Simulator
+          path: |
+            build/test-host-simulator/AresVK-TestHost-Simulator.zip
+            build/test-host-simulator/SHA256SUMS
+            build/test-host-simulator/revision.txt
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build unsigned iPhone Test Host
+        id: device_app
+        run: |
+          sh build-test-host.sh iphoneos build/test-host-iphoneos/AresVKFixture.app build/AresVK.dylib
+          cd build/test-host-iphoneos
+          ditto -c -k --keepParent AresVKFixture.app AresVK-TestHost-iPhone-unsigned.zip
+          shasum -a 256 AresVK-TestHost-iPhone-unsigned.zip > SHA256SUMS
+          git rev-parse HEAD > revision.txt
+      - name: Upload unsigned iPhone Test Host
+        if: ${{ !cancelled() && steps.device_app.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AresVK-TestHost-iPhone-unsigned
+          path: |
+            build/test-host-iphoneos/AresVK-TestHost-iPhone-unsigned.zip
+            build/test-host-iphoneos/SHA256SUMS
+            build/test-host-iphoneos/revision.txt
+          if-no-files-found: error
+          retention-days: 7
       - name: Isolated iOS Simulator regressions
         id: regression
+        if: ${{ !cancelled() && steps.simulator_app.outcome == 'success' }}
         timeout-minutes: 16
         run: |
           set +e
-          sh test-simulator.sh --regression-only
+          sh test-simulator.sh --regression-only build/test-host-simulator/AresVKFixture.app
           rc=$?
           set -e
           if [ "$rc" -eq 77 ]; then
@@ -121,7 +160,7 @@ jobs:
         timeout-minutes: 20
         run: |
           set +e
-          sh test-simulator.sh --ui-only
+          sh test-simulator.sh --ui-only build/test-host-simulator/AresVKFixture.app
           rc=$?
           set -e
           if [ "$rc" -eq 77 ]; then
