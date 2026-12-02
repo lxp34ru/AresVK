@@ -7,6 +7,7 @@
 #import "AresMediaOperationLease.h"
 #import "AresMediaTransport.h"
 #import <Photos/Photos.h>
+#import "AresPhotosCommit.h"
 @interface AresPhotoTransfer:NSObject<NSURLSessionDownloadDelegate>
 @property(nonatomic,weak) UIViewController *presenter;
 @property(nonatomic,strong) AresMediaOperationLease *lease;
@@ -192,22 +193,11 @@ static AresPhotoTransfer *active;
             }
             self.writing=YES;self.progress.message=@"Сохранение в галерею…";
             for(UIAlertAction *action in self.progress.actions)action.enabled=NO;
-            __block NSUInteger requested=0;
-            [PHPhotoLibrary.sharedPhotoLibrary performChanges:^{
-                for(NSURL *item in files){
-                    PHAssetCreationRequest *request=[PHAssetCreationRequest creationRequestForAsset];
-                    if(!request)continue;
-                    PHAssetResourceCreationOptions *options=[PHAssetResourceCreationOptions new];
-                    options.shouldMoveFile=NO;
-                    [request addResourceWithType:PHAssetResourceTypePhoto fileURL:item options:options];
-                    requested++;
-                }
-            } completionHandler:^(BOOL success,NSError *error){
-                dispatch_async(dispatch_get_main_queue(),^{
-                    NSString *message=success && requested==files.count?[NSString stringWithFormat:@"Сохранено оригиналов: %lu.",(unsigned long)files.count]:@"Не удалось сохранить фотографии.";
-                    [self finish:message];
-                });
-            }];
+            BOOL submitted=AresCommitValidatedPhotosFiles(files,AresPhotosKindPhoto,^(BOOL success,NSUInteger requested,NSError *error){
+                NSString *message=success?[NSString stringWithFormat:@"Сохранено оригиналов: %lu.",(unsigned long)files.count]:@"Не удалось сохранить все фотографии.";
+                [self finish:message];
+            });
+            if(!submitted){self.writing=NO;[self finish:@"Фотографии или разрешение недоступны."];}
         });
     });
 }

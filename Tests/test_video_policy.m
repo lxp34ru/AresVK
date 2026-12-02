@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 #import "AresVideoFilePolicy.h"
 #import "AresVideoExportFile.h"
+#import "GeneratedVideoFixture.h"
 #include <assert.h>
 #include <stdio.h>
 static BOOL Probe(NSURL *url){
@@ -90,28 +91,7 @@ void TestVideoPolicy(void){
     NSURL *bad=[root URLByAppendingPathComponent:@"bad.mov"];
     assert([[data subdataWithRange:NSMakeRange(0,data.length-1)] writeToURL:bad atomically:YES]);assert(!AresVideoFileStructureAllowed(bad));
     assert(!AresVideoFileStructureAllowed(root));assert(!AresVideoFileStructureAllowed(mp4));
-    // Generated 0.3-second 32x32 black H.264 sample, no account or external data.
-    // SHA256 76444251f89451ef8384e54196dea3aea3448184336bde2db1fd989e673452d3.
-    NSData *movie=[[NSData alloc] initWithBase64EncodedString:
-        @"AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAM4bW9vdgAAAGxtdmhkAAAAAAAAAAAA"
-        @"AAAAAAAD6AAAASwAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAA"
-        @"AABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAod0cmFrAAAAXHRraGQAAAADAAAA"
-        @"AAAAAAAAAAABAAAAAAAAASwAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAA"
-        @"AAAAAAAAAABAAAAAACAAAAAgAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAEsAAAIAAABAAAA"
-        @"AAH/bWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAADABVxAAAAAAALWhkbHIAAAAAAAAAAHZp"
-        @"ZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABqm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAA"
-        @"ACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAWpzdGJsAAAAvnN0c2QAAAAAAAAA"
-        @"AQAAAK5hdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAACAAIABIAAAASAAAAAAAAAABAAAAAAAA"
-        @"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGP//AAAANGF2Y0MBZAAK/+EAF2dkAAqs2UlsBEAA"
-        @"AAMAQAAABQPEiWWAAQAGaOvjyyLA/fj4AAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAEzg"
-        @"AAAFAAAAABhzdHRzAAAAAAAAAAEAAAADAAAEAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAKGN0dHMA"
-        @"AAAAAAAAAwAAAAEAAAgAAAAAAQAADAAAAAABAAAEAAAAABxzdHNjAAAAAAAAAAEAAAABAAAAAwAA"
-        @"AAEAAAAgc3RzegAAAAAAAAAAAAAAAwAAABgAAAAMAAAADAAAABRzdGNvAAAAAAAAAAEAAANoAAAA"
-        @"PXVkdGEAAAA1bWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAIaWxz"
-        @"dAAAAAhmcmVlAAAAOG1kYXQAAAAUZYiEAD///vdonwKbXmGqgNdFjv8AAAAIQZoibEN//qsAAAAI"
-        @"AZ5BeQ3/TEE="
-        options:0];
-    assert(movie.length==920);
+    NSData *movie=AresGeneratedH264Fixture();
     NSURL *real=[root URLByAppendingPathComponent:@"generated.mp4"];
     assert([movie writeToURL:real atomically:YES]);
     assert(AresVideoFileStructureAllowed(real));

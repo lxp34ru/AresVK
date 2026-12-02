@@ -7,6 +7,7 @@
 #import "AresMediaTransport.h"
 #import "AresMediaRetryPolicy.h"
 #import <Photos/Photos.h>
+#import "AresPhotosCommit.h"
 
 static BOOL PhotosAllowed(void){
     PHAuthorizationStatus status=[PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelAddOnly];
@@ -197,17 +198,10 @@ static AresVideoPhotosSession *activeVideo;
                     [self finish:NO message:@"Недостаточно места для сохранения видео."];return;
                 }
                 self.writing=YES;self.cancelAction.enabled=NO;self.alert.message=@"Сохранение в Фото…";
-                __block BOOL created=NO;
-                [PHPhotoLibrary.sharedPhotoLibrary performChanges:^{
-                    PHAssetCreationRequest *request=[PHAssetCreationRequest creationRequestForAsset];
-                    if(!request)return;
-                    PHAssetResourceCreationOptions *options=[PHAssetResourceCreationOptions new];
-                    options.shouldMoveFile=NO;
-                    [request addResourceWithType:PHAssetResourceTypeVideo fileURL:url options:options];
-                    created=YES;
-                } completionHandler:^(BOOL success,NSError *error){
-                    dispatch_async(dispatch_get_main_queue(),^{[self finish:success && created message:success && created?nil:@"Не удалось сохранить видео в Фото."];});
-                }];
+                BOOL submitted=AresCommitValidatedPhotosFiles(@[url],AresPhotosKindVideo,^(BOOL success,NSUInteger requested,NSError *error){
+                    [self finish:success message:success?nil:@"Не удалось сохранить видео в Фото."];
+                });
+                if(!submitted){self.writing=NO;[self finish:NO message:@"Видео или разрешение недоступно."];}
             });
         }];
 }

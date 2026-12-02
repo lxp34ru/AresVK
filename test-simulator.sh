@@ -103,7 +103,9 @@ for r,phase,state in zip(reports,("first","relaunch"),("saved","restored_and_res
     photos=r["photos_fixture"]
     assert photos["source_preserved"] is True
     assert photos["authorization"]==("granted" if phase=="first" else "denied")
-    assert photos["requested"]==photos["saved"]==(2 if phase=="first" else 0)
+    assert photos["requested"]==photos["saved"]==(3 if phase=="first" else 0)
+    assert photos["photos"]==(2 if phase=="first" else 0) and photos["videos"]==(1 if phase=="first" else 0)
+    assert photos["shared_writer"] is True and photos["rejected_invalid"]==4
     a=r["accountless"]
     assert a["phase"]==phase and a["layout_state"]==state
     assert a["account_used"] is False and a["vk_network_used"] is False
