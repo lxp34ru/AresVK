@@ -37,3 +37,5 @@
 - Portable media regression: shared audio/video local copy core tested against actual files in Linux with ASan/UBSan, including source mutation and cancellation. This does not test native UIKit, media decoding, or production network delegates. Apple CI remains blocked before runner assignment.
 
 - CI 46798287130: основная сборка ARM64 и оба регрессионных запуска прошли, XCUITest остановлен на линковке x86_64 с arm64-only dylib. Исправлены ARCHS/ONLY_ACTIVE_ARCH на всех целях и в xcodebuild, добавлена проверка lipo и сохранение двух отчётов in-process тестов отдельно от результата XCUITest. Требуется повторный CI; успешное взаимодействие XCTest ещё не подтверждено.
+
+- Сетевой этап расширен: общий production AresMediaStream используется всеми тремя типами прямых загрузок и локальным HTTP-тестом. Проверяет размер до записи, включая chunked без Content-Length, закрывает/удаляет частичную копию. Требуется Apple CI; фактическая сеть VK не проверялась.

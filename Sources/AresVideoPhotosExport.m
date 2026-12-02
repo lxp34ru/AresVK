@@ -5,6 +5,7 @@
 #import "AresRuntime.h"
 #import "AresMediaOperationLease.h"
 #import "AresMediaTransport.h"
+#import "AresMediaStream.h"
 #import "AresMediaRetryPolicy.h"
 #import <Photos/Photos.h>
 #import "AresPhotosCommit.h"
@@ -17,7 +18,7 @@ static BOOL PresenterReady(UIViewController *p){
     return p.viewIfLoaded.window && !p.isBeingDismissed && !p.transitionCoordinator &&
            UIApplication.sharedApplication.applicationState==UIApplicationStateActive;
 }
-@interface AresVideoPhotosSession:NSObject<NSURLSessionDownloadDelegate>
+@interface AresVideoPhotosSession:NSObject<AresMediaStreamDelegate>
 @property(nonatomic,weak) UIViewController *presenter;
 @property(nonatomic,strong) AresMediaOperationLease *lease;
 @property(nonatomic,weak) UIAlertController *alert;
@@ -25,7 +26,7 @@ static BOOL PresenterReady(UIViewController *p){
 @property(nonatomic,strong) NSURL *source;
 @property(nonatomic,strong) NSURL *remoteSource,*downloadDirectory,*downloaded;
 @property(nonatomic,strong) NSURLSession *network;
-@property(nonatomic,strong) NSURLSessionDownloadTask *task;
+@property(nonatomic,strong) NSURLSessionDataTask *task;
 @property(nonatomic,copy) NSString *networkFailure;
 @property(nonatomic) unsigned attempts;
 @property(nonatomic) double lastUpdate,lastCapacity;
@@ -92,8 +93,11 @@ static AresVideoPhotosSession *activeVideo;
     NSMutableURLRequest *request=AresMediaGETRequest(self.remoteSource);
     if(!request){[self finish:NO message:@"Источник видео изменился."];return;}
     NSURLSessionConfiguration *cfg=AresMediaSessionConfiguration(600);
-    self.network=[NSURLSession sessionWithConfiguration:cfg delegate:self delegateQueue:NSOperationQueue.mainQueue];
-    self.task=[self.network downloadTaskWithRequest:request];[self.task resume];
+    NSURL *source=self.remoteSource;
+    self.network=AresMediaStreamSession(cfg,[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES],AresVideoFileLimit(),^BOOL(NSHTTPURLResponse *response){
+        return AresVideoResponseAllowed(response,source);
+    },self,dispatch_get_main_queue());
+    self.task=[self.network dataTaskWithRequest:request];[self.task resume];
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request completionHandler:(void (^)(NSURLRequest *))completionHandler{
     if(!self.finished && task==self.task)self.networkFailure=@"Перенаправление видео не поддерживается.";
@@ -104,7 +108,7 @@ static AresVideoPhotosSession *activeVideo;
         completionHandler(NSURLSessionAuthChallengePerformDefaultHandling,nil);
     else completionHandler(NSURLSessionAuthChallengeCancelAuthenticationChallenge,nil);
 }
-- (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)task didWriteData:(int64_t)delta totalBytesWritten:(int64_t)total totalBytesExpectedToWrite:(int64_t)expected{
+- (void)mediaSession:(NSURLSession *)session task:(NSURLSessionTask *)task received:(int64_t)delta total:(int64_t)total expected:(int64_t)expected{
     if(self.finished || task!=self.task || self.networkFailure)return;
     if(total<0 || !AresVideoResponseAllowed((NSHTTPURLResponse *)task.response,self.remoteSource) ||
        !AresTransferCapacityEnough(UINT64_MAX,(uint64_t)total,expected,AresVideoFileLimit(),2,0)){
@@ -126,7 +130,7 @@ static AresVideoPhotosSession *activeVideo;
     self.lastUpdate=now;
     self.alert.message=expected>0?[NSString stringWithFormat:@"Загрузка: %d%%",(int)MIN(100.0,100.0*total/(double)expected)]:[NSString stringWithFormat:@"Загрузка: %.1f МБ",total/(1024.0*1024.0)];
 }
-- (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)task didFinishDownloadingToURL:(NSURL *)location{
+- (void)mediaSession:(NSURLSession *)session task:(NSURLSessionTask *)task finishedFile:(NSURL *)location{
     if(self.finished || task!=self.task || self.networkFailure)return;
     NSHTTPURLResponse *response=(NSHTTPURLResponse *)task.response;
     NSNumber *size=nil,*regular=nil,*link=nil;

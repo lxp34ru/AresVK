@@ -5,6 +5,7 @@
 #import "AresRuntime.h"
 #import "AresMediaOperationLease.h"
 #import "AresMediaTransport.h"
+#import "AresMediaStream.h"
 #import "AresHost.h"
 #import <objc/runtime.h>
 static char SessionKey;
@@ -12,12 +13,12 @@ static NSHashTable *activeDownloads;
 static BOOL backgroundEnabled;
 static NSString *const ErrorDomain=@"AresVK.DirectAudio";
 static NSError *Failure(NSString *message){return [NSError errorWithDomain:ErrorDomain code:1 userInfo:@{NSLocalizedDescriptionKey:message}];}
-@interface AresDirectAudioSession:NSObject<NSURLSessionDownloadDelegate>
+@interface AresDirectAudioSession:NSObject<AresMediaStreamDelegate>
 @property(nonatomic,weak) UIViewController *presenter;
 @property(nonatomic,strong) AresMediaOperationLease *lease;
 @property(nonatomic,weak) UIAlertController *progress;
 @property(nonatomic,strong) NSURLSession *network;
-@property(nonatomic,strong) NSURLSessionDownloadTask *task;
+@property(nonatomic,strong) NSURLSessionDataTask *task;
 @property(nonatomic,strong) NSURL *temporaryDirectory;
 @property(nonatomic,strong) NSURL *downloaded;
 @property(nonatomic,strong) NSURL *sourceURL;
@@ -137,8 +138,11 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     NSMutableURLRequest *request=AresMediaGETRequest(self.sourceURL);
     if(!request){[self finishError:Failure(@"Источник аудио изменился.")];return;}
     NSURLSessionConfiguration *cfg=AresMediaSessionConfiguration(600);
-    self.network=[NSURLSession sessionWithConfiguration:cfg delegate:self delegateQueue:NSOperationQueue.mainQueue];
-    self.task=[self.network downloadTaskWithRequest:request];
+    NSURL *source=self.sourceURL;AresAudioKind kind=self.kind;
+    self.network=AresMediaStreamSession(cfg,[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES],AresAudioKindLimit(kind),^BOOL(NSHTTPURLResponse *response){
+        return AresAudioResponseForKind(response,source,kind);
+    },self,dispatch_get_main_queue());
+    self.task=[self.network dataTaskWithRequest:request];
     [self.task resume];
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request completionHandler:(void (^)(NSURLRequest *))completionHandler{
@@ -151,7 +155,7 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     if([challenge.protectionSpace.authenticationMethod isEqualToString:NSURLAuthenticationMethodServerTrust])completionHandler(NSURLSessionAuthChallengePerformDefaultHandling,nil);
     else completionHandler(NSURLSessionAuthChallengeCancelAuthenticationChallenge,nil);
 }
-- (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)task didWriteData:(int64_t)bytesWritten totalBytesWritten:(int64_t)total totalBytesExpectedToWrite:(int64_t)expected{
+- (void)mediaSession:(NSURLSession *)session task:(NSURLSessionTask *)task received:(int64_t)bytesWritten total:(int64_t)total expected:(int64_t)expected{
     if(self.finished || self.failure || task!=self.task)return;
     if(total<0 || !AresTransferCapacityEnough(UINT64_MAX,(uint64_t)total,expected,AresAudioKindLimit(self.kind),2,0)){
         self.failure=Failure(@"Аудиофайл слишком велик.");[task cancel];return;
@@ -176,7 +180,7 @@ static NSError *Failure(NSString *message){return [NSError errorWithDomain:Error
     self.lastProgressTime=now;
     self.progress.message=expected>0?[NSString stringWithFormat:@"%d%%",(int)MIN(100.0,100.0*(double)total/(double)expected)]:[NSString stringWithFormat:@"%.1f МБ",(double)total/(1024.0*1024.0)];
 }
-- (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)task didFinishDownloadingToURL:(NSURL *)location{
+- (void)mediaSession:(NSURLSession *)session task:(NSURLSessionTask *)task finishedFile:(NSURL *)location{
     if(self.finished || self.failure || task!=self.task)return;
     NSHTTPURLResponse *response=(NSHTTPURLResponse *)task.response;
     if(!AresAudioResponseForKind(response,self.sourceURL,self.kind) ||

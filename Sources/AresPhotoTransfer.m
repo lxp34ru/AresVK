@@ -6,9 +6,10 @@
 #import "AresRuntime.h"
 #import "AresMediaOperationLease.h"
 #import "AresMediaTransport.h"
+#import "AresMediaStream.h"
 #import <Photos/Photos.h>
 #import "AresPhotosCommit.h"
-@interface AresPhotoTransfer:NSObject<NSURLSessionDownloadDelegate>
+@interface AresPhotoTransfer:NSObject<AresMediaStreamDelegate>
 @property(nonatomic,weak) UIViewController *presenter;
 @property(nonatomic,strong) AresMediaOperationLease *lease;
 @property(nonatomic,weak) UIAlertController *progress;
@@ -21,7 +22,7 @@
 @property(nonatomic,strong) NSURL *directory,*file;
 @property(nonatomic,copy) NSString *mime,*failure;
 @property(nonatomic,strong) NSURLSession *session;
-@property(nonatomic,strong) NSURLSessionDownloadTask *task;
+@property(nonatomic,strong) NSURLSessionDataTask *task;
 @property(nonatomic,strong) id backgroundObserver;
 @property(nonatomic,copy) BOOL (^eligible)(void);
 @property(nonatomic,copy) void (^completion)(NSString *);
@@ -88,8 +89,13 @@ static AresPhotoTransfer *active;
     NSMutableURLRequest *request=AresMediaGETRequest(self.source);
     if(!request){[self finish:@"Источник фото изменился."];return;}
     NSURLSessionConfiguration *cfg=AresMediaSessionConfiguration(120);
-    self.session=[NSURLSession sessionWithConfiguration:cfg delegate:self delegateQueue:NSOperationQueue.mainQueue];
-    self.task=[self.session downloadTaskWithRequest:request];
+    NSURL *source=self.source;
+    if(self.accumulatedBytes>=AresPhotoBatchByteLimit()){[self finish:@"Превышен общий размер фотографий."];return;}
+    uint64_t limit=MIN(AresPhotoFileLimit(),AresPhotoBatchByteLimit()-self.accumulatedBytes);
+    self.session=AresMediaStreamSession(cfg,[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES],limit,^BOOL(NSHTTPURLResponse *response){
+        return AresPhotoResponseAllowed(response,source);
+    },self,dispatch_get_main_queue());
+    self.task=[self.session dataTaskWithRequest:request];
     [self.task resume];
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request completionHandler:(void (^)(NSURLRequest *))completionHandler{
@@ -101,7 +107,7 @@ static AresPhotoTransfer *active;
         completionHandler(NSURLSessionAuthChallengePerformDefaultHandling,nil);
     else completionHandler(NSURLSessionAuthChallengeCancelAuthenticationChallenge,nil);
 }
-- (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)task didWriteData:(int64_t)delta totalBytesWritten:(int64_t)total totalBytesExpectedToWrite:(int64_t)expected{
+- (void)mediaSession:(NSURLSession *)session task:(NSURLSessionTask *)task received:(int64_t)delta total:(int64_t)total expected:(int64_t)expected{
     if(self.finished || self.failure || task!=self.task)return;
     if(self.accumulatedBytes>=AresPhotoBatchByteLimit()){
         self.failure=@"Превышен общий размер фотографий.";[task cancel];return;
@@ -131,7 +137,7 @@ static AresPhotoTransfer *active;
     NSString *detail=expected>0?[NSString stringWithFormat:@"%d%%",(int)MIN(100.0,100.0*total/(double)expected)]:[NSString stringWithFormat:@"%.1f МБ",total/(1024.0*1024.0)];
     self.progress.message=[NSString stringWithFormat:@"Фото %lu из %lu: %@",(unsigned long)self.nextIndex+1,(unsigned long)self.sources.count,detail];
 }
-- (void)URLSession:(NSURLSession *)session downloadTask:(NSURLSessionDownloadTask *)task didFinishDownloadingToURL:(NSURL *)location{
+- (void)mediaSession:(NSURLSession *)session task:(NSURLSessionTask *)task finishedFile:(NSURL *)location{
     if(self.finished || task!=self.task || self.failure)return;
     NSHTTPURLResponse *r=(NSHTTPURLResponse *)task.response;
     if(![self eligibleNow] || self.presenter.presentedViewController!=self.progress || !AresPhotoResponseAllowed(r,self.source)){self.failure=@"Получен неподдерживаемый ответ сервера или источник изменился.";return;}

@@ -44,9 +44,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 body = gzip.compress(PNG)
             if p == "/slow":
                 body = b"x" * (512 * 1024)
+            if p in ("/large", "/chunked-large"):
+                body = b"x" * (1024*1024+65536)
             self.send_response(status)
             self.send_header("Content-Type", "image/png")
-            self.send_header("Content-Length", str(len(body) + (4096 if p == "/cut" else 0)))
+            if p == "/chunked-large":
+                self.send_header("Transfer-Encoding", "chunked")
+            else:
+                self.send_header("Content-Length", str(len(body) + (4096 if p == "/cut" else 0)))
             if p == "/partial":
                 self.send_header("Content-Range", f"bytes 0-{len(body)-1}/{len(body)+1}")
             if p == "/encoded":
@@ -57,7 +62,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send_header("Connection", "close")
                 self.close_connection = True
             self.end_headers()
-            if p == "/slow":
+            if p == "/chunked-large":
+                for offset in range(0, len(body), 8192):
+                    block = body[offset:offset+8192]
+                    self.wfile.write(f"{len(block):x}\r\n".encode() + block + b"\r\n")
+                    self.wfile.flush()
+                self.wfile.write(b"0\r\n\r\n")
+                self.wfile.flush()
+            elif p == "/slow":
                 for offset in range(0, len(body), 8192):
                     self.wfile.write(body[offset:offset+8192])
                     self.wfile.flush()
@@ -81,7 +93,7 @@ def main():
             server.shutdown()
             thread.join(timeout=5)
     assert seen["/ok"] == 2, seen
-    for p in ("/corrupt","/partial","/redirect","/denied","/encoded","/cut","/slow"):
+    for p in ("/corrupt","/partial","/redirect","/denied","/encoded","/cut","/slow","/large","/chunked-large"):
         assert seen[p] >= 1, (p, seen)
     assert seen["/must-not-follow"] == 0, seen
     assert not violations, violations
