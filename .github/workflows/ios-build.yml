@@ -48,6 +48,10 @@ jobs:
         run: python3 Tests/test_inventory.py
       - name: Full-app package platform preflight unit tests
         run: python3 Tests/test_ipa_preflight.py
+      - name: Test Host Xcode project structural preflight
+        run: |
+          python3 Tests/test_ui_project.py
+          xcrun swiftc -frontend -parse -swift-version 5 Tests/UI/HostUITests.swift
       - name: Build ARM64 iOS dylib
         run: sh build-ios.sh
       - name: Verify architecture and record build metadata

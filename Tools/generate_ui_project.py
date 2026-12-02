@@ -5,15 +5,29 @@ No package dependencies or network fetches. The project is disposable.
 """
 import json
 import pathlib
+import platform
 import sys
 import xml.etree.ElementTree as ET
+from ipa_preflight import ARM64, X86_64, slices
 
 def main():
     if len(sys.argv) != 4:
         raise SystemExit("usage: generate_ui_project.py repo-root project-directory simulator-dylib")
     root, project, dylib = [pathlib.Path(p).resolve() for p in sys.argv[1:]]
-    assert dylib.is_file() and dylib.name == "AresVK.dylib"
-    project.mkdir(parents=True, exist_ok=True)
+    if not dylib.is_file() or dylib.name != "AresVK.dylib":
+        raise SystemExit("Expected existing AresVK.dylib")
+    if project.suffix != ".xcodeproj":
+        raise SystemExit("Expected .xcodeproj output directory")
+    cpu = {"arm64": ARM64, "aarch64": ARM64, "x86_64": X86_64}.get(platform.machine())
+    if cpu is None:
+        raise SystemExit("Unsupported build architecture")
+    try:
+        with dylib.open("rb") as f:
+            images = slices(f, dylib.stat().st_size)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"Invalid library platform metadata: {exc}") from exc
+    if not images or any(x["platform"] != 7 for x in images) or not any(x["cpu"] == cpu for x in images):
+        raise SystemExit("Expected iOS Simulator platform and current CPU; device dylib cannot be used")
     objects = {}
     def add(isa, **fields):
         key = f"{len(objects)+1:024X}"
@@ -30,7 +44,11 @@ def main():
         "Tests/Simulator/PhotosFixture.m", "Tests/Simulator/FilesFixture.m",
         "Tests/Simulator/main.m",
     ]
-    assert all((root / p).is_file() for p in app_sources)
+    required = app_sources + ["Tests/UI/HostUITests.swift", "Tests/Simulator/Info.plist"]
+    missing = [p for p in required if not (root / p).is_file()]
+    if missing or not (root / "Sources").is_dir():
+        raise SystemExit(f"Missing fixture inputs: {missing}; Sources directory required")
+    project.mkdir(parents=True, exist_ok=True)
     source_refs = [file(root / p, "sourcecode.c.objc") for p in app_sources]
     ui_ref = file(root / "Tests/UI/HostUITests.swift", "sourcecode.swift")
     lib_ref = file(dylib, "compiled.mach-o.dylib")
