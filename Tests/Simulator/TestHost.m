@@ -1,5 +1,6 @@
 #import "TestHost.h"
 #import "FixturePhase.h"
+#import "PhotosFixture.h"
 #import "AresRuntime.h"
 #import "AresPreferences.h"
 #import "AresFeedProjection.h"
@@ -14,6 +15,7 @@
 #import "AresMediaOperationLease.h"
 #import "AresAudioExport.h"
 #import "AresAudioExportFile.h"
+#import <Photos/Photos.h>
 #include <assert.h>
 #include <mach/mach.h>
 #import <QuartzCore/QuartzCore.h>
@@ -60,8 +62,17 @@ NSData *AresFixtureWave(void);
 @property(nonatomic,strong) NSURL *interactiveRoot;
 @property(nonatomic,weak) UIDocumentPickerViewController *interactivePicker;
 @property(nonatomic,strong) AresMediaOperationLease *interactiveLease;
+@property(nonatomic,strong) NSProgress *videoOperation;
+@property(nonatomic,strong) UIProgressView *videoProgressView;
+@property(nonatomic,strong) UILabel *videoStatusLabel;
+@property(nonatomic,copy) NSString *videoStatus;
+@property(nonatomic) float videoProgress;
+@property(nonatomic) BOOL videoSaving;
 - (void)beginFixtureExport;
 - (void)finishFixtureExport:(NSString *)status;
+- (void)beginFixtureVideo;
+- (void)cancelFixtureVideo;
+- (void)updateFixtureVideo;
 - (void)updateLifecycle;
 - (void)runNavigationBenchmark;
 - (void)verifyLocalExport;
@@ -154,11 +165,17 @@ NSData *AresFixtureWave(void);
     for(AresHiddenViewLease *lease in self.viewLeases)[lease restore];
     [self.viewLeases removeAllObjects];[self.callLease restore];self.callLease=nil;
 }
-- (void)show:(NSString *)screen{self.screen=screen;[self refresh];}
+- (void)show:(NSString *)screen{
+    if(![screen isEqual:@"video"])[self cancelFixtureVideo];
+    self.screen=screen;
+    [self refresh];
+}
 - (void)refresh{
     [self releaseVisibility];
     for(UIView *v in self.content.arrangedSubviews){[self.content removeArrangedSubview:v];[v removeFromSuperview];}
     for(NSString *key in [self.buttons.allKeys copy])if([key hasPrefix:@"row."])[self.buttons removeObjectForKey:key];
+    self.videoProgressView=nil;
+    self.videoStatusLabel=nil;
     self.status.text=@"";self.copiedText=nil;
     self.heading.text=[@"AresVK Test Host — " stringByAppendingString:self.screen?:@"feed"];
     NSSet *enabled=self.preferences.visualFeatures;
@@ -200,6 +217,20 @@ NSData *AresFixtureWave(void);
                 if(allowed)host.ordinaryActions++;else host.blockedActions++;
                 host.status.text=allowed?@"Разрешённый тестовый материал":@"Нет права экспорта";
             }]];
+            if(!music && self.interactive && [media[@"id"] isEqual:@"v1"]){
+                [self.content addArrangedSubview:[self action:@"row.video_save" title:@"Сохранить тестовое видео в «Фото»"
+                    perform:^{[weak beginFixtureVideo];}]];
+                self.videoProgressView=[[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+                self.videoProgressView.accessibilityIdentifier=@"video.export.progress";
+                self.videoProgressView.accessibilityLabel=@"Копирование тестового видео";
+                [self.content addArrangedSubview:self.videoProgressView];
+                self.videoStatusLabel=[self label:@""];
+                self.videoStatusLabel.accessibilityIdentifier=@"video.export.status";
+                [self.content addArrangedSubview:self.videoStatusLabel];
+                [self.content addArrangedSubview:[self action:@"row.video_cancel" title:@"Отменить сохранение видео"
+                    perform:^{[weak cancelFixtureVideo];}]];
+                [self updateFixtureVideo];
+            }
         }
     }else if([self.screen isEqual:@"profiles"]){
         for(NSDictionary *profile in self.profiles){
@@ -239,7 +270,7 @@ static uint64_t FixtureFootprint(void){
     return info.phys_footprint;
 }
 - (void)runNavigationBenchmark{
-    if(!self.interactive || self.exportPending || self.backgrounded)return;
+    if(!self.interactive || self.exportPending || self.videoOperation || self.backgrounded)return;
     NSString *previous=self.screen;
     [self show:@"messages"];[self show:@"feed"]; // warm-up
     uint64_t before=FixtureFootprint();
@@ -293,6 +324,70 @@ static BOOL FixtureWaveMatches(NSURL *url){
     if(verified)self.status.text=@"Saved WAV bytes verified";
     else if(names && (names.count==0 || [names isEqualToArray:@[FixtureExportFolderMarker]]))self.status.text=@"No saved WAV";
     else self.status.text=@"Saved WAV not verified";
+}
+- (void)updateFixtureVideo{
+    BOOL pending=self.videoOperation!=nil;
+    self.buttons[@"row.video_save"].enabled=!pending;
+    UIButton *cancel=self.buttons[@"row.video_cancel"];
+    cancel.hidden=!pending || self.videoSaving;
+    cancel.enabled=!self.videoOperation.cancelled;
+    self.videoProgressView.hidden=!pending && self.videoProgress==0;
+    [self.videoProgressView setProgress:self.videoProgress animated:NO];
+    self.videoStatusLabel.text=self.videoStatus;
+    self.videoStatusLabel.hidden=!self.videoStatus.length;
+}
+- (void)cancelFixtureVideo{
+    if(!self.videoOperation || self.videoOperation.cancelled || self.videoSaving)return;
+    [self.videoOperation cancel];
+    self.videoStatus=@"Отмена сохранения видео…";
+    [self updateFixtureVideo];
+}
+- (void)beginFixtureVideo{
+    if(!self.interactive || self.backgrounded || self.videoOperation || self.presentedViewController ||
+       !self.view.window || ![self.screen isEqual:@"video"])return;
+    AresMediaOperationLease *lease=[AresMediaOperationLease acquire];
+    if(!lease){
+        self.videoStatus=@"Дождитесь завершения текущего экспорта";
+        [self updateFixtureVideo];
+        return;
+    }
+
+    NSProgress *operation=[NSProgress progressWithTotalUnitCount:1];
+    self.videoOperation=operation;
+    self.videoProgress=0;
+    PHAuthorizationStatus status=[PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelAddOnly];
+    self.videoStatus=status==PHAuthorizationStatusNotDetermined?@"Ожидание разрешения «Фото»…":@"Подготовка видео…";
+    [self updateFixtureVideo];
+    void (^start)(void)=^{
+        AresExportFixtureVideo(operation,^(uint64_t copied,uint64_t total){
+            self.videoProgress=(float)((double)copied/(double)total);
+            self.videoStatus=@"Копирование видео…";
+            [self updateFixtureVideo];
+        },^{
+            self.videoSaving=YES;
+            self.videoStatus=@"Сохранение в «Фото»…";
+            [self updateFixtureVideo];
+        },^(AresFixtureVideoResult result){
+            [lease releaseReservation];
+            self.videoOperation=nil;
+            self.videoSaving=NO;
+            switch(result){
+                case AresFixtureVideoSaved: self.videoStatus=@"Тестовое видео сохранено в «Фото»"; break;
+                case AresFixtureVideoCancelled: self.videoStatus=@"Сохранение видео отменено"; break;
+                case AresFixtureVideoPermissionDenied: self.videoStatus=@"Нет разрешения на добавление в «Фото»"; break;
+                case AresFixtureVideoFailed: self.videoStatus=@"Не удалось завершить экспорт видео"; break;
+            }
+            if(result!=AresFixtureVideoSaved)self.videoProgress=0;
+            [self updateFixtureVideo];
+        });
+    };
+    if(status==PHAuthorizationStatusNotDetermined){
+        [PHPhotoLibrary requestAuthorizationForAccessLevel:PHAccessLevelAddOnly handler:^(PHAuthorizationStatus decided){
+            dispatch_async(dispatch_get_main_queue(),start);
+        }];
+        return;
+    }
+    start();
 }
 - (void)beginFixtureExport{
     if(!self.interactive || self.exportPending || self.presentedViewController || !self.view.window)return;
@@ -384,7 +479,7 @@ UIViewController *AresMakeInteractiveTestHost(void){
 void AresInteractiveHostBackground(UIViewController *controller){
     if(![controller isKindOfClass:AresTestHostController.class])return;
     AresTestHostController *host=(id)controller;if(!host.interactive)return;
-    host.backgrounded=YES;host.backgroundCount++;[host releaseVisibility];[host updateLifecycle];
+    host.backgrounded=YES;host.backgroundCount++;[host cancelFixtureVideo];[host releaseVisibility];[host updateLifecycle];
 }
 void AresInteractiveHostActive(UIViewController *controller){
     if(![controller isKindOfClass:AresTestHostController.class])return;

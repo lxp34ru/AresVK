@@ -16,12 +16,12 @@
 #import "AresBarItemLease.h"
 #import "TestHost.h"
 #import "FixturePhase.h"
+#import "PhotosFixture.h"
 #include <assert.h>
 #include <dlfcn.h>
 
 void TestRuntimePolicy(void);
 void TestVideoPolicy(void);
-NSDictionary *RunFixturePhotos(BOOL granted);
 NSDictionary *RunFixtureFiles(UIViewController *presenter);
 NSDictionary *RunAccountlessFixture(UIViewController *parent,NSString *launchID);
 // Deliberately similar class name inside a DIFFERENT bundle. The production guard

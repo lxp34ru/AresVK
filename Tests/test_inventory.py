@@ -1,12 +1,12 @@
 import csv,json,re,pathlib
 root=pathlib.Path(__file__).resolve().parents[1]
-rows=json.loads((root/'Docs/feature_inventory.json').read_text())
-with (root/'Docs/feature_inventory.csv').open(newline='') as f:
+rows=json.loads((root/'Docs/feature_inventory.json').read_text(encoding='utf-8'))
+with (root/'Docs/feature_inventory.csv').open(encoding='utf-8',newline='') as f:
     csvrows=list(csv.DictReader(f))
 assert len(rows)==len(csvrows)==122
 assert all({k:str(v) for k,v in a.items()}==b for a,b in zip(rows,csvrows))
 ids=[r['id'] for r in rows];assert len(set(ids))==len(ids)
-catalog=(root/'Sources/FeatureCatalog.inc').read_text()
+catalog=(root/'Sources/FeatureCatalog.inc').read_text(encoding='utf-8')
 visible=re.findall(r'^\{\s*@"([^"]+)"',catalog,re.M)
 assert len(visible)==len(set(visible))
 assert set(visible)=={r['id'] for r in rows if r['state']!='excluded'}
@@ -15,7 +15,7 @@ for r in rows:
         assert re.search(r'^\{\s*@"'+re.escape(r['id'])+r'".*ARES_RESTRICTED',catalog,re.M)
 print('PASS: 122 inventory entries, unique IDs, CSV/JSON/catalog agreement, exclusions and restrictions')
 
-context=(root/'Sources/AresContextEntries.inc').read_text()
+context=(root/'Sources/AresContextEntries.inc').read_text(encoding='utf-8')
 context_ids=re.findall(r'@"([^"]+)"',context)
 assert len(context_ids)==len(set(context_ids))==20
 assert set(context_ids)<=set(visible)
@@ -35,8 +35,9 @@ assert {r['id'] for r in rows if r['state']=='local_source'}=={'ExportPreference
 assert {'ImportedAudios','LocalAudioExport','AudioDeleteConfirmation'}<={r['id'] for r in rows if r['state']=='excluded'}
 assert next(r for r in rows if r['id']=='MusicDownload')['state']=='host_partial'
 assert next(r for r in rows if r['id']=='DownloadViaChips')['state']=='host_partial'
-assert 'AresAudioLibrary' not in (root/'Sources/AresUI.m').read_text()
-assert 'chooseLocalAudio' not in (root/'Sources/AresUI.m').read_text()
+ui=(root/'Sources/AresUI.m').read_text(encoding='utf-8')
+assert 'AresAudioLibrary' not in ui
+assert 'chooseLocalAudio' not in ui
 print('PASS: standalone audio library and local import removed; track integration not misreported')
 
 required={'NoMusicRestricts','NoSsDetection','UnBlacklist','UnNSFW'}
@@ -46,7 +47,7 @@ assert all(re.search(r'^\{\s*@"'+re.escape(i)+r'".*ARES_UNIMPLEMENTED',catalog,r
 print('PASS: all four requested features remain planned; no false readiness')
 
 
-prefs=(root/'Sources/AresPreferences.m').read_text()
+prefs=(root/'Sources/AresPreferences.m').read_text(encoding='utf-8')
 body=prefs.split('dispatch_once(&once,^{keys=@[',1)[1].split('];',1)[0]
 persisted=set(re.findall(r'@"([^"]+)"',body))
 assert len(persisted)==30 and persisted<=partial
