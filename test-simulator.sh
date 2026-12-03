@@ -136,8 +136,9 @@ python3 - "$OUT/result-first.json" "$OUT/result-relaunch.json" <<'PY'
 import json,sys,uuid
 reports=[json.load(open(p)) for p in sys.argv[1:]]
 for r in reports:
-    assert r["result"]=="PASS" and len(r["tests"])==12
+    assert r["result"]=="PASS" and len(r["tests"])==13
     assert "native settings entry and unavailable panel rows" in r["tests"]
+    assert "bounded selected images and verified native progress values" in r["tests"]
     uuid.UUID(r["launch_id"])
     host=r["test_host"]
     assert host["scope"]=="synthetic UIKit screens; shared production policies; NOT native Hvosty adapters"

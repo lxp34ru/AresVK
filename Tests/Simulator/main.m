@@ -7,6 +7,8 @@
 #import "AresPreferences.h"
 #import "AresTextPolicy.h"
 #import "AresGraffitiImage.h"
+#import "AresHostBrand.h"
+#import "AresLocalImage.h"
 #import "AresTranslationBridge.h"
 #import "AresFeedPolicy.h"
 #import "AresVisibilityPolicy.h"
@@ -102,6 +104,9 @@ static void RunGuards(void){
     RequireInactive(AresRequestHostExtras(@"DisableMarusya",YES));
     RequireInactive(AresRequestWidgets(YES));
     RequireInactive(AresRequestTracking(YES));RequireInactive(AresRequestGraffiti(YES));RequireInactive(AresRequestPhotoExport(YES));RequireInactive(AresRequestStoryExport(YES));
+    RequireInactive(AresRequestPollResults(YES));RequireInactive(AresRequestNativeVideoProgress(YES));RequireInactive(AresRequestSendGraffiti(YES));
+    assert(AresHostBrandStatus()==ARES_HOST_CHANGED);
+    AresRestoreHostBrand();
     RequireInactive(AresRequestCall(NO,YES));RequireInactive(AresRequestCall(YES,YES));
     RequireInactive(AresRequestCallButton(NO,YES));RequireInactive(AresRequestCallButton(YES,YES));
     RequireInactive(AresRequestVisibility(@"HideChatBanner",YES));
@@ -165,6 +170,22 @@ static void RunUIKit(UIViewController *controller){
     assert(AresCompactGraffitiImage(compact)==compact);
     CGImageAlphaInfo alpha=CGImageGetAlphaInfo(compact.CGImage);
     assert(alpha==kCGImageAlphaPremultipliedFirst || alpha==kCGImageAlphaPremultipliedLast || alpha==kCGImageAlphaFirst || alpha==kCGImageAlphaLast);
+    NSURL *directory=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];
+    NSFileManager *files=NSFileManager.defaultManager;
+    assert([files createDirectoryAtURL:directory withIntermediateDirectories:NO attributes:nil error:nil]);
+    NSURL *source=[directory URLByAppendingPathComponent:@"selected.png"];
+    NSData *original=UIImagePNGRepresentation(compact);
+    assert([original writeToURL:source atomically:YES]);
+    NSData *png=AresReadLocalPNG(source,48,24576);
+    assert(png.length && png.length<=24576);
+    UIImage *icon=[UIImage imageWithData:png];
+    assert(icon && CGImageGetWidth(icon.CGImage)==48 && CGImageGetHeight(icon.CGImage)==24);
+    assert(!AresReadLocalPNG(source,48,1) && !AresReadLocalPNG(directory,48,24576));
+    assert([[NSData dataWithContentsOfURL:source] isEqualToData:original]);
+    assert([files removeItemAtURL:directory error:nil]);
+    assert(AresVerifiedProgressPercent(0.25,25)==25 && AresVerifiedProgressPercent(0.25,0.25)==25);
+    assert(AresVerifiedProgressPercent(1,100)==100 && AresVerifiedProgressPercent(0.99999,99.999)==99);
+    assert(AresVerifiedProgressPercent(0.25,75)==NSNotFound && AresVerifiedProgressPercent(-1,15)==NSNotFound);
     // Actual UIKit objects, not a re-signed or simulated copy of the VK client.
     UITextView *text=[[UITextView alloc] initWithFrame:CGRectMake(12,40,300,100)];
     text.editable=NO;text.text=@"Проверка текста";
@@ -295,9 +316,9 @@ static void RunSettingsRows(void){
     [panel viewWillAppear:NO];
     UITableViewCell *diagnostics=SettingsCell(panel,@"Диагностика AresVK");
     assert(diagnostics.accessoryType==UITableViewCellAccessoryDisclosureIndicator && !diagnostics.accessoryView);
-    UITableViewCell *planned=SettingsCell(panel,@"Показывать ответы в опросах");
-    assert([planned.detailTextLabel.text isEqualToString:@(AresReason(ARES_UNIMPLEMENTED))]);
-    assert(!planned.accessoryView && planned.accessoryType==UITableViewCellAccessoryNone);
+    UITableViewCell *poll=SettingsCell(panel,@"Показывать ответы в опросах");
+    assert([poll.detailTextLabel.text isEqualToString:@(AresReason(ARES_HOST_CHANGED))]);
+    assert(!poll.accessoryView && poll.accessoryType==UITableViewCellAccessoryNone);
     UISwitch *filter=(UISwitch *)SettingsCell(panel,@"Показывать недоступные функции").accessoryView;
     assert([filter isKindOfClass:UISwitch.class] && filter.on);
     filter.on=NO;
@@ -486,7 +507,7 @@ static BOOL FixtureRunsRegression(void){
         extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting",@"UIKit single visibility lease and owner lifetime",@"UIKit bar item visibility and changed action",@"UIKit menu reuse and current-label guard",@"shared media reservation and stale release"]];
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":launchID,
           @"accountless":extended,@"test_host":testHost,@"photos_fixture":photos,@"files_fixture":files,
-          @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"native settings entry and unavailable panel rows",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha"]};
+          @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"native settings entry and unavailable panel rows",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha",@"bounded selected images and verified native progress values"]};
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
         NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
         assert(data && documents);

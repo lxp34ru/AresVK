@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 
 final class HostUITests: XCTestCase {
@@ -197,6 +198,18 @@ final class HostUITests: XCTestCase {
         )).firstMatch
     }
 
+    private func openFolderTile(_ folder: XCUIElement, in app: XCUIApplication) {
+        let icon = folder.images.firstMatch
+        let view = app.collectionViews["File View"].firstMatch
+        if view.value as? String == "Icon Mode", icon.exists, !icon.frame.isEmpty, folder.frame.contains(icon.frame) {
+            // In icon mode the cell extends past the icon and its default hit
+            // point can land on the name below it without opening the folder.
+            icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        } else {
+            folder.tap()
+        }
+    }
+
     private func selectLocalExportFolder(_ app: XCUIApplication) {
         if atExportFolder(app) { return }
         let container = pickerItem("AresVK Test Host", in: app)
@@ -226,13 +239,16 @@ final class HostUITests: XCTestCase {
             if !available { evidence(app, "files-container") }
             XCTAssertTrue(available, "The local AresVK Test Host container did not mount")
             guard available else { return }
-            container.tap()
+            openFolderTile(container, in: app)
         }
-        let available = destination.waitForExistence(timeout: 30)
-        if !available { evidence(app, "files-container-contents") }
-        XCTAssertTrue(available, "Files did not open the AresVK Test Host container")
-        guard available else { return }
-        destination.tap()
+        let available = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.atExportFolder(app) || (destination.exists && destination.isHittable)
+        }, object: app)], timeout: 30)
+        if atExportFolder(app) { return }
+        if available != .completed { evidence(app, "files-container-contents") }
+        XCTAssertEqual(available, .completed, "Files did not open the AresVK Test Host container")
+        guard available == .completed else { return }
+        openFolderTile(destination, in: app)
         let selected = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             self.atExportFolder(app)
         }, object: app)], timeout: 25)

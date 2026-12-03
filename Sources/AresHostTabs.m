@@ -1,5 +1,6 @@
 #import "AresHost.h"
 #import "AresHostProbe.h"
+#import "AresHostBrand.h"
 #import "AresRuntime.h"
 #import "AresTabPolicy.h"
 #import <objc/runtime.h>
@@ -19,13 +20,24 @@ static int Kind(NSString *key){return [key isEqualToString:@"StartupTab"]?0:[key
 BOOL AresHostTabSetting(NSString *key){return Kind(key)>=0;}
 static BOOL Exact(id obj,NSString *name){return obj && object_getClass(obj)==objc_lookUpClass(name.UTF8String);}
 static AresStatus Own(NSString *cls,NSString *sel,NSString *abi,Class base,Method *out){return AresOwnMethod(cls,sel,abi,base,out);}
+static AresStatus CheckMainLayout(Method *out){
+    if(quarantined[1])return ARES_QUARANTINED;
+    Method m=NULL;
+    AresStatus status=Own(Main,@"viewDidLayoutSubviews",@"v16@0:8",UIViewController.class,&m);
+    if(status!=ARES_READY)return status;
+    if(hooks[1] && method_getImplementation(m)!=hooks[1])return ARES_QUARANTINED;
+    if(out)*out=m;
+    return ARES_READY;
+}
+AresStatus AresMainLayoutStatus(void){return CheckMainLayout(NULL);}
 static AresStatus Check(int kind,Method *out){
     if(kind<0)return ARES_UNIMPLEMENTED;
     if(kind==2)return CustomStatus();
     if(!NSThread.isMainThread)return ARES_INIT_FAILED;
     if(quarantined[kind])return ARES_QUARANTINED;
     if(!AresVerifiedHost())return ARES_HOST_CHANGED;
-    Method m=NULL;AresStatus s=Own(Main,kind==0?@"viewDidAppear:":@"viewDidLayoutSubviews",kind==0?@"v20@0:8B16":@"v16@0:8",UIViewController.class,&m);
+    Method m=NULL;
+    AresStatus s=kind==0?Own(Main,@"viewDidAppear:",@"v20@0:8B16",UIViewController.class,&m):CheckMainLayout(&m);
     if(s!=ARES_READY)return s;
     if(hooks[kind] && method_getImplementation(m)!=hooks[kind])return ARES_QUARANTINED;
     for(NSString *sel in @[@"viewControllers",@"currentItems",@"selectedViewController"]){
@@ -225,21 +237,44 @@ static void ApplyBadge(UIViewController *main){
     }
     busy=NO;
 }
+AresStatus AresInstallMainLayout(void){
+    Method m=NULL;
+    AresStatus status=CheckMainLayout(&m);
+    if(status!=ARES_READY || hooks[1])return status;
+    IMP previous=method_getImplementation(m);
+    SEL selector=method_getName(m);
+    if(!previous)return ARES_INIT_FAILED;
+    IMP hook=imp_implementationWithBlock(^void(UIViewController *main){
+        ((void(*)(id,SEL))previous)(main,selector);
+        if(!NSThread.isMainThread || !Exact(main,Main))return;
+        if(badgeStates)ApplyBadge(main);
+        AresApplyHostBrand(main);
+    });
+    if(!hook)return ARES_INIT_FAILED;
+    if(!AresInstallIMP(m,previous,hook)){
+        imp_removeBlock(hook);quarantined[1]=YES;return ARES_QUARANTINED;
+    }
+    hooks[1]=hook;
+    return ARES_READY;
+}
 static AresStatus Install(int kind){
+    if(kind!=0 && kind!=1)return ARES_UNIMPLEMENTED;
     Method m=NULL;AresStatus s=Check(kind,&m);if(s!=ARES_READY)return s;
+    if(kind==1){
+        s=AresInstallMainLayout();
+        if(s==ARES_READY && !badgeStates)badgeStates=[NSMapTable weakToStrongObjectsMapTable];
+        return s;
+    }
     if(hooks[kind])return ARES_READY;
     IMP previous=method_getImplementation(m);SEL selector=method_getName(m);if(!previous)return ARES_INIT_FAILED;
-    IMP hook=kind==0?imp_implementationWithBlock(^void(UIViewController *main,BOOL animated){
+    IMP hook=imp_implementationWithBlock(^void(UIViewController *main,BOOL animated){
         ((void(*)(id,SEL,BOOL))previous)(main,selector,animated);
         ApplyStartup(main);
         TryRestoreCustomization(main);
-    }):imp_implementationWithBlock(^void(UIViewController *main){
-        ((void(*)(id,SEL))previous)(main,selector);ApplyBadge(main);
     });
     if(!hook)return ARES_INIT_FAILED;
     if(!AresInstallIMP(m,previous,hook)){imp_removeBlock(hook);quarantined[kind]=YES;return ARES_QUARANTINED;}
     hooks[kind]=hook;
-    if(kind==1 && !badgeStates)badgeStates=[NSMapTable weakToStrongObjectsMapTable];
     return ARES_READY;
 }
 static void Explain(UIViewController *p,NSString *title,NSString *message){

@@ -3,6 +3,13 @@
 NS_ASSUME_NONNULL_BEGIN
 AresStatus AresInstallSettingsEntry(void (^openPanel)(UIViewController *presenter));
 AresStatus AresSettingsEntryStatus(void);
+AresStatus AresPollResultsStatus(void);
+BOOL AresPollResultsEnabled(void);
+AresState AresRequestPollResults(BOOL requested);
+AresStatus AresNativeVideoProgressStatus(void);
+BOOL AresNativeVideoProgressEnabled(void);
+AresState AresRequestNativeVideoProgress(BOOL requested);
+NSInteger AresVerifiedProgressPercent(double rendered,double reported);
 // Adds a native control to a settings surface that is already on screen.
 BOOL AresAttachSettingsEntry(UIViewController *presenter, void (^openPanel)(UIViewController *presenter));
 AresStatus AresCallStatus(void);
@@ -86,6 +93,9 @@ AresState AresRequestTracking(BOOL enable);
 AresStatus AresGraffitiStatus(void);
 BOOL AresGraffitiEnabled(void);
 AresState AresRequestGraffiti(BOOL enable);
+AresStatus AresSendGraffitiStatus(void);
+BOOL AresSendGraffitiEnabled(void);
+AresState AresRequestSendGraffiti(BOOL requested);
 AresStatus AresPhotoExportStatus(void);
 BOOL AresPhotoExportEnabled(void);
 AresState AresRequestPhotoExport(BOOL enable);
