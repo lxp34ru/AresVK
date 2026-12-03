@@ -41,11 +41,12 @@ final class HostUITests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, on ? "1" : "0")
     }
 
-    private func status(_ expected: String, _ app: XCUIApplication) {
+    private func status(_ expected: String, _ app: XCUIApplication, labelID: String = "host.status",
+                        timeout: TimeInterval = 12) {
         let predicate = NSPredicate(format: "label == %@", expected)
-        let element = app.staticTexts["host.status"]
+        let element = app.staticTexts[labelID]
         let wait = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        let result = XCTWaiter.wait(for: [wait], timeout: 12)
+        let result = XCTWaiter.wait(for: [wait], timeout: timeout)
         if result != .completed { evidence(app, "status-mismatch") }
         XCTAssertEqual(result, .completed, "Expected \(expected), actual \(element.exists ? element.label : "<missing>")")
     }
@@ -127,6 +128,19 @@ final class HostUITests: XCTestCase {
         tap("host.benchmark", app)
         let metrics = app.staticTexts["host.metrics"]
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format:"label == %@", "Benchmark recorded: 60 cycles"), object: metrics)], timeout:20), .completed)
+    }
+
+    func testFixtureVideoExportFromScreen() {
+        let app = host(reset: false)
+        tap("nav.video", app)
+        let progress = app.descendants(matching: .any)["video.export.progress"].firstMatch
+        XCTAssertFalse(progress.exists)
+        tap("row.video_save", app)
+        status("Тестовое видео сохранено в «Фото»", app, labelID: "video.export.status", timeout: 40)
+        XCTAssertTrue(progress.exists)
+        XCTAssertEqual(progress.value as? String, "100%")
+        XCTAssertTrue(app.buttons["row.video_save"].isEnabled)
+        XCTAssertFalse(app.buttons["row.video_cancel"].exists)
     }
 
     private let exportFolder = "AresVK Export Tests"

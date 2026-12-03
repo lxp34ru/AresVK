@@ -25,6 +25,9 @@ python3 Tools/generate_ui_project.py "$ROOT" "$PROJECT" "$DYLIB"
 # and any newly produced measurements even if XCTest fails.
 DATA=$(xcrun simctl get_app_container "$DEVICE" org.aresvk.fixture data)
 rm -f "$DATA/Documents/ares-navigation-metrics.json"
+# Give the installed fixture add-only access on this disposable simulator.
+# The isolated regressions use separate launches to verify denial and cancellation.
+xcrun simctl privacy "$DEVICE" grant photos-add org.aresvk.fixture
 PIPE="$OUT/xcodebuild.pipe"
 mkfifo "$PIPE"
 # Stream and retain the same log, including a partial run stopped by CI.

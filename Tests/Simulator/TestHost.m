@@ -247,6 +247,7 @@ NSData *AresFixtureWave(void);
                 [self.content addArrangedSubview:[self action:@"row.video_save" title:@"Сохранить тестовое видео в «Фото»"
                     perform:^{[weak beginFixtureVideo];}]];
                 self.videoProgressView=[[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+                self.videoProgressView.isAccessibilityElement=YES;
                 self.videoProgressView.accessibilityIdentifier=@"video.export.progress";
                 self.videoProgressView.accessibilityLabel=@"Копирование тестового видео";
                 [self.content addArrangedSubview:self.videoProgressView];
@@ -333,6 +334,8 @@ static BOOL FixtureWaveMatches(NSURL *url){
     cancel.enabled=!self.videoOperation.cancelled;
     self.videoProgressView.hidden=!pending && self.videoProgress==0;
     [self.videoProgressView setProgress:self.videoProgress animated:NO];
+    self.videoProgressView.accessibilityValue=[NSNumberFormatter localizedStringFromNumber:@(self.videoProgress)
+                                                                               numberStyle:NSNumberFormatterPercentStyle];
     self.videoStatusLabel.text=self.videoStatus;
     self.videoStatusLabel.hidden=!self.videoStatus.length;
 }
