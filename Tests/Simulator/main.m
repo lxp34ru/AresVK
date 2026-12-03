@@ -203,7 +203,8 @@ static void RunUIKit(UIViewController *controller){
 @end
 
 static void RunSettingsEntry(UIViewController *root){
-    UINavigationController *nav=root.navigationController;
+    UIWindow *window=root.viewIfLoaded.window;
+    assert(window);
     AresSettingsSurfaceFixture *settings=[AresSettingsSurfaceFixture new];
     __weak UIViewController *expected=settings;
     __block NSUInteger opens=0;
@@ -214,7 +215,13 @@ static void RunSettingsEntry(UIViewController *root){
     assert(!AresVerifiedHost() && !AresAttachSettingsEntry(settings,open));
     UIBarButtonItem *native=[[UIBarButtonItem alloc] initWithTitle:@"Штатная кнопка" style:UIBarButtonItemStylePlain target:nil action:NULL];
     settings.navigationItem.rightBarButtonItems=@[native];
-    [nav pushViewController:settings animated:NO];
+    // Keep the shared fixture root in its window during these UIKit transitions.
+    UINavigationController *nav=[[UINavigationController alloc] initWithRootViewController:settings];
+    [root addChildViewController:nav];
+    nav.view.frame=root.view.bounds;
+    nav.view.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+    [root.view addSubview:nav.view];
+    [nav didMoveToParentViewController:root];
     [nav setNavigationBarHidden:YES animated:NO];
     UITableView *table=(UITableView *)settings.view;
     UIView *header=[[UIView alloc] initWithFrame:CGRectMake(0,0,100,44)];
@@ -252,7 +259,12 @@ static void RunSettingsEntry(UIViewController *root){
     table.tableFooterView=nil;
     assert(AresAttachSettingsEntry(settings,open) && table.tableFooterView==button);
     assert([settings.navigationItem.rightBarButtonItems isEqualToArray:@[native]]);
-    assert([nav popViewControllerAnimated:NO]==settings && nav.topViewController==root);
+    [nav willMoveToParentViewController:nil];
+    [nav.view removeFromSuperview];
+    [nav removeFromParentViewController];
+    assert(root.viewIfLoaded.window==window && root.navigationController.topViewController==root);
+    [button sendActionsForControlEvents:UIControlEventTouchUpInside];
+    assert(opens==3);
     assert(AresSettingsEntryStatus()==ARES_HOST_CHANGED);
 }
 
@@ -272,7 +284,7 @@ static UITableViewCell *SettingsCell(UITableViewController *panel,NSString *titl
 static void RunSettingsRows(void){
     Class panelClass=NSClassFromString(@"AresPanel");
     assert([panelClass isSubclassOfClass:UITableViewController.class]);
-    UITableViewController *panel=[[panelClass alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    UITableViewController *panel=[(UITableViewController *)[panelClass alloc] initWithStyle:UITableViewStyleInsetGrouped];
     NSString *suite=[@"org.aresvk.fixture.settings." stringByAppendingString:NSUUID.UUID.UUIDString];
     NSUserDefaults *defaults=[[NSUserDefaults alloc] initWithSuiteName:suite];
     AresPreferences *preferences=[[AresPreferences alloc] initWithDefaults:defaults];
