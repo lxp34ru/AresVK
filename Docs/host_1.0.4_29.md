@@ -3,14 +3,17 @@ Local inspection of the supplied main executable; SHA256 ac7be5ccca37347695620d6
 
 | Class | Selector | ABI | Scope |
 |---|---|---|---|
-| _TtC14GEFrostMistral32UserSettingsScreenViewController | viewDidAppear: | v20@0:8B16 | Experimental settings navigation button; original called first |
+| _TtC14GEFrostMistral32UserSettingsScreenViewController | viewDidAppear: | v20@0:8B16 | Settings entry on the exact controller after the original appearance callback |
+| _TtC14GEFrostMistral29Component5TableViewController | tableView:cellForRowAtIndexPath: | @32@0:8@16@24 | Verified immediate superclass and table data-source method, checked at installation |
 | ChatController | callInviteViewController:didSelectStartCallForPeerId:userIds:video: | v44@0:8@16q24@32B40 | Partial call confirmation; audio/video distinguished by boolean |
 | ChatController | actionHistoryDownloadPhotoWithCMID: | v24@0:8@16 | Native media action candidate, no hook |
 | ChatController | actionHistoryDownloadVideoWithCMID: | v24@0:8@16 | Native media action candidate, no hook |
 | ChatController | actionHistoryTranslateMessageWithCmid:peer:text: | v40@0:8q16q24@32 | Native translation candidate, no hook |
 | ChatController | navigationItemDidUpdate | v16@0:8 | UI candidate, no hook |
 
-Exact static method metadata does not establish semantic compatibility or runtime presence. Settings screen may use custom navigation, so the button can be absent; fallback gesture remains. Call callback covers only invitation flow and may not be used by every call route. Feature is off by default, activation is explicit and session-only. No claim of device verification. No authentication, access control, network or DRM modifications.
+The settings entry appears in the footer or header of the screen's single visible, controller-owned UIKit table when a slot is free. The UIKit navigation bar provides a route when the table cannot take the control. With both surfaces unavailable, the two-finger gesture remains available. The runtime adapter checks the exact superclass and data-source ABI. Visibility and navigation still require a physical Hvosty run.
+
+The call callback covers the invitation flow and is off by default. Activation is explicit and session-only.
 
 Main executable LC_UUID: 1fb9605646003aad97c14d93bdb85ebe. The source IPA and inspected executable SHA256 matched. Core 0.4 requires this UUID in addition to bundle ID and version.
 

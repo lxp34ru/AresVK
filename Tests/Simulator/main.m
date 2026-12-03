@@ -4,6 +4,7 @@
 #import "AresHost.h"
 #import "AresHostProbe.h"
 #import "AresCategories.h"
+#import "AresPreferences.h"
 #import "AresTextPolicy.h"
 #import "AresGraffitiImage.h"
 #import "AresTranslationBridge.h"
@@ -183,6 +184,126 @@ static void RunUIKit(UIViewController *controller){
     assert(!AresMayHideSearchTab(4,1,1,true,false));
     assert(AresFeedCanFilter(4,1,true));assert(!AresFeedCanFilter(4,4,true));
 }
+
+@interface AresSettingsSurfaceFixture : UIViewController <UITableViewDataSource,UITableViewDelegate>
+@end
+@implementation AresSettingsSurfaceFixture
+- (void)loadView {
+    UITableView *table=[[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
+    table.dataSource=self;
+    table.delegate=self;
+    self.view=table;
+}
+- (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {return 1;}
+- (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell=[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    cell.textLabel.text=@"Штатная настройка";
+    return cell;
+}
+@end
+
+static void RunSettingsEntry(UIViewController *root){
+    UINavigationController *nav=root.navigationController;
+    AresSettingsSurfaceFixture *settings=[AresSettingsSurfaceFixture new];
+    __weak UIViewController *expected=settings;
+    __block NSUInteger opens=0;
+    void (^open)(UIViewController *)=^(UIViewController *presenter){
+        assert(presenter==expected);
+        opens++;
+    };
+    assert(!AresVerifiedHost() && !AresAttachSettingsEntry(settings,open));
+    UIBarButtonItem *native=[[UIBarButtonItem alloc] initWithTitle:@"Штатная кнопка" style:UIBarButtonItemStylePlain target:nil action:NULL];
+    settings.navigationItem.rightBarButtonItems=@[native];
+    [nav pushViewController:settings animated:NO];
+    [nav setNavigationBarHidden:YES animated:NO];
+    UITableView *table=(UITableView *)settings.view;
+    UIView *header=[[UIView alloc] initWithFrame:CGRectMake(0,0,100,44)];
+    table.tableHeaderView=header;
+    [nav.view layoutIfNeeded];
+    assert(AresAttachSettingsEntry(settings,open));
+    UIButton *button=(UIButton *)table.tableFooterView;
+    assert([button isKindOfClass:UIButton.class] && [[button titleForState:UIControlStateNormal] isEqualToString:@"AresVK"]);
+    assert(AresAttachSettingsEntry(settings,open) && table.tableFooterView==button);
+    [table layoutIfNeeded];
+    [button sendActionsForControlEvents:UIControlEventTouchUpInside];
+    assert(opens==1 && table.tableHeaderView==header && table.dataSource==settings && table.delegate==settings);
+    assert([settings.navigationItem.rightBarButtonItems isEqualToArray:@[native]]);
+
+    UIView *footer=[[UIView alloc] initWithFrame:CGRectMake(0,0,100,44)];
+    table.tableFooterView=footer;
+    table.tableHeaderView=nil;
+    assert(AresAttachSettingsEntry(settings,open) && table.tableHeaderView==button && table.tableFooterView==footer);
+    [table layoutIfNeeded];
+    [button sendActionsForControlEvents:UIControlEventTouchUpInside];
+    assert(opens==2);
+    table.tableHeaderView=header;
+    assert(!AresAttachSettingsEntry(settings,open) && table.tableFooterView==footer);
+    [nav setNavigationBarHidden:NO animated:NO];
+    assert(AresAttachSettingsEntry(settings,open));
+    NSArray<UIBarButtonItem *> *items=settings.navigationItem.rightBarButtonItems;
+    UIBarButtonItem *barItem=items.lastObject;
+    assert(items.count==2 && items.firstObject==native && [barItem.title isEqualToString:@"AresVK"]);
+    assert(AresAttachSettingsEntry(settings,open) && [settings.navigationItem.rightBarButtonItems isEqualToArray:items]);
+    [button sendActionsForControlEvents:UIControlEventTouchUpInside];
+    assert(opens==2);
+    assert([UIApplication.sharedApplication sendAction:barItem.action to:barItem.target from:barItem forEvent:nil]);
+    assert(opens==3 && table.tableFooterView==footer);
+
+    table.tableFooterView=nil;
+    assert(AresAttachSettingsEntry(settings,open) && table.tableFooterView==button);
+    assert([settings.navigationItem.rightBarButtonItems isEqualToArray:@[native]]);
+    assert([nav popViewControllerAnimated:NO]==settings && nav.topViewController==root);
+    assert(AresSettingsEntryStatus()==ARES_HOST_CHANGED);
+}
+
+static UITableViewCell *SettingsCell(UITableViewController *panel,NSString *title){
+    UITableView *table=panel.tableView;
+    id<UITableViewDataSource> source=table.dataSource;
+    for(NSInteger section=0;section<[source numberOfSectionsInTableView:table];section++){
+        for(NSInteger row=0;row<[source tableView:table numberOfRowsInSection:section];row++){
+            NSIndexPath *index=[NSIndexPath indexPathForRow:row inSection:section];
+            UITableViewCell *cell=[source tableView:table cellForRowAtIndexPath:index];
+            if([cell.textLabel.text isEqualToString:title])return cell;
+        }
+    }
+    return nil;
+}
+
+static void RunSettingsRows(void){
+    Class panelClass=NSClassFromString(@"AresPanel");
+    assert([panelClass isSubclassOfClass:UITableViewController.class]);
+    UITableViewController *panel=[[panelClass alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    NSString *suite=[@"org.aresvk.fixture.settings." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults=[[NSUserDefaults alloc] initWithSuiteName:suite];
+    AresPreferences *preferences=[[AresPreferences alloc] initWithDefaults:defaults];
+    [panel setValue:@"Общие" forKey:@"selectedGroup"];
+    [panel loadViewIfNeeded];
+    [panel setValue:preferences forKey:@"preferences"];
+    [panel viewWillAppear:NO];
+    UITableViewCell *diagnostics=SettingsCell(panel,@"Диагностика AresVK");
+    assert(diagnostics.accessoryType==UITableViewCellAccessoryDisclosureIndicator && !diagnostics.accessoryView);
+    UITableViewCell *planned=SettingsCell(panel,@"Показывать ответы в опросах");
+    assert([planned.detailTextLabel.text isEqualToString:@(AresReason(ARES_UNIMPLEMENTED))]);
+    assert(!planned.accessoryView && planned.accessoryType==UITableViewCellAccessoryNone);
+    UISwitch *filter=(UISwitch *)SettingsCell(panel,@"Показывать недоступные функции").accessoryView;
+    assert([filter isKindOfClass:UISwitch.class] && filter.on);
+    filter.on=NO;
+    [filter sendActionsForControlEvents:UIControlEventValueChanged];
+    assert(![preferences.snapshot[@"showUnavailable"] boolValue] && !SettingsCell(panel,@"Показывать ответы в опросах"));
+    assert(SettingsCell(panel,@"Диагностика AresVK"));
+
+    [preferences setShowUnavailable:YES];
+    [panel setValue:@"Приватность" forKey:@"selectedGroup"];
+    [panel viewWillAppear:NO];
+    UITableViewCell *screenshot=SettingsCell(panel,@"Не оповещать о скриншоте");
+    assert([screenshot.detailTextLabel.text isEqualToString:@(AresReason(ARES_UNIMPLEMENTED))] && !screenshot.accessoryView);
+    [panel setValue:@"Сообщения" forKey:@"selectedGroup"];
+    [panel viewWillAppear:NO];
+    UITableViewCell *hostOnly=SettingsCell(panel,@"Скрыть кнопку «Аудиозвонок»");
+    assert([hostOnly.detailTextLabel.text isEqualToString:@(AresReason(ARES_HOST_CHANGED))] && !hostOnly.accessoryView);
+    [defaults removePersistentDomainForName:suite];
+}
+
 static void TestViewPairLease(void){
     assert(NSThread.isMainThread);
     UIView *owner=[UIView new],*next=[UIView new],*list=[UIView new],*header=[UIView new];
@@ -338,6 +459,7 @@ static BOOL FixtureRunsRegression(void){
         AresFixturePhase(@"runtime.guards");TestRuntimePolicy();RunGuards();RunHookLifecycle();
         UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
         AresFixturePhase(@"uikit.regression");RunUIKit(root);TestViewPairLease();TestHiddenViewLease();TestBarItemLease();TestMenuReusePolicy();TestMediaOperationLease();
+        AresFixturePhase(@"uikit.settings");RunSettingsEntry(root);RunSettingsRows();
         NSString *launchID=NSUUID.UUID.UUIDString;
         AresFixturePhase(@"accountless");NSDictionary *accountless=RunAccountlessFixture(root,launchID);
         AresFixturePhase(@"extended.start");NSDictionary *testHost=RunExtendedTestHost(root,launchID);
@@ -351,7 +473,7 @@ static BOOL FixtureRunsRegression(void){
         extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting",@"UIKit single visibility lease and owner lifetime",@"UIKit bar item visibility and changed action",@"UIKit menu reuse and current-label guard",@"shared media reservation and stale release"]];
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":launchID,
           @"accountless":extended,@"test_host":testHost,@"photos_fixture":photos,@"files_fixture":files,
-          @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha"]};
+          @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"native settings entry and unavailable panel rows",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha"]};
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
         NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
         assert(data && documents);

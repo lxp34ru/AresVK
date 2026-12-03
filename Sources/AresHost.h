@@ -3,6 +3,8 @@
 NS_ASSUME_NONNULL_BEGIN
 AresStatus AresInstallSettingsEntry(void (^openPanel)(UIViewController *presenter));
 AresStatus AresSettingsEntryStatus(void);
+// Adds a native control to a settings surface that is already on screen.
+BOOL AresAttachSettingsEntry(UIViewController *presenter, void (^openPanel)(UIViewController *presenter));
 AresStatus AresCallStatus(void);
 AresStatus AresCallStatusForVideo(BOOL video);
 BOOL AresCallEnabled(BOOL video);

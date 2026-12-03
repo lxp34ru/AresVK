@@ -1,5 +1,5 @@
 # OrwellVK 1.2 interaction reference
-Verified from Russian localization in the supplied OrwellVK_1.2_LocalCleanup_TEST1.deb. Localization is evidence of advertised placement and intent, not full runtime proof. Do not copy upstream executable or blindly port old private class names.
+Behavior and placement research is based on the Russian localization in the supplied OrwellVK_1.2_LocalCleanup_TEST1.deb. The AresVK catalog was also checked against the public Russian strings from OrwellVK 1.2 by dvntm. The four settings with adjusted titles are FeedDownload, MusicDownload, ProfileInfo and ProfilePic. DownloadAllImages uses the original count-based title in the context menu. LocalDiagnostics has an AresVK-specific title. [OrwellVK 1.2 Russian strings](https://raw.githubusercontent.com/dayanch96/OrwellVK/v1.2/Localizations/ru.lproj/Localizable.strings)
 
 | Feature | Original interaction to preserve |
 |---|---|
@@ -81,7 +81,7 @@ EcoGraffitiesDesc says compress graffiti for fast sending, useful for sticker im
 ## FeedDownload / DownloadImage / CopyLink
 The original strings describe media download and a «Скачать фото» action; the initial adapter saves an already-loaded editable photo only, not the original network file or all media. The reference label «Ссылка» is reused for a manual input fallback of «Перейти по ссылке» when the clipboard is invalid; exact original field placement was not established. No new settings categories or independent switches.
 
-DownloadAllImages uses the original catalog label «Скачать все фото» within FeedDownload. Current partial scope is the confirmed visible native cell only, not a whole arbitrary publication. No separate settings switch.
+DownloadAllImages uses the number of eligible photos in the current visible cell for the context action and confirmation titles. It is an action within FeedDownload.
 
 DownloadStoriesDesc in supplied OrwellVK: «Добавляет кнопку загрузки в контекстное меню историй». DownloadStory is «Скачать историю», DownloadAllStories is «Скачать все истории». The initial adaptation uses a preview context action inside the exact native context controller, not a proven replacement of the original menu-row placement. Only eligible editable photo stories; no video or batch story claim.
 

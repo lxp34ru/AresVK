@@ -7,9 +7,11 @@ assert len(rows)==len(csvrows)==122
 assert all({k:str(v) for k,v in a.items()}==b for a,b in zip(rows,csvrows))
 ids=[r['id'] for r in rows];assert len(set(ids))==len(ids)
 catalog=(root/'Sources/FeatureCatalog.inc').read_text(encoding='utf-8')
-visible=re.findall(r'^\{\s*@"([^"]+)"',catalog,re.M)
+entries=re.findall(r'^\{\s*@"([^"]+)",\s*@"[^"]+",\s*@"([^"]+)"',catalog,re.M)
+visible=[key for key, title in entries]
 assert len(visible)==len(set(visible))
 assert set(visible)=={r['id'] for r in rows if r['state']!='excluded'}
+assert dict(entries)=={r['id']:r['title'] for r in rows if r['state']!='excluded'}
 for r in rows:
     if r['state']=='restricted':
         assert re.search(r'^\{\s*@"'+re.escape(r['id'])+r'".*ARES_RESTRICTED',catalog,re.M)
