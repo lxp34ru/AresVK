@@ -145,34 +145,38 @@ final class HostUITests: XCTestCase {
 
     private let exportFolder = "AresVK Export Tests"
 
-    private func openFiles(_ app: XCUIApplication, waitingFor title: String) -> XCUIElement {
+    private func openFiles(_ app: XCUIApplication) -> XCUIElement {
         tap("row.export", app)
-        // The native toolbar can expose an accessibility proxy while Files
-        // finishes mounting its provider. Each scenario requires its own action.
-        let identifier = title == "Save" ? "DOCPicker.actionButton" : title
-        let control = app.descendants(matching: .any).matching(NSPredicate(
-            format: "(identifier == %@ OR label == %@) AND (elementType == %d OR elementType == %d)",
-            identifier, title, Int(XCUIElement.ElementType.button.rawValue),
-            Int(XCUIElement.ElementType.other.rawValue)
-        )).firstMatch
-        let opened = control.waitForExistence(timeout: 50)
+        let picker = app.otherElements["Browse View (Picker)"].firstMatch
+        let opened = picker.waitForExistence(timeout: 50)
         if !opened { evidence(app, "files-open") }
-        XCTAssertTrue(opened, "Native Files \(title) control not found")
-        return control
+        XCTAssertTrue(opened, "Native Files browser did not open")
+        return picker
     }
 
-    private func pressFilesControl(_ control: XCUIElement, in app: XCUIApplication) {
-        if control.elementType == .button && control.isHittable {
-            control.tap()
-            return
+    private func cancelFiles(_ picker: XCUIElement, in app: XCUIApplication) {
+        let cancel = picker.buttons["Cancel"].firstMatch
+        let back = picker.buttons["BackButton"].firstMatch
+        let toolbarReady = NSPredicate { _, _ in
+            (cancel.exists && cancel.isHittable) || (back.exists && back.isHittable)
         }
-        let frame = control.frame
-        let visible = control.exists && !frame.isEmpty && app.frame.contains(frame)
-        if !visible { evidence(app, "files-control") }
-        XCTAssertTrue(visible, "Native Files control has no visible hit target")
-        if visible {
-            control.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let mounted = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: toolbarReady, object: picker)],
+                                     timeout: 45) == .completed
+        if !mounted { evidence(app, "files-toolbar") }
+        XCTAssertTrue(mounted, "Files did not mount an actionable toolbar")
+        guard mounted else { return }
+        // In a nested folder, iOS can expose a Cancel proxy at the coordinates
+        // of More even though the toolbar has no visible Cancel button.
+        // Move up until Files presents a separate, actionable Cancel button.
+        for _ in 0..<3 {
+            if cancel.exists && cancel.isHittable { break }
+            if back.exists && back.isHittable { back.tap() }
+            if cancel.waitForExistence(timeout: 10) && cancel.isHittable { break }
         }
+        let available = cancel.exists && cancel.isHittable
+        if !available { evidence(app, "files-cancel-button") }
+        XCTAssertTrue(available, "Files did not expose a visible Cancel button")
+        if available { cancel.tap() }
     }
 
     private func atExportFolder(_ app: XCUIApplication) -> Bool {
@@ -236,20 +240,27 @@ final class HostUITests: XCTestCase {
         XCTAssertEqual(selected, .completed, "The dedicated local fixture directory was not selected")
     }
 
-    private func waitForFilesToClose(_ control: XCUIElement) {
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: control)],
-                                      timeout: 15), .completed, "Files remained open")
+    private func waitForFilesToClose(_ picker: XCUIElement, in app: XCUIApplication) {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: picker)
+        let closed = XCTWaiter.wait(for: [expectation], timeout: 20)
+        if closed != .completed { evidence(app, "files-dismiss") }
+        XCTAssertEqual(closed, .completed, "Files remained open")
     }
 
     func testActualFilesSaveAndBytes() throws {
         let app = host(reset: true)
         tap("nav.music", app)
-        let save = openFiles(app, waitingFor: "Save")
+        let picker = openFiles(app)
+        let save = picker.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                                                       "DOCPicker.actionButton", "Save")).firstMatch
+        let ready = save.waitForExistence(timeout: 50)
+        if !ready { evidence(app, "files-save-button") }
+        XCTAssertTrue(ready, "Files did not expose Save")
         selectLocalExportFolder(app)
         evidence(app, "files-selected-destination")
         XCTAssertTrue(save.isEnabled)
-        pressFilesControl(save, in: app)
-        waitForFilesToClose(save)
+        save.tap()
+        waitForFilesToClose(picker, in: app)
         status("Export verified", app)
         tap("row.verify_export", app)
         status("Saved WAV bytes verified", app)
@@ -275,9 +286,9 @@ final class HostUITests: XCTestCase {
         tap("row.a2", app); status("Нет права экспорта", app)
         // Reopening proves the previous operation released the shared reservation.
         for _ in 0..<2 {
-            let cancel = openFiles(app, waitingFor: "Cancel")
-            pressFilesControl(cancel, in: app)
-            waitForFilesToClose(cancel)
+            let picker = openFiles(app)
+            cancelFiles(picker, in: app)
+            waitForFilesToClose(picker, in: app)
             status("Export cancelled", app)
         }
         tap("row.verify_export", app)
