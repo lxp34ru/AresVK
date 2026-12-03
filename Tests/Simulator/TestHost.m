@@ -465,8 +465,9 @@ UIViewController *AresMakeInteractiveTestHost(void){
     NSUserDefaults *ud=[[NSUserDefaults alloc] initWithSuiteName:suite];assert(ud);
     if([NSProcessInfo.processInfo.arguments containsObject:@"--ares-interactive-reset"]){
         [ud removePersistentDomainForName:suite];
-        // Only the disposable fixture's dedicated output, never a user's folder.
-        [NSFileManager.defaultManager removeItemAtURL:FixtureExportDirectory() error:nil];
+        // Keep the Files provider's folder identity stable between test launches.
+        // Reset only the known exported fixture.
+        [NSFileManager.defaultManager removeItemAtURL:FixtureExportFile() error:nil];
     }
     assert([NSFileManager.defaultManager createDirectoryAtURL:FixtureExportDirectory() withIntermediateDirectories:YES attributes:nil error:nil]);
     // Keep an actual visible item in the test folder so Files can discover it

@@ -131,71 +131,110 @@ final class HostUITests: XCTestCase {
 
     private let exportFolder = "AresVK Export Tests"
 
-    private func openFiles(_ app: XCUIApplication) -> XCUIElement {
+    private func openFiles(_ app: XCUIApplication, waitingFor title: String) -> XCUIElement {
         tap("row.export", app)
-        let save = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
-                                                    "DOCPicker.actionButton", "Save")).firstMatch
-        let opened = save.waitForExistence(timeout: 25)
+        // The native toolbar can expose an accessibility proxy while Files
+        // finishes mounting its provider. Each scenario requires its own action.
+        let identifier = title == "Save" ? "DOCPicker.actionButton" : title
+        let control = app.descendants(matching: .any).matching(NSPredicate(
+            format: "(identifier == %@ OR label == %@) AND (elementType == %d OR elementType == %d)",
+            identifier, title, Int(XCUIElement.ElementType.button.rawValue),
+            Int(XCUIElement.ElementType.other.rawValue)
+        )).firstMatch
+        let opened = control.waitForExistence(timeout: 50)
         if !opened { evidence(app, "files-open") }
-        XCTAssertTrue(opened, "Native Files Save button not found")
-        return save
+        XCTAssertTrue(opened, "Native Files \(title) control not found")
+        return control
+    }
+
+    private func pressFilesControl(_ control: XCUIElement, in app: XCUIApplication) {
+        if control.elementType == .button && control.isHittable {
+            control.tap()
+            return
+        }
+        let frame = control.frame
+        let visible = control.exists && !frame.isEmpty && app.frame.contains(frame)
+        if !visible { evidence(app, "files-control") }
+        XCTAssertTrue(visible, "Native Files control has no visible hit target")
+        if visible {
+            control.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
     }
 
     private func atExportFolder(_ app: XCUIApplication) -> Bool {
         let browserID = "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: \(exportFolder)"
+        if app.otherElements[browserID].firstMatch.exists { return true }
         let bar = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].firstMatch
-        if bar.exists {
-            return app.otherElements[browserID].firstMatch.exists || bar.buttons["\(exportFolder), Actions Menu"].exists
-        }
-        return app.navigationBars[exportFolder].exists || app.navigationBars.staticTexts[exportFolder].exists
+        return bar.buttons["\(exportFolder), Actions Menu"].exists ||
+            bar.staticTexts[exportFolder].exists || app.navigationBars[exportFolder].exists ||
+            pickerItem("AresVK Test Folder", in: app, file: true).exists
     }
 
-    private func tapFolder(_ name: String, in app: XCUIApplication) -> Bool {
-        let cell = app.cells.matching(NSPredicate(format: "identifier == %@ OR identifier BEGINSWITH %@ OR label == %@ OR label BEGINSWITH %@",
-                                                  name, name + ", ", name, name + ", ")).firstMatch
-        let folder = cell.exists ? cell : app.cells.containing(.staticText, identifier: name).firstMatch
-        guard folder.exists, folder.isHittable else { return false }
-        let icon = folder.images.firstMatch
-        if icon.exists && !icon.frame.isEmpty {
-            icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        } else {
-            folder.tap()
-        }
-        return true
+    private func pickerItem(_ name: String, in app: XCUIApplication, file: Bool = false) -> XCUIElement {
+        let fileView = app.collectionViews["File View"].firstMatch
+        let prefix = file ? name + "." : name + ", "
+        return fileView.cells.matching(NSPredicate(
+            format: "identifier == %@ OR identifier BEGINSWITH %@ OR label == %@ OR label BEGINSWITH %@",
+            name, prefix, name, name + ", "
+        )).firstMatch
     }
 
     private func selectLocalExportFolder(_ app: XCUIApplication) {
-        for _ in 0..<4 {
-            if atExportFolder(app) { return }
-            if tapFolder(exportFolder, in: app) { break }
-            if tapFolder("AresVK Test Host", in: app) || tapFolder("On My iPhone", in: app) { continue }
-            let location = app.buttons.matching(NSPredicate(format: "identifier != %@ AND (label == %@ OR label == %@ OR label == %@)",
-                                                            "BackButton", "On My iPhone", "Browse", "Locations")).firstMatch
-            if location.exists && location.isHittable { location.tap(); continue }
-            let back = app.buttons["BackButton"].firstMatch
-            if back.exists && back.isHittable { back.tap(); continue }
-            break
+        if atExportFolder(app) { return }
+        let container = pickerItem("AresVK Test Host", in: app)
+        let destination = pickerItem(exportFolder, in: app)
+        if !destination.exists && !container.exists {
+            // Start in Browse if a previous Files session left a different
+            // provider open. Confirm each folder transition before acting again.
+            let local = app.descendants(matching: .any).matching(NSPredicate(
+                format: "identifier != %@ AND label == %@ AND (elementType == %d OR elementType == %d)",
+                "BackButton", "On My iPhone", Int(XCUIElement.ElementType.cell.rawValue),
+                Int(XCUIElement.ElementType.button.rawValue)
+            )).firstMatch
+            for _ in 0..<3 {
+                if container.exists || destination.exists { break }
+                if local.exists && local.isHittable {
+                    local.tap()
+                    _ = container.waitForExistence(timeout: 25)
+                    break
+                }
+                let back = app.buttons["BackButton"].firstMatch
+                if !back.exists || !back.isHittable { break }
+                back.tap()
+            }
         }
+        if !destination.exists {
+            let available = container.waitForExistence(timeout: 30)
+            if !available { evidence(app, "files-container") }
+            XCTAssertTrue(available, "The local AresVK Test Host container did not mount")
+            guard available else { return }
+            container.tap()
+        }
+        let available = destination.waitForExistence(timeout: 30)
+        if !available { evidence(app, "files-container-contents") }
+        XCTAssertTrue(available, "Files did not open the AresVK Test Host container")
+        guard available else { return }
+        destination.tap()
         let selected = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             self.atExportFolder(app)
-        }, object: app)], timeout: 10)
+        }, object: app)], timeout: 25)
         if selected != .completed { evidence(app, "files-destination") }
         XCTAssertEqual(selected, .completed, "The dedicated local fixture directory was not selected")
     }
 
-    private func waitForFilesToClose(_ save: XCUIElement) {
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: save)],
+    private func waitForFilesToClose(_ control: XCUIElement) {
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: control)],
                                       timeout: 15), .completed, "Files remained open")
     }
 
     func testActualFilesSaveAndBytes() throws {
         let app = host(reset: true)
         tap("nav.music", app)
-        let save = openFiles(app)
+        let save = openFiles(app, waitingFor: "Save")
         selectLocalExportFolder(app)
         evidence(app, "files-selected-destination")
         XCTAssertTrue(save.isEnabled)
-        save.tap()
+        pressFilesControl(save, in: app)
         waitForFilesToClose(save)
         status("Export verified", app)
         tap("row.verify_export", app)
@@ -222,19 +261,9 @@ final class HostUITests: XCTestCase {
         tap("row.a2", app); status("Нет права экспорта", app)
         // Reopening proves the previous operation released the shared reservation.
         for _ in 0..<2 {
-            let save = openFiles(app)
-            let cancel = app.buttons["Cancel"].firstMatch
-            if cancel.exists && cancel.isHittable {
-                cancel.tap()
-            } else {
-                // iOS 27.2 can expose the close control in the host as an AX proxy.
-                let proxy = app.otherElements.matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
-                let actionable = proxy.exists && !proxy.frame.isEmpty && app.frame.contains(proxy.frame)
-                if !actionable { evidence(app, "files-cancel") }
-                XCTAssertTrue(actionable, "Native Files Cancel control not found")
-                proxy.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            }
-            waitForFilesToClose(save)
+            let cancel = openFiles(app, waitingFor: "Cancel")
+            pressFilesControl(cancel, in: app)
+            waitForFilesToClose(cancel)
             status("Export cancelled", app)
         }
         tap("row.verify_export", app)
