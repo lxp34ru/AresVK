@@ -14,6 +14,7 @@
 #import "AresVideoFilePolicy.h"
 #import "AresMediaOperationLease.h"
 #import "AresAudioExport.h"
+#import "AresDocumentPicker.h"
 #import "AresAudioExportFile.h"
 #import <Photos/Photos.h>
 #include <assert.h>
@@ -37,7 +38,7 @@
 // Own synthetic fixture models and public UIKit only. No private class
 // impersonation, real account, production adapter activation, or host bypass.
 NSData *AresFixtureWave(void);
-@interface AresTestHostController:UIViewController<UIDocumentPickerDelegate,UIAdaptivePresentationControllerDelegate>
+@interface AresTestHostController:UIViewController
 @property(nonatomic,strong) AresPreferences *preferences;
 @property(nonatomic,strong) UIStackView *navigation,*controls,*content;
 @property(nonatomic,strong) UILabel *heading,*status;
@@ -60,7 +61,6 @@ NSData *AresFixtureWave(void);
 @property(nonatomic,copy) NSString *interactiveLaunchID;
 @property(nonatomic,strong) AresAudioExportFile *interactiveStage;
 @property(nonatomic,strong) NSURL *interactiveRoot;
-@property(nonatomic,weak) UIDocumentPickerViewController *interactivePicker;
 @property(nonatomic,strong) AresMediaOperationLease *interactiveLease;
 @property(nonatomic,strong) NSProgress *videoOperation;
 @property(nonatomic,strong) UIProgressView *videoProgressView;
@@ -70,6 +70,7 @@ NSData *AresFixtureWave(void);
 @property(nonatomic) BOOL videoSaving;
 - (void)beginFixtureExport;
 - (void)finishFixtureExport:(NSString *)status;
+- (void)verifyFixtureExport:(NSArray<NSURL *> *)urls;
 - (void)beginFixtureVideo;
 - (void)cancelFixtureVideo;
 - (void)updateFixtureVideo;
@@ -411,15 +412,22 @@ static BOOL FixtureWaveMatches(NSURL *url){
             UIDocumentPickerViewController *picker=AresMakeAudioExportPicker(staged);
             if(!picker){[self finishFixtureExport:@"Export unavailable"];return;}
             picker.directoryURL=FixtureExportDirectory();
-            self.interactivePicker=picker;picker.delegate=self;self.status.text=@"Picker open";
+            self.status.text=@"Picker open";
             NSLog(@"ARES_FILES_PICKER file=%@ requested_folder=%@",staged.fileURL.lastPathComponent,FixtureExportDirectory().lastPathComponent);
-            [self presentViewController:picker animated:YES completion:^{picker.presentationController.delegate=self;}];
+            AresPresentDocumentPicker(self,picker,^(AresDocumentPickerResult result,NSArray<NSURL *> *urls){
+                switch(result){
+                    case AresDocumentPicked: [self verifyFixtureExport:urls]; break;
+                    case AresDocumentCancelled: [self finishFixtureExport:@"Export cancelled"]; break;
+                    case AresDocumentDismissed: [self finishFixtureExport:@"Export dismissed"]; break;
+                    case AresDocumentUnavailable: [self finishFixtureExport:@"Export unavailable"]; break;
+                }
+            });
         });
     });
 }
 - (void)finishFixtureExport:(NSString *)status{
     if(!self.exportPending)return;
-    self.exportPending=NO;self.interactivePicker=nil;
+    self.exportPending=NO;
     NSFileManager *fm=NSFileManager.defaultManager;
     NSURL *root=self.interactiveRoot;
     if(self.interactiveStage && !FixtureWaveMatches([root URLByAppendingPathComponent:@"source.wav"]))
@@ -433,21 +441,7 @@ static BOOL FixtureWaveMatches(NSURL *url){
     [self.interactiveLease releaseReservation];self.interactiveLease=nil;
     self.status.text=status;NSLog(@"ARES_FILES_FINISH %@",status);
 }
-- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller{
-    if(controller==self.interactivePicker)[self finishFixtureExport:@"Export cancelled"];
-}
-- (void)presentationControllerDidDismiss:(UIPresentationController *)controller{
-    UIViewController *picker=controller.presentedViewController;
-    if(!picker || picker!=self.interactivePicker)return;
-    // The system can dismiss the sheet before the document delegate returns.
-    // Keep staging alive for the final document callback; stale callbacks
-    // cannot affect a subsequent export because the exact picker is checked.
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        if(picker==self.interactivePicker && self.exportPending)[self finishFixtureExport:@"Export dismissed"];
-    });
-}
-- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls{
-    if(controller!=self.interactivePicker)return;
+- (void)verifyFixtureExport:(NSArray<NSURL *> *)urls{
     BOOL verified=NO;
     if(urls.count==1 && urls.firstObject.isFileURL){
         NSURL *url=urls.firstObject;BOOL scoped=[url startAccessingSecurityScopedResource];

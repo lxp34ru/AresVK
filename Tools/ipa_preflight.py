@@ -2,8 +2,11 @@
 """Read-only platform inspection. Does not unpack, patch, sign or launch an IPA."""
 import argparse
 import collections
+import hashlib
 import json
 import plistlib
+import re
+import stat
 import struct
 import zipfile
 from xml.parsers.expat import ExpatError
@@ -14,6 +17,11 @@ FAT = {b'\xca\xfe\xba\xbe': ('>', False), b'\xbe\xba\xfe\xca': ('<', False),
 ARM64, X86_64 = 0x100000c, 0x1000007
 LC_VERSION_MIN_IPHONEOS = 0x25
 LEGACY_PLATFORM_COMMANDS = {0x24, LC_VERSION_MIN_IPHONEOS, 0x2f, 0x30}
+LC_LOAD_DYLIB, LC_ID_DYLIB, LC_RPATH = 0xc, 0xd, 0x8000001c
+DYLIB_LOAD_COMMANDS = {LC_LOAD_DYLIB, 0x80000018, 0x8000001f, 0x20, 0x80000023}
+ARES_DYLIB = 'Frameworks/AresVK.dylib'
+ARES_INSTALL_NAME = b'@rpath/AresVK.dylib'
+FRAMEWORK_RPATHS = {b'@executable_path/Frameworks', b'@loader_path/Frameworks'}
 BUNDLE_SUFFIXES = ('.app', '.appex', '.framework', '.xpc')
 MAX_PLIST_BYTES = 4*1024*1024
 # Recorded native contracts. No change to platform flags or UUIDs is allowed.
@@ -33,6 +41,17 @@ def read_at(f, off, count, limit):
         raise ValueError('truncated Mach-O')
     return data
 
+def command_path(data, pos, length, order, minimum):
+    if length < minimum:
+        raise ValueError('truncated load-command path')
+    offset = struct.unpack_from(order+'I',data,pos+8)[0]
+    if not minimum <= offset < length:
+        raise ValueError('invalid load-command path offset')
+    end = data.find(b'\0',pos+offset,pos+length)
+    if end <= pos+offset:
+        raise ValueError('empty or unterminated load-command path')
+    return data[pos+offset:end]
+
 def thin(f, off, size):
     end = off + size
     h = read_at(f, off, 32, end)
@@ -44,6 +63,7 @@ def thin(f, off, size):
         raise ValueError('invalid load commands')
     data = read_at(f, off+32, nbytes, end)
     pos, platforms, legacy, uuids = 0, [], [], []
+    ares_loads, install_names, framework_rpath = [], [], False
     for _ in range(ncmd):
         if pos+8 > len(data):
             raise ValueError('invalid load command')
@@ -65,6 +85,15 @@ def thin(f, off, size):
             if length != 24:
                 raise ValueError('invalid LC_UUID')
             uuids.append(data[pos+8:pos+24].hex())
+        if cmd in DYLIB_LOAD_COMMANDS:
+            path = command_path(data,pos,length,order,24)
+            if path.rsplit(b'/',1)[-1].lower() == b'aresvk.dylib':
+                ares_loads.append(cmd==LC_LOAD_DYLIB and path==ARES_INSTALL_NAME)
+        if cmd == LC_ID_DYLIB:
+            install_names.append(command_path(data,pos,length,order,24)==ARES_INSTALL_NAME)
+        if cmd == LC_RPATH:
+            if command_path(data,pos,length,order,12) in FRAMEWORK_RPATHS:
+                framework_rpath = True
         pos += length
     if pos != len(data) or len(platforms) + len(legacy) > 1 or len(uuids) > 1:
         raise ValueError('ambiguous build platform or UUID')
@@ -75,7 +104,8 @@ def thin(f, off, size):
     if cpu == ARM64 and legacy == [LC_VERSION_MIN_IPHONEOS]:
         platform, platform_source = 2, 'LC_VERSION_MIN_IPHONEOS'
     return {'cpu':cpu, 'platform':platform, 'platform_source':platform_source,
-            'filetype':filetype, 'uuid':uuids[0] if uuids else None}
+            'filetype':filetype, 'uuid':uuids[0] if uuids else None,
+            'ares_loads':ares_loads, 'ares_install_name':install_names==[True], 'framework_rpath':framework_rpath}
 
 def slices(f, size):
     magic = f.read(4)
@@ -142,11 +172,14 @@ def nested_bundle_issues(z, prefix, names, images):
             issues.append({'bundle':root,'reason':'missing executable Mach-O','executable':relative})
     return issues
 
-def inspect_ipa(path, cpu=ARM64, mode='simulator'):
+def inspect_ipa(path, cpu=ARM64, mode='simulator', expected_dylib_sha256=None):
     if mode not in ('simulator', 'device-input', 'device-assembled'):
         raise ValueError('unknown preflight mode')
     if mode != 'simulator' and cpu != ARM64:
         raise ValueError('device preflight requires arm64')
+    if expected_dylib_sha256 is not None and (mode != 'device-assembled' or
+       not re.fullmatch(r'[0-9a-fA-F]{64}',expected_dylib_sha256)):
+        raise ValueError('expected dylib SHA256 requires device-assembled mode and 64 hex digits')
     with zipfile.ZipFile(path) as z:
         entries=z.infolist()
         names=[e.filename for e in entries]
@@ -177,7 +210,10 @@ def inspect_ipa(path, cpu=ARM64, mode='simulator'):
         bundle_issues=nested_bundle_issues(z,prefix,names,images)
         counts=collections.Counter(str(s['platform']) for v in images.values() for s in v)
         ares=[n for n in images if n.rsplit('/',1)[-1]=='AresVK.dylib']
-        identity_issues=[]
+        ares_entries=[e for e in entries if not e.is_dir() and e.filename.startswith(prefix)
+                      and e.filename.rsplit('/',1)[-1].casefold()=='aresvk.dylib']
+        identity_issues,linkage_issues=[],[]
+        ares_sha256=None
         if mode != 'simulator':
             if tuple(manifest.get(k) for k in ('CFBundleIdentifier','CFBundleShortVersionString','CFBundleVersion')) != HOST_IDENTITY:
                 identity_issues.append('bundle ID/version/build mismatch')
@@ -186,15 +222,27 @@ def inspect_ipa(path, cpu=ARM64, mode='simulator'):
                 if not any(s['cpu']==ARM64 and s['platform']==2 and s['uuid']==uuid and s['filetype']==expected_type
                            for s in images.get(name, [])):
                     identity_issues.append('missing or incompatible verified image: '+name)
-            if mode == 'device-input' and ares:
-                identity_issues.append('input already contains AresVK.dylib')
+            main_slices=[s for s in images[executable] if s['cpu']==ARM64 and s['platform']==2]
+            if mode == 'device-input' and (ares_entries or any(s['ares_loads'] for s in main_slices)):
+                identity_issues.append('input already contains or references AresVK.dylib')
             if mode == 'device-assembled':
-                if ares != ['Frameworks/AresVK.dylib']:
-                    identity_issues.append('expected one embedded Frameworks/AresVK.dylib')
-                elif not any(s['cpu']==ARM64 and s['platform']==2 and s['filetype']==6 for s in images[ares[0]]):
-                    identity_issues.append('invalid AresVK device dylib')
+                if ares != [ARES_DYLIB] or len(ares_entries) != 1 or stat.S_ISLNK(ares_entries[0].external_attr >> 16):
+                    identity_issues.append('expected one regular embedded '+ARES_DYLIB)
+                else:
+                    device_libraries=[s for s in images[ARES_DYLIB] if s['cpu']==ARM64 and s['platform']==2]
+                    if not device_libraries or not all(s['filetype']==6 and s['ares_install_name'] for s in device_libraries):
+                        linkage_issues.append('unexpected AresVK device dylib type or install name')
+                    digest=hashlib.sha256()
+                    with z.open(ares_entries[0]) as dylib:
+                        for chunk in iter(lambda: dylib.read(1024*1024),b''):
+                            digest.update(chunk)
+                    ares_sha256=digest.hexdigest()
+                    if expected_dylib_sha256 and ares_sha256!=expected_dylib_sha256.lower():
+                        linkage_issues.append('AresVK dylib SHA256 differs from the expected build')
+                if not main_slices or any(s['ares_loads']!=[True] or not s['framework_rpath'] for s in main_slices):
+                    linkage_issues.append('main executable requires exactly one direct AresVK load and a Frameworks runpath')
         requires_ares = mode in ('simulator','device-assembled')
-        passed = not blockers and not bundle_issues and not identity_issues and (bool(ares) or not requires_ares)
+        passed = not blockers and not bundle_issues and not identity_issues and not linkage_issues and (bool(ares) or not requires_ares)
         legacy_ios_images = [name for name, records in images.items()
                              if any(s['platform_source']=='LC_VERSION_MIN_IPHONEOS' for s in records)]
         return {'mode':mode,'bundle':manifest.get('CFBundleIdentifier'),'version':manifest.get('CFBundleShortVersionString'),
@@ -204,15 +252,17 @@ def inspect_ipa(path, cpu=ARM64, mode='simulator'):
                 'requested_cpu':cpu,'incompatible_images':blockers,'ares_images':ares,
                 'nested_bundle_issues':bundle_issues,
                 'host_identity_issues':identity_issues,
+                'ares_linkage_issues':linkage_issues,'ares_dylib_sha256':ares_sha256,
                 'platform_preflight':'PASS' if passed else 'BLOCKED',
-                'scope':'Read-only platform, identity and declared bundle executables; not launch, signature, linkage, or functional validation'}
+                'scope':'Read-only platform, identity, declared bundle executables and AresVK linkage in device-assembled mode'}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('ipa');p.add_argument('--arch',choices=['arm64','x86_64'],default='arm64')
     p.add_argument('--mode',choices=['simulator','device-input','device-assembled'],default='simulator')
+    p.add_argument('--expected-dylib-sha256')
     a=p.parse_args()
-    r=inspect_ipa(a.ipa,ARM64 if a.arch=='arm64' else X86_64,a.mode)
+    r=inspect_ipa(a.ipa,ARM64 if a.arch=='arm64' else X86_64,a.mode,a.expected_dylib_sha256)
     print(json.dumps(r,ensure_ascii=False,indent=2))
     return 0 if r['platform_preflight']=='PASS' else 2
 

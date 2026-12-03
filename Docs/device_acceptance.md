@@ -4,7 +4,7 @@
 
 ## Пакет и запуск
 
-1. Проверьте исходный IPA командой `python3 Tools/ipa_preflight.py "$ORIGINAL_IPA" --mode device-input`. После сборки тем же способом проверьте готовый `"$SIGNED_IPA"` в режиме `device-assembled`. Положительный результат подтверждает сопоставление образов по архитектуре, платформе и известным UUID. У `VKOpus` и `WebM` сочетание ARM64 и `LC_VERSION_MIN_IPHONEOS` означает iOS device по правилам Apple dyld. [Реализация Apple dyld](https://github.com/apple-oss-distributions/dyld/blob/main/mach_o/UnsafeHeader.cpp#L1144-L1169)
+1. Проверьте исходный IPA командой `python3 Tools/ipa_preflight.py "$ORIGINAL_IPA" --mode device-input`. Для готового `"$SIGNED_IPA"` используйте режим `device-assembled`. Он проверяет архитектуру, платформу, ожидаемые UUID, единственную копию AresVK, её идентификатор и прямую зависимость из основного executable. Поле `ares_dylib_sha256` содержит хеш библиотеки из проверяемого архива. Для сверки с ожидаемым хешем передайте `--expected-dylib-sha256` и используйте хеш библиотеки в том же состоянии подписи. У `VKOpus` и `WebM` сочетание ARM64 и `LC_VERSION_MIN_IPHONEOS` означает iOS device. [Версия платформы в Apple dyld](https://github.com/apple-oss-distributions/dyld/blob/main/mach_o/UnsafeHeader.cpp#L1144-L1169) · [Runpath в Apple Developer Documentation](https://developer.apple.com/library/archive/documentation/DeveloperTools/Conceptual/DynamicLibraries/100-Articles/RunpathDependentLibraries.html)
 2. Используйте `.app` из того же разрешённого подписанного пакета, который прошёл preflight. На Mac проверьте подписи вложенных компонентов, entitlements, UUID, версию SDK и зависимость основного executable от `AresVK.dylib`.
 
     ```sh

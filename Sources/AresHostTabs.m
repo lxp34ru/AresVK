@@ -118,9 +118,24 @@ static UIViewController *FindMain(UIViewController *presenter){
     }
     return match;
 }
+static BOOL ForegroundTabWindow(UIViewController *main){
+    UIWindow *window=main.viewIfLoaded.window;
+    return window.isKeyWindow && window.windowScene.activationState==UISceneActivationStateForegroundActive &&
+        UIApplication.sharedApplication.applicationState==UIApplicationStateActive;
+}
+static BOOL UnobstructedTabRoot(UIViewController *main,UIViewController *selected){
+    UIViewController *root=RootOf(selected);
+    if(!root || root.viewIfLoaded.window!=main.viewIfLoaded.window ||
+       selected.presentedViewController || root.presentedViewController ||
+       selected.transitionCoordinator || root.transitionCoordinator || selected.isBeingDismissed || root.isBeingDismissed)return NO;
+    // A containing controller may own the presentation even when the main screen does not.
+    for(UIViewController *owner=main;owner;owner=owner.parentViewController){
+        if(owner.presentedViewController || owner.transitionCoordinator || owner.isBeingDismissed)return NO;
+    }
+    return YES;
+}
 static void ApplyStartup(UIViewController *main){
-    if(startupAttempted || !NSThread.isMainThread || !Exact(main,Main) || !main.viewIfLoaded.window ||
-       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
+    if(startupAttempted || !NSThread.isMainThread || !Exact(main,Main) || !ForegroundTabWindow(main))return;
     startupAttempted=YES;
     NSString *wanted=AresTabIdentifier([NSUserDefaults.standardUserDefaults objectForKey:StartupKey]);
     if(!wanted || Check(0,NULL)!=ARES_READY)return;
@@ -133,14 +148,17 @@ static void ApplyStartup(UIViewController *main){
     if(![controllers isKindOfClass:NSArray.class] || ![selected isKindOfClass:UIViewController.class])return;
     UIViewController *vc=selected;
     BOOL atRoot=![vc isKindOfClass:UINavigationController.class] || ((UINavigationController *)vc).viewControllers.count==1;
-    UIViewController *root=RootOf(vc);
-    BOOL noModal=!main.presentedViewController && !vc.presentedViewController && !root.presentedViewController &&
-      !main.transitionCoordinator && !vc.transitionCoordinator && !root.transitionCoordinator && !main.isBeingDismissed;
-    if(!AresStartupMaySwitch([controllers firstObject]==selected,noModal,atRoot,target.target!=selected,YES))return;
+    if(!AresStartupMaySwitch([controllers firstObject]==selected,UnobstructedTabRoot(main,vc),atRoot,target.target!=selected,YES))return;
     Method allow=NULL,set=NULL;
     if(Own(Main,@"shouldSelectViewController:",@"B24@0:8@16",UIViewController.class,&allow)!=ARES_READY ||
        Own(Main,@"setSelectedViewController:",@"v24@0:8@16",UIViewController.class,&set)!=ARES_READY)return;
     if(!((BOOL(*)(id,SEL,id))method_getImplementation(allow))(main,method_getName(allow),target.target))return;
+    id current=Get(main,Main,@"viewControllers",UIViewController.class);
+    if(![current isKindOfClass:NSArray.class] || [current firstObject]!=selected ||
+       [current indexOfObjectIdenticalTo:target.target]==NSNotFound ||
+       Get(main,Main,@"selectedViewController",UIViewController.class)!=selected ||
+       ([vc isKindOfClass:UINavigationController.class] && ((UINavigationController *)vc).viewControllers.count!=1) ||
+       !ForegroundTabWindow(main) || !UnobstructedTabRoot(main,vc))return;
     ((void(*)(id,SEL,id))method_getImplementation(set))(main,method_getName(set),target.target);
 }
 @interface AresBadgeState:NSObject
@@ -409,9 +427,7 @@ static NSArray *LiveItems(NSPointerArray *weak){
 
 static void TryRestoreCustomization(UIViewController *main){
     if(layoutRestoreAttempted || !NSThread.isMainThread || !Exact(main,Main) ||
-       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive ||
-       !main.viewIfLoaded.window.isKeyWindow ||
-       main.viewIfLoaded.window.windowScene.activationState!=UISceneActivationStateForegroundActive)return;
+       !ForegroundTabWindow(main))return;
     NSDictionary *saved=AresReadTabLayout(NSUserDefaults.standardUserDefaults);
     if(!saved){layoutRestoreAttempted=YES;return;}
     NSString *startup=AresTabIdentifier([NSUserDefaults.standardUserDefaults objectForKey:StartupKey]);
@@ -429,22 +445,23 @@ static void TryRestoreCustomization(UIViewController *main){
     id controllers=Get(main,Main,@"viewControllers",UIViewController.class);
     id chosen=Get(main,Main,@"selectedViewController",UIViewController.class);
     if(![controllers isKindOfClass:NSArray.class] || ![chosen isKindOfClass:UIViewController.class])return;
-    UIViewController *vc=chosen,*root=RootOf(vc);
+    UIViewController *vc=chosen;
     BOOL atRoot=![vc isKindOfClass:UINavigationController.class] || ((UINavigationController *)vc).viewControllers.count==1;
-    if(!atRoot || !root || root.viewIfLoaded.window!=main.viewIfLoaded.window ||
-       vc.presentedViewController || root.presentedViewController ||
-       vc.transitionCoordinator || root.transitionCoordinator || vc.isBeingDismissed || root.isBeingDismissed)return;
+    if(!atRoot || !UnobstructedTabRoot(main,vc))return;
     if(startup ? ![startup isEqualToString:selected] : [controllers firstObject]!=chosen)return;
     NSDictionary *layout=AresTabLayoutForSource(saved,ids,selected);
     if(!layout)return;
     // Use only current native objects and do not write a preference on automatic restore.
     ApplyCustomization(main,current,current,layout[@"order"],[NSSet setWithArray:layout[@"hidden"]],selected,customRevision);
 }
-void AresRestoreHostTabLayoutIfReady(void){
-    if(layoutRestoreAttempted || !NSThread.isMainThread || !AresVerifiedHost())return;
+void AresRestoreHostTabsIfReady(void){
+    if((startupAttempted && layoutRestoreAttempted) || !NSThread.isMainThread || !AresVerifiedHost())return;
     UIViewController *presenter=AresVisiblePresenter();
     UIViewController *main=presenter?FindMain(presenter):nil;
-    if(main)TryRestoreCustomization(main);
+    if(main){
+        ApplyStartup(main);
+        TryRestoreCustomization(main);
+    }
 }
 
 @interface AresTabEditor:UITableViewController

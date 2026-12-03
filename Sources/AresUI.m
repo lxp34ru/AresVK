@@ -4,6 +4,7 @@
 #import "AresCore.h"
 #import "AresRuntime.h"
 #import "AresPreferences.h"
+#import "AresDocumentPicker.h"
 #import "AresLinks.h"
 #import "AresHost.h"
 #import "AresHostProbe.h"
@@ -107,12 +108,10 @@ static void ReconcileVisualPreferences(void){
         if(Enabled(i)!=enable)Request(i,enable);
     }
 }
-@interface AresPanel : UITableViewController <UIDocumentPickerDelegate,UIAdaptivePresentationControllerDelegate>
+@interface AresPanel : UITableViewController
 @property(nonatomic,strong) NSArray<NSString *> *groups;
 @property(nonatomic,strong) NSArray<NSArray<NSNumber *> *> *rows;
 @property(nonatomic,strong) NSURL *temporaryDirectory;
-@property(nonatomic,weak) UIDocumentPickerViewController *inputPicker;
-@property(nonatomic,weak) UIDocumentPickerViewController *outputPicker;
 @property(nonatomic) BOOL exporting;
 @property(nonatomic,strong) AresPreferences *preferences;
 @property(nonatomic,copy) NSString *selectedGroup;
@@ -182,6 +181,7 @@ static void ReconcileVisualPreferences(void){
         UITableViewCell *cell=[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
         cell.textLabel.text=@"Показывать недоступные функции";cell.textLabel.numberOfLines=0;cell.selectionStyle=UITableViewCellSelectionStyleNone;
         UISwitch *sw=[UISwitch new];sw.on=[self.preferences.snapshot[@"showUnavailable"] boolValue];
+        sw.accessibilityLabel=cell.textLabel.text;
         [sw addTarget:self action:@selector(changeViewOption:) forControlEvents:UIControlEventValueChanged];cell.accessoryView=sw;return cell;
     }
     NSUInteger i=self.rows[p.section][p.row].unsignedIntegerValue;
@@ -196,7 +196,9 @@ static void ReconcileVisualPreferences(void){
     cell.selectionStyle=s==ARES_READY?UITableViewCellSelectionStyleDefault:UITableViewCellSelectionStyleNone;
     if(s!=ARES_READY)return cell;
     if(IsToggle(i)){
+        cell.selectionStyle=UITableViewCellSelectionStyleNone;
         UISwitch *sw=[UISwitch new];sw.on=Enabled(i);sw.tag=(NSInteger)i;
+        sw.accessibilityLabel=catalog[i].title;
         if(self.hostTint)sw.onTintColor=self.hostTint;
         [sw addTarget:self action:@selector(requestSwitch:) forControlEvents:UIControlEventValueChanged];
         cell.accessoryView=sw;
@@ -206,7 +208,8 @@ static void ReconcileVisualPreferences(void){
     return cell;
 }
 - (void)alert:(NSString *)title text:(NSString *)text {
-    if(self.presentedViewController) return;
+    if(!self.viewIfLoaded.window || self.presentedViewController || self.isBeingDismissed ||
+       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
     UIAlertController *a=[UIAlertController alertControllerWithTitle:title message:text preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Понятно" style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
 }
@@ -221,18 +224,25 @@ static void ReconcileVisualPreferences(void){
     if(result.status!=ARES_READY || IsMusicButton(i) || IsMusicDownload(i))[self rebuildRows];
     if(result.status!=ARES_READY)[self alert:@"Функция недоступна" text:Reason(result.status)];
 }
+- (NSIndexPath *)tableView:(UITableView *)t willSelectRowAtIndexPath:(NSIndexPath *)p {
+    if(self.exporting)return nil;
+    if(!self.selectedGroup)return (NSUInteger)p.row<self.groups.count?p:nil;
+    if((NSUInteger)p.section>=self.rows.count || (NSUInteger)p.row>=self.rows[p.section].count)return nil;
+    NSUInteger i=self.rows[p.section][p.row].unsignedIntegerValue;
+    return !IsToggle(i) && Status(i)==ARES_READY?p:nil;
+}
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     [t deselectRowAtIndexPath:p animated:YES];
     if(self.exporting)return;
-    if(!self.selectedGroup){AresPanel *child=[[AresPanel alloc] initWithStyle:UITableViewStyleInsetGrouped];child.selectedGroup=self.groups[p.row];child.hostTint=self.hostTint;[self.navigationController pushViewController:child animated:YES];return;}
+    if(!self.selectedGroup){
+        if((NSUInteger)p.row>=self.groups.count)return;
+        AresPanel *child=[[AresPanel alloc] initWithStyle:UITableViewStyleInsetGrouped];child.selectedGroup=self.groups[p.row];child.hostTint=self.hostTint;[self.navigationController pushViewController:child animated:YES];return;
+    }
     if((NSUInteger)p.section>=self.rows.count || (NSUInteger)p.row>=self.rows[p.section].count)return;
     NSUInteger i=self.rows[p.section][p.row].unsignedIntegerValue;
     AresStatus status=Status(i);
     if(status!=ARES_READY){[self rebuildRows];[self alert:@"Функция недоступна" text:Reason(status)];return;}
-    if(IsToggle(i)){
-        AresState r=RequestAndStore(i,!Enabled(i));[self rebuildRows];
-        if(r.status!=ARES_READY)[self alert:@"Не удалось включить" text:Reason(r.status)];return;
-    }
+    if(IsToggle(i))return;
     if([catalog[i].key isEqualToString:@"LocalDiagnostics"]) {
         [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.4\nВК: %@ (%@)\nЦелевая сборка: %@\nUUID: %@\nАдаптер входа из настроек: %@\nАудиозвонки: %@\nВидеозвонки: %@\nПромобаннер: %@\nИстории «Интересное»: %@\nПауза двумя пальцами: %@\nСкрытие аудиокнопки: %@\nСкрытие видеокнопки: %@\nБаннер историй: %@\nСоздание историй: %@\nЗагрузка музыки: %@\nСтатус набора: %@\nЖест камеры: %@\nБаннер сообщений: %@\nУведомления о скриншоте: %@\nКнопка загрузки музыки: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",AresHostUUID(),Reason(AresSettingsEntryStatus()),Reason(AresCallStatusForVideo(NO)),Reason(AresCallStatusForVideo(YES)),Reason(AresVisibilityStatus(@"HideChatBanner")),Reason(AresVisibilityStatus(@"NoDiscoverStories")),Reason(AresPlayerGestureStatus()),Reason(AresCallButtonStatus(NO)),Reason(AresCallButtonStatus(YES)),Reason(AresStoryVisibilityStatus(@"FeedNoStoryBanner")),Reason(AresStoryVisibilityStatus(@"NoCreateStory")),Reason(AresMusicDownloadStatus()),Reason(AresHostControlsStatus(@"NoTyping")),Reason(AresHostControlsStatus(@"DisableSwipeToCam")),Reason(AresHostControlsStatus(@"HidePeerBanner")),Reason(ARES_UNIMPLEMENTED),Reason(AresMusicButtonStatus())]];
     } else if(IsHostTabSetting(i)) AresPresentHostTabSetting(catalog[i].key,self);
@@ -293,9 +303,22 @@ static void ReconcileVisualPreferences(void){
     if(self.exporting || self.presentedViewController)return;
     self.exporting=YES;self.importingPreferences=YES;self.documentEpoch++;
     UIDocumentPickerViewController *p=[[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeJSON] asCopy:YES];
-    p.allowsMultipleSelection=NO;p.delegate=self;self.inputPicker=p;
-    p.presentationController.delegate=self;
-    [self presentViewController:p animated:YES completion:^{p.presentationController.delegate=self;}];
+    p.allowsMultipleSelection=NO;
+    NSUInteger epoch=self.documentEpoch;
+    __weak AresPanel *weak=self;
+    AresPresentDocumentPicker(self,p,^(AresDocumentPickerResult result,NSArray<NSURL *> *urls){
+        AresPanel *panel=weak;
+        if(!panel || panel.documentEpoch!=epoch || !panel.importingPreferences)return;
+        if(result==AresDocumentPicked && urls.count==1 && urls.firstObject.isFileURL){
+            [panel applyPickedPreferences:urls.firstObject epoch:epoch];
+            return;
+        }
+        [panel cleanup];
+        if(result==AresDocumentUnavailable)
+            [panel alert:@"Не удалось импортировать" text:@"Не удалось открыть «Файлы»."];
+        else if(result==AresDocumentPicked)
+            [panel importResult:NO epoch:panel.documentEpoch attempts:12];
+    });
 }
 - (void)exportPreferences {
     if(self.exporting || self.presentedViewController)return;
@@ -310,35 +333,22 @@ static void ReconcileVisualPreferences(void){
     if(![data writeToURL:dst options:NSDataWritingAtomic error:nil]){
         [self cleanup];[self alert:@"Не удалось сохранить" text:@"Не удалось создать файл настроек."];return;
     }
-    [self presentExportWhenReady:dst epoch:self.documentEpoch attempts:12];
+    UIDocumentPickerViewController *p=[[UIDocumentPickerViewController alloc] initForExportingURLs:@[dst] asCopy:YES];
+    NSUInteger epoch=self.documentEpoch;
+    __weak AresPanel *weak=self;
+    AresPresentDocumentPicker(self,p,^(AresDocumentPickerResult result,NSArray<NSURL *> *urls){
+        AresPanel *panel=weak;
+        if(!panel || panel.documentEpoch!=epoch || !panel.exporting)return;
+        [panel cleanup];
+        if(result==AresDocumentUnavailable)[panel alert:@"Не удалось сохранить" text:@"Не удалось открыть «Файлы»."];
+    });
 }
 - (void)cleanup {
     if(self.temporaryDirectory) [[NSFileManager defaultManager] removeItemAtURL:self.temporaryDirectory error:nil];
     self.documentEpoch++;
-    self.temporaryDirectory=nil; self.exporting=NO; self.importingPreferences=NO; self.inputPicker=nil; self.outputPicker=nil;
+    self.temporaryDirectory=nil; self.exporting=NO; self.importingPreferences=NO;
 }
-- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
-    if(controller && (controller==self.inputPicker || controller==self.outputPicker))[self cleanup];
-}
-- (void)presentationControllerDidDismiss:(UIPresentationController *)controller {
-    UIViewController *dismissed=controller.presentedViewController;
-    if(!dismissed || (dismissed!=self.inputPicker && dismissed!=self.outputPicker))return;
-    NSUInteger epoch=self.documentEpoch;
-    __weak AresPanel *weak=self;
-    // The final document callback can arrive just after the system dismisses its sheet.
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        AresPanel *panel=weak;
-        if(panel && panel.documentEpoch==epoch && (dismissed==panel.inputPicker || dismissed==panel.outputPicker))
-            [panel cleanup];
-    });
-}
-- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
-    if(!controller || !self.exporting)return;
-    if(controller==self.outputPicker){[self cleanup];return;}
-    if(controller!=self.inputPicker)return; // A stale callback must not cancel a newer operation.
-    if(!self.importingPreferences || urls.count!=1){[self cleanup];return;}
-    NSURL *input=urls.firstObject;self.inputPicker=nil;
-    NSUInteger epoch=self.documentEpoch;
+- (void)applyPickedPreferences:(NSURL *)input epoch:(NSUInteger)epoch {
     __weak AresPanel *weak=self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
         NSData *data=AresReadPreferencesFile(input);
@@ -360,14 +370,6 @@ static void ReconcileVisualPreferences(void){
        UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
     if(self.presentedViewController){if(attempts)dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self importResult:ok epoch:epoch attempts:attempts-1];});return;}
     [self alert:ok?@"Готово":@"Не удалось импортировать" text:ok?@"Настройки интерфейса восстановлены. Недоступные адаптеры остаются выключенными; остальные параметры и разрешения не импортируются.":@"Неподдерживаемый файл настроек."];
-}
-- (void)presentExportWhenReady:(NSURL *)url epoch:(NSUInteger)epoch attempts:(NSUInteger)attempts {
-    if(self.documentEpoch!=epoch || !self.exporting)return;
-    if(!self.viewIfLoaded.window){[self cleanup];return;}
-    if(self.presentedViewController){if(attempts==0){[self cleanup]; [self alert:@"Не удалось сохранить" text:@"Попробуйте ещё раз."];return;} dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self presentExportWhenReady:url epoch:epoch attempts:attempts-1];});return;}
-    UIDocumentPickerViewController *p=[[UIDocumentPickerViewController alloc] initForExportingURLs:@[url] asCopy:YES];
-    p.delegate=self;self.outputPicker=p;p.presentationController.delegate=self;
-    [self presentViewController:p animated:YES completion:^{p.presentationController.delegate=self;}];
 }
 - (void)dealloc { if(_temporaryDirectory) [NSFileManager.defaultManager removeItemAtURL:_temporaryDirectory error:nil]; }
 @end
@@ -401,7 +403,7 @@ static void AresOpenPanel(UIViewController *p) {
             static BOOL restoredTabs;
             if(UIApplication.sharedApplication.applicationState==UIApplicationStateActive){
                 if(visualPreferencesPending)ReconcileVisualPreferences();
-                if(!restoredTabs){restoredTabs=YES;AresRestoreHostTabLayoutIfReady();}
+                if(!restoredTabs){restoredTabs=YES;AresRestoreHostTabsIfReady();}
             }
             static char installed; if(objc_getAssociatedObject(w,&installed)) continue;
             UILongPressGestureRecognizer *g=[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(open:)]; g.numberOfTouchesRequired=2; g.minimumPressDuration=1.2; g.cancelsTouchesInView=NO; g.delegate=self; [w addGestureRecognizer:g]; objc_setAssociatedObject(w,&installed,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);

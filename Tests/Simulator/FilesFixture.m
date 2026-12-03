@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import "AresAudioExport.h"
 #import "AresAudioExportFile.h"
+#import "AresDocumentPicker.h"
 #import "AresRuntime.h"
 #import "FixturePhase.h"
 #include <assert.h>
@@ -22,6 +23,12 @@ NSDictionary *RunFixtureFiles(UIViewController *presenter){
         AresFixturePhase(@"files.present");
         assert(presenter.viewIfLoaded.window && !presenter.presentedViewController);
         UIDocumentPickerViewController *picker=AresMakeAudioExportPicker(staged);assert(picker);
+        __block NSUInteger rejected=0;
+        AresPresentDocumentPicker([UIViewController new],picker,^(AresDocumentPickerResult result,NSArray<NSURL *> *urls){
+            assert(result==AresDocumentUnavailable && !urls.count);
+            rejected++;
+        });
+        assert(rejected==1 && !picker.delegate && !picker.presentingViewController);
         [presenter presentViewController:picker animated:NO completion:^{
             presented=picker.presentingViewController!=nil;
             assert(presented);
@@ -41,6 +48,6 @@ NSDictionary *RunFixtureFiles(UIViewController *presenter){
     dispatch_sync(dispatch_get_main_queue(),^{assert(!AresMakeAudioExportPicker(staged));});
     assert([fm removeItemAtURL:root error:nil]);
     // No user-selected destination, successful Files copy, or delegate cancellation.
-    return @{@"presented":@YES,@"programmatically_dismissed":@YES,@"user_save_tested":@NO,
+    return @{@"presented":@YES,@"programmatically_dismissed":@YES,@"user_save_tested":@NO,@"unattached_rejected":@YES,
              @"source_preserved":@YES,@"cleanup":@YES,@"discarded_rejected":@YES};
 }

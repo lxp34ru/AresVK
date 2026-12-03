@@ -127,6 +127,7 @@ static void RunGuards(void){
         RequireInactive(AresRequestHostProfile(key,YES));
     assert(AresHostTabStatus(@"ActiveTabs")!=ARES_READY);AresInstallSharedTabContext();
     assert(AresHostTabStatus(@"StartupTab")!=ARES_READY);assert(AresHostTabStatus(@"MsgBadge")!=ARES_READY);
+    AresRestoreHostTabsIfReady();
     assert(AresSettingsEntryStatus()!=ARES_READY);
     assert(method_getImplementation(before)==original);
     assert(![[VKMMainController new] isTabBarRedesignEnabled]);

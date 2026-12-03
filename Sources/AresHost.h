@@ -73,7 +73,7 @@ BOOL AresHostTabSetting(NSString *key);
 AresStatus AresHostTabStatus(NSString *key);
 void AresPresentHostTabSetting(NSString *key,UIViewController *presenter);
 void AresRestoreHostTabSettings(void);
-void AresRestoreHostTabLayoutIfReady(void);
+void AresRestoreHostTabsIfReady(void);
 void AresResetHostTabSettings(void);
 UIMenu *AresAppendTabCustomizationMenu(UIMenu *menu);
 void AresInstallSharedTabContext(void);
