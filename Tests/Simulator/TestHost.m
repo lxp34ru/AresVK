@@ -273,8 +273,14 @@ static uint64_t FixtureFootprint(void){
 }
 - (void)runNavigationBenchmark{
     if(!self.interactive || self.exportPending || self.videoOperation || self.backgrounded)return;
+    UIButton *button=self.buttons[@"host.benchmark"];
+    if(!button.enabled)return;
+    button.enabled=NO;
+    self.metrics.text=@"Benchmark running";
     NSString *previous=self.screen;
     [self show:@"messages"];[self show:@"feed"]; // warm-up
+    NSPointerArray *retiredViews=[NSPointerArray weakObjectsPointerArray];
+    NSPointerArray *retiredItems=[NSPointerArray weakObjectsPointerArray];
     uint64_t before=FixtureFootprint();
     CFTimeInterval start=CACurrentMediaTime();
     NSUInteger released=0;
@@ -282,6 +288,14 @@ static uint64_t FixtureFootprint(void){
         [self show:@"messages"];
         __weak UIView *old=self.promo;
         __weak UIBarButtonItem *call=self.audioCall;
+        if(!old || !call){
+            [self show:previous];
+            self.metrics.text=@"Benchmark unavailable";
+            button.enabled=YES;
+            return;
+        }
+        [retiredViews addPointer:(__bridge void *)old];
+        [retiredItems addPointer:(__bridge void *)call];
         [self show:@"feed"];
         // The fixture retains its current message objects until explicitly
         // releasing them. No production view ownership is altered.
@@ -291,13 +305,29 @@ static uint64_t FixtureFootprint(void){
     double elapsed=(CACurrentMediaTime()-start)*1000.0;
     uint64_t after=FixtureFootprint();
     [self show:previous];
-    NSDictionary *report=@{@"cycles":@60,@"elapsed_ms":@(elapsed),@"footprint_before":@(before),
-        @"footprint_after":@(after),@"immediate_release_cycles":@(released),@"scope":@"synthetic UIKit host; not device performance",
-        @"os_version":UIDevice.currentDevice.systemVersion,@"model":UIDevice.currentDevice.model};
-    NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
-    NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
-    BOOL written=data && [data writeToURL:[documents URLByAppendingPathComponent:@"ares-navigation-metrics.json"] options:NSDataWritingAtomic error:nil];
-    self.metrics.text=written?@"Benchmark recorded: 60 cycles":@"Benchmark unavailable";
+    // Sample the same objects once UIKit has had time to finish the layout pass.
+    CFTimeInterval settlingStart=CACurrentMediaTime();
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,250*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+        NSUInteger settled=0,views=0,items=0;
+        for(NSUInteger i=0;i<60;i++){
+            BOOL viewReleased=[retiredViews pointerAtIndex:i]==NULL;
+            BOOL itemReleased=[retiredItems pointerAtIndex:i]==NULL;
+            if(viewReleased)views++;
+            if(itemReleased)items++;
+            if(viewReleased && itemReleased)settled++;
+        }
+        NSDictionary *report=@{@"cycles":@60,@"elapsed_ms":@(elapsed),@"footprint_before":@(before),
+            @"footprint_after":@(after),@"immediate_release_cycles":@(released),
+            @"footprint_after_settling":@(FixtureFootprint()),@"settling_ms":@((CACurrentMediaTime()-settlingStart)*1000.0),
+            @"settled_release_cycles":@(settled),@"settled_views":@(views),@"settled_bar_items":@(items),
+            @"scope":@"synthetic UIKit host; not device performance",
+            @"os_version":UIDevice.currentDevice.systemVersion,@"model":UIDevice.currentDevice.model};
+        NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+        NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
+        BOOL written=data && [data writeToURL:[documents URLByAppendingPathComponent:@"ares-navigation-metrics.json"] options:NSDataWritingAtomic error:nil];
+        self.metrics.text=written?@"Benchmark recorded: 60 cycles":@"Benchmark unavailable";
+        button.enabled=YES;
+    });
 }
 static NSURL *FixtureExportDirectory(void){
     NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;

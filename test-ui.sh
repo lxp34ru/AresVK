@@ -71,9 +71,12 @@ with open(sys.argv[1]) as f:
 assert report["scope"] == "synthetic UIKit host; not device performance"
 assert report["cycles"] == 60
 assert isinstance(report["elapsed_ms"], (int, float)) and math.isfinite(report["elapsed_ms"]) and report["elapsed_ms"] > 0
-for key in ("footprint_before", "footprint_after"):
+for key in ("footprint_before", "footprint_after", "footprint_after_settling"):
     assert type(report[key]) is int and report[key] > 0
-assert type(report["immediate_release_cycles"]) is int and 0 <= report["immediate_release_cycles"] <= 60
+assert isinstance(report["settling_ms"], (int, float)) and math.isfinite(report["settling_ms"]) and report["settling_ms"] >= 200
+for key in ("immediate_release_cycles", "settled_release_cycles", "settled_views", "settled_bar_items"):
+    assert type(report[key]) is int and 0 <= report[key] <= 60
+assert report["immediate_release_cycles"] <= report["settled_release_cycles"] <= min(report["settled_views"], report["settled_bar_items"])
 assert report["os_version"] and report["model"]
 print("PASS: actual synthetic navigation metrics recorded")
 print(json.dumps(report, indent=2))
