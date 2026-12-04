@@ -76,6 +76,20 @@ int main(void){@autoreleasepool{
     assert([p.snapshot isEqual:savedSnapshot]);
     assert([fm removeItemAtURL:settingsRoot error:nil]);[p reset];
     puts("PASS: schema 2 visual preferences, legacy compatibility, restart persistence, strict import allowlist and reset; bounded local file snapshot");
+    NSArray<NSString *> *keys=AresPersistedVisualFeatureKeys();
+    NSData *legacy=J(@"{\"schema\":1,\"showUnavailable\":false}");
+    dispatch_queue_t concurrent=dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0);
+    for(unsigned cycle=0;cycle<8;cycle++){
+        [p reset];
+        dispatch_apply(keys.count+1,concurrent,^(size_t index){
+            if(index==keys.count)assert([reopened applyJSONData:legacy error:nil]);
+            else assert([p setVisualFeature:keys[index] enabled:YES]);
+        });
+        assert([p.visualFeatures isEqual:[NSSet setWithArray:keys]]);
+        assert(![reopened.snapshot[@"showUnavailable"] boolValue]);
+    }
+    [p reset];
+    puts("PASS: concurrent visual updates and legacy import preserve a complete preference snapshot");
     for(NSString *s in @[@"https://vk.com/id1",@"https://m.vk.ru/wall1_2",@" https://VK.com/ "])assert(AresPublicVKURL(s));
     for(NSString *s in @[@"http://vk.com",@"javascript:alert(1)",@"https://vk.com.evil.example",@"https://vk.com@evil.example",@"https://user@vk.com",@"https://vk.com:444",@"https://vk.com\\@evil.example",@"file:///tmp/x",@""])assert(!AresPublicVKURL(s));
     assert(AresCategories().count==5);

@@ -1,4 +1,5 @@
 #import "AresHost.h"
+#import "AresHostBrand.h"
 #import "AresTranslationBridge.h"
 #import "AresHostProbe.h"
 #import "AresRuntime.h"
@@ -201,6 +202,10 @@ AresState AresRequestCallButton(BOOL video,BOOL on){
     return AresRequest(ARES_READY,true);
 }
 void AresResetHostFeatures(void){
+    AresRequestPollResults(NO);
+    AresRequestNativeVideoProgress(NO);
+    AresRequestSendGraffiti(NO);
+    AresResetHostBrand();
     AresCancelAuthorizedVideoPhotosExport();
     AresRequestCall(NO,NO);AresRequestCall(YES,NO);AresRequestCallButton(NO,NO);AresRequestCallButton(YES,NO);
     AresRequestVisibility(@"HideChatBanner",NO);AresRequestVisibility(@"NoDiscoverStories",NO);AresRequestPlayerGesture(NO);

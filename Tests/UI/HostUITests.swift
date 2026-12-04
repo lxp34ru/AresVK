@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 
 final class HostUITests: XCTestCase {
@@ -5,9 +6,10 @@ final class HostUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func host(reset: Bool) -> XCUIApplication {
+    private func host(reset: Bool, explicitInteractive: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--ares-interactive", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        if explicitInteractive { app.launchArguments.append("--ares-interactive") }
         if reset { app.launchArguments.append("--ares-interactive-reset") }
         app.launch()
         XCTAssertTrue(app.staticTexts["host.heading"].waitForExistence(timeout: 20))
@@ -40,11 +42,12 @@ final class HostUITests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, on ? "1" : "0")
     }
 
-    private func status(_ expected: String, _ app: XCUIApplication) {
+    private func status(_ expected: String, _ app: XCUIApplication, labelID: String = "host.status",
+                        timeout: TimeInterval = 12) {
         let predicate = NSPredicate(format: "label == %@", expected)
-        let element = app.staticTexts["host.status"]
+        let element = app.staticTexts[labelID]
         let wait = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        let result = XCTWaiter.wait(for: [wait], timeout: 12)
+        let result = XCTWaiter.wait(for: [wait], timeout: timeout)
         if result != .completed { evidence(app, "status-mismatch") }
         XCTAssertEqual(result, .completed, "Expected \(expected), actual \(element.exists ? element.label : "<missing>")")
     }
@@ -79,11 +82,9 @@ final class HostUITests: XCTestCase {
         XCTAssertNotNil(Int(before["active"] ?? ""))
         XCTAssertNotNil(Int(before["background"] ?? ""))
         XCUIDevice.shared.press(.home)
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        // XCTest's transient app state alone is not reliable. If Home does
-        // not expose SpringBoard, switch to Settings as a real foreground app.
-        if !springboard.wait(for: .runningForeground, timeout: 8) &&
-            app.state != .runningBackground && app.state != .runningBackgroundSuspended {
+        // SpringBoard can report foreground while the app's window remains
+        // active. Use another real foreground app if Home kept the host active.
+        if app.state != .runningBackground && app.state != .runningBackgroundSuspended {
             let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
             settings.activate()
             XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 15))
@@ -109,10 +110,12 @@ final class HostUITests: XCTestCase {
         tap("nav.profiles", app)
         XCTAssertTrue(app.staticTexts["platform.101"].exists)
         XCTAssertFalse(app.staticTexts["platform.102"].exists)
-        app.terminate()
         app.launchArguments = ["--ares-interactive", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         XCTAssertTrue(app.staticTexts["host.heading"].waitForExistence(timeout:20))
+        let coldID = lifecycle(app.staticTexts["host.lifecycle"].label)["id"]
+        XCTAssertNotNil(coldID)
+        XCTAssertNotEqual(coldID, before["id"], "The cold launch must start a new process")
         for key in ["HidePeerBanner", "NoCallButton", "ShowPlatform"] {
             XCTAssertEqual(app.switches["setting."+key].value as? String, "1")
         }
@@ -121,66 +124,172 @@ final class HostUITests: XCTestCase {
         tap("host.reset", app)
         XCTAssertTrue(app.staticTexts["messages.promo"].exists)
         XCTAssertEqual(app.staticTexts["messages.calls"].label, "audio visible; video visible")
+    }
+
+    func testSyntheticNavigationBenchmark() {
+        let app = host(reset: true, explicitInteractive: false)
         tap("host.benchmark", app)
         let metrics = app.staticTexts["host.metrics"]
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format:"label == %@", "Benchmark recorded: 60 cycles"), object: metrics)], timeout:20), .completed)
     }
 
-    private func folderTitle(_ name: String, _ app: XCUIApplication) -> Bool {
-        app.navigationBars[name].exists || app.navigationBars.staticTexts[name].exists
+    func testFixtureVideoExportFromScreen() {
+        let app = host(reset: false)
+        tap("nav.video", app)
+        let progress = app.descendants(matching: .any)["video.export.progress"].firstMatch
+        XCTAssertFalse(progress.exists)
+        tap("row.video_save", app)
+        status("Тестовое видео сохранено в «Фото»", app, labelID: "video.export.status", timeout: 40)
+        XCTAssertTrue(progress.exists)
+        XCTAssertEqual(progress.value as? String, "100%")
+        XCTAssertTrue(app.buttons["row.video_save"].isEnabled)
+        XCTAssertFalse(app.buttons["row.video_cancel"].exists)
     }
 
-    private func tapLocation(_ name: String, _ app: XCUIApplication) -> Bool {
-        let candidates = [app.cells[name], app.cells.containing(.staticText, identifier: name).firstMatch,
-                          app.buttons[name], app.staticTexts[name]]
-        for element in candidates {
-            if element.exists && element.isHittable { element.tap(); return true }
+    private let exportFolder = "AresVK Export Tests"
+
+    private func openFiles(_ app: XCUIApplication) -> XCUIElement {
+        tap("row.export", app)
+        let picker = app.otherElements["Browse View (Picker)"].firstMatch
+        let opened = picker.waitForExistence(timeout: 50)
+        if !opened { evidence(app, "files-open") }
+        XCTAssertTrue(opened, "Native Files browser did not open")
+        return picker
+    }
+
+    private func cancelFiles(_ picker: XCUIElement, in app: XCUIApplication) {
+        let cancel = picker.buttons["Cancel"].firstMatch
+        let back = picker.buttons["BackButton"].firstMatch
+        let toolbarReady = NSPredicate { _, _ in
+            (cancel.exists && cancel.isHittable) || (back.exists && back.isHittable)
         }
-        return false
+        let mounted = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: toolbarReady, object: picker)],
+                                     timeout: 45) == .completed
+        if !mounted { evidence(app, "files-toolbar") }
+        XCTAssertTrue(mounted, "Files did not mount an actionable toolbar")
+        guard mounted else { return }
+        // In a nested folder, iOS can expose a Cancel proxy at the coordinates
+        // of More even though the toolbar has no visible Cancel button.
+        // Move up until Files presents a separate, actionable Cancel button.
+        for _ in 0..<3 {
+            if cancel.exists && cancel.isHittable { break }
+            if back.exists && back.isHittable { back.tap() }
+            if cancel.waitForExistence(timeout: 10) && cancel.isHittable { break }
+        }
+        let available = cancel.exists && cancel.isHittable
+        if !available { evidence(app, "files-cancel-button") }
+        XCTAssertTrue(available, "Files did not expose a visible Cancel button")
+        if available { cancel.tap() }
+    }
+
+    private func atExportFolder(_ app: XCUIApplication) -> Bool {
+        let browserID = "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: \(exportFolder)"
+        if app.otherElements[browserID].firstMatch.exists { return true }
+        let bar = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].firstMatch
+        return bar.buttons["\(exportFolder), Actions Menu"].exists ||
+            bar.staticTexts[exportFolder].exists || app.navigationBars[exportFolder].exists ||
+            pickerItem("AresVK Test Folder", in: app, file: true).exists
+    }
+
+    private func pickerItem(_ name: String, in app: XCUIApplication, file: Bool = false) -> XCUIElement {
+        let fileView = app.collectionViews["File View"].firstMatch
+        let prefix = file ? name + "." : name + ", "
+        return fileView.cells.matching(NSPredicate(
+            format: "identifier == %@ OR identifier BEGINSWITH %@ OR label == %@ OR label BEGINSWITH %@",
+            name, prefix, name, name + ", "
+        )).firstMatch
+    }
+
+    private func openFolderTile(_ folder: XCUIElement, in app: XCUIApplication) {
+        let icon = folder.images.firstMatch
+        let view = app.collectionViews["File View"].firstMatch
+        if view.value as? String == "Icon Mode", icon.exists, !icon.frame.isEmpty, folder.frame.contains(icon.frame) {
+            // In icon mode the cell extends past the icon and its default hit
+            // point can land on the name below it without opening the folder.
+            icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        } else {
+            folder.tap()
+        }
     }
 
     private func selectLocalExportFolder(_ app: XCUIApplication) {
-        let folder = "AresVK Export Tests"
-        if folderTitle(folder, app) { return }
-        // directoryURL is a hint, not proof of the active provider. Explicitly
-        // locate the fixture folder using only exact system accessibility labels.
-        for _ in 0..<4 {
-            if folderTitle(folder, app) { return }
-            if tapLocation(folder, app) { break }
-            if tapLocation("AresVK Test Host", app) || tapLocation("AresVKFixture", app) { continue }
-            if tapLocation("On My iPhone", app) { continue }
-            if tapLocation("Browse", app) || tapLocation("Locations", app) { continue }
-            break
+        if atExportFolder(app) { return }
+        let container = pickerItem("AresVK Test Host", in: app)
+        let destination = pickerItem(exportFolder, in: app)
+        if !destination.exists && !container.exists {
+            // Start in Browse if a previous Files session left a different
+            // provider open. Confirm each folder transition before acting again.
+            let local = app.descendants(matching: .any).matching(NSPredicate(
+                format: "identifier != %@ AND label == %@ AND (elementType == %d OR elementType == %d)",
+                "BackButton", "On My iPhone", Int(XCUIElement.ElementType.cell.rawValue),
+                Int(XCUIElement.ElementType.button.rawValue)
+            )).firstMatch
+            for _ in 0..<3 {
+                if container.exists || destination.exists { break }
+                if local.exists && local.isHittable {
+                    local.tap()
+                    _ = container.waitForExistence(timeout: 25)
+                    break
+                }
+                let back = app.buttons["BackButton"].firstMatch
+                if !back.exists || !back.isHittable { break }
+                back.tap()
+            }
         }
-        if !folderTitle(folder, app) { evidence(app, "files-destination") }
-        XCTAssertTrue(folderTitle(folder, app), "The dedicated local fixture directory was not selected")
+        if !destination.exists {
+            let available = container.waitForExistence(timeout: 30)
+            if !available { evidence(app, "files-container") }
+            XCTAssertTrue(available, "The local AresVK Test Host container did not mount")
+            guard available else { return }
+            openFolderTile(container, in: app)
+        }
+        let available = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.atExportFolder(app) || (destination.exists && destination.isHittable)
+        }, object: app)], timeout: 30)
+        if atExportFolder(app) { return }
+        if available != .completed { evidence(app, "files-container-contents") }
+        XCTAssertEqual(available, .completed, "Files did not open the AresVK Test Host container")
+        guard available == .completed else { return }
+        openFolderTile(destination, in: app)
+        let selected = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.atExportFolder(app)
+        }, object: app)], timeout: 25)
+        if selected != .completed { evidence(app, "files-destination") }
+        XCTAssertEqual(selected, .completed, "The dedicated local fixture directory was not selected")
+    }
+
+    private func waitForFilesToClose(_ picker: XCUIElement, in app: XCUIApplication) {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: picker)
+        let closed = XCTWaiter.wait(for: [expectation], timeout: 20)
+        if closed != .completed { evidence(app, "files-dismiss") }
+        XCTAssertEqual(closed, .completed, "Files remained open")
     }
 
     func testActualFilesSaveAndBytes() throws {
         let app = host(reset: true)
         tap("nav.music", app)
-        tap("row.export", app)
-        let save = app.buttons.matching(NSPredicate(format:"label == %@ OR identifier == %@", "Save", "Save")).firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: 25), "Native Files Save button not found")
+        let picker = openFiles(app)
+        let save = picker.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@",
+                                                       "DOCPicker.actionButton", "Save")).firstMatch
+        let ready = save.waitForExistence(timeout: 50)
+        if !ready { evidence(app, "files-save-button") }
+        XCTAssertTrue(ready, "Files did not expose Save")
         selectLocalExportFolder(app)
         evidence(app, "files-selected-destination")
         XCTAssertTrue(save.isEnabled)
         save.tap()
-        let cancel = app.buttons.matching(NSPredicate(format:"label == %@ OR identifier == %@", "Cancel", "Cancel")).firstMatch
-        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:cancel)],timeout:25), .completed)
-        // The document callback must finish before asking for the actual
-        // destination bytes. The local-file verification remains mandatory.
-        let exportStatus = app.staticTexts["host.status"]
-        let finished = NSPredicate(format:"label == %@ OR label == %@", "Export verified", "Export destination unverified")
-        let finishedResult = XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:finished,object:exportStatus)],timeout:15)
-        if finishedResult != .completed { evidence(app, "files-delegate") }
-        XCTAssertEqual(finishedResult, .completed)
+        waitForFilesToClose(picker, in: app)
+        status("Export verified", app)
         tap("row.verify_export", app)
         status("Saved WAV bytes verified", app)
-        app.terminate()
+        let savedIn = lifecycle(app.staticTexts["host.lifecycle"].label)["id"]
+        XCTAssertNotNil(savedIn)
         app.launchArguments = ["--ares-interactive", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         XCTAssertTrue(app.staticTexts["host.heading"].waitForExistence(timeout:20))
+        let checkedIn = lifecycle(app.staticTexts["host.lifecycle"].label)["id"]
+        XCTAssertNotNil(checkedIn)
+        XCTAssertNotEqual(checkedIn, savedIn, "The byte comparison must run after a cold launch")
         tap("nav.music", app)
         tap("row.verify_export", app)
         status("Saved WAV bytes verified", app)
@@ -197,15 +306,14 @@ final class HostUITests: XCTestCase {
         tap("nav.music", app)
         tap("row.a1", app); status("Разрешённый тестовый материал", app)
         tap("row.a2", app); status("Нет права экспорта", app)
-        tap("row.export", app)
-        let cancel = app.buttons.matching(NSPredicate(format:"label == %@ OR identifier == %@", "Cancel", "Cancel")).firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout:25), "Native Files Cancel button not found")
-        cancel.tap()
-        status("Export cancelled", app)
         // Reopening proves the previous operation released the shared reservation.
-        tap("row.export", app)
-        XCTAssertTrue(cancel.waitForExistence(timeout:25))
-        cancel.tap()
-        status("Export cancelled", app)
+        for _ in 0..<2 {
+            let picker = openFiles(app)
+            cancelFiles(picker, in: app)
+            waitForFilesToClose(picker, in: app)
+            status("Export cancelled", app)
+        }
+        tap("row.verify_export", app)
+        status("No saved WAV", app)
     }
 }

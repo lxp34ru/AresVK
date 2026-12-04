@@ -4,12 +4,15 @@
 #import "AresCore.h"
 #import "AresRuntime.h"
 #import "AresPreferences.h"
+#import "AresDocumentPicker.h"
 #import "AresLinks.h"
 #import "AresHost.h"
+#import "AresHostBrand.h"
 #import "AresHostProbe.h"
 #import "AresCategories.h"
 #import "AresTranslationBridge.h"
 #import <SafariServices/SafariServices.h>
+#include <stdio.h>
 
 typedef struct { __unsafe_unretained NSString *key; __unsafe_unretained NSString *group; __unsafe_unretained NSString *title; AresStatus status; } AresEntry;
 static const AresEntry catalog[]={
@@ -28,7 +31,6 @@ static BOOL IsMusicButton(NSUInteger i){return [catalog[i].key isEqualToString:@
 static BOOL IsMusicDownload(NSUInteger i){return [catalog[i].key isEqualToString:@"MusicDownload"];}
 static BOOL IsHostLinks(NSUInteger i){return [catalog[i].key isEqualToString:@"AddCbAction"] || [catalog[i].key isEqualToString:@"SafariRedirect"] || [catalog[i].key isEqualToString:@"AutoCheckCb"];}
 static BOOL IsHostControls(NSUInteger i){return [catalog[i].key isEqualToString:@"NoTyping"] || [catalog[i].key isEqualToString:@"DisableSwipeToCam"] || [catalog[i].key isEqualToString:@"HidePeerBanner"];}
-static BOOL IsScreenshotPrivacy(NSUInteger i){return [catalog[i].key isEqualToString:@"NoSsDetection"];}
 static BOOL IsBackgroundSupport(NSUInteger i){return [catalog[i].key isEqualToString:@"BackgroundSupport"];}
 static BOOL IsAutoCache(NSUInteger i){return [catalog[i].key isEqualToString:@"AutoClearCache"];}
 static BOOL IsClearCache(NSUInteger i){return [catalog[i].key isEqualToString:@"ClearCache"];}
@@ -39,14 +41,22 @@ static BOOL IsHostExtras(NSUInteger i){return AresHostExtrasFeature(catalog[i].k
 static BOOL IsHostTabSetting(NSUInteger i){return AresHostTabSetting(catalog[i].key);}
 static BOOL IsWidgets(NSUInteger i){return [catalog[i].key isEqualToString:@"HideWidgets"];}
 static BOOL IsTracking(NSUInteger i){return [catalog[i].key isEqualToString:@"DisableTracking"];}
+static BOOL IsSendGraffiti(NSUInteger i){return [catalog[i].key isEqualToString:@"SendGraffiti"];}
 static BOOL IsGraffiti(NSUInteger i){return [catalog[i].key isEqualToString:@"EcoGraffities"];}
 static BOOL IsPhotoExport(NSUInteger i){return [catalog[i].key isEqualToString:@"FeedDownload"];}
+static BOOL IsNativeProgress(NSUInteger i){return [catalog[i].key isEqualToString:@"NativeProgress"];}
+static BOOL IsPollResults(NSUInteger i){return [catalog[i].key isEqualToString:@"ShowPollAnswers"];}
+static BOOL IsBrandEditor(NSUInteger i){return [catalog[i].key isEqualToString:@"ModifyNotch"];}
 static BOOL IsStoryExport(NSUInteger i){return [catalog[i].key isEqualToString:@"DownloadStories"];}
-static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i)||IsCallButton(i)||IsStoryVisibility(i)||IsMusicDownload(i)||IsMusicButton(i)||IsHostLinks(i)||IsHostControls(i)||IsScreenshotPrivacy(i)||IsBackgroundSupport(i)||IsAutoCache(i)||IsHostLists(i)||IsHostFeed(i)||IsHostProfile(i)||IsHostExtras(i)||IsWidgets(i)||IsTracking(i)||IsGraffiti(i)||IsPhotoExport(i)||IsStoryExport(i);}
+static BOOL IsToggle(NSUInteger i){return IsCall(i)||IsVisibility(i)||IsPlayerGesture(i)||IsCallButton(i)||IsStoryVisibility(i)||IsMusicDownload(i)||IsMusicButton(i)||IsHostLinks(i)||IsHostControls(i)||IsBackgroundSupport(i)||IsAutoCache(i)||IsHostLists(i)||IsHostFeed(i)||IsHostProfile(i)||IsHostExtras(i)||IsWidgets(i)||IsTracking(i)||IsGraffiti(i)||IsPhotoExport(i)||IsStoryExport(i)||IsPollResults(i)||IsNativeProgress(i)||IsSendGraffiti(i);}
 static BOOL IsTranslationLanguage(NSUInteger i){return [catalog[i].key isEqualToString:@"LanguageHeader"];}
 static NSString *PartialScope(NSUInteger i){
+    if(IsBrandEditor(i))return @"Штатная надпись в заголовке ленты · тест";
+    if(IsNativeProgress(i))return @"Процент на штатном индикаторе плеера · тест";
+    if(IsPollResults(i))return @"Опубликованные результаты закрытого опроса · тест";
     if(IsStoryExport(i))return @"Доступная статическая история · тест";
     if(IsPhotoExport(i))return @"Доступное загруженное фото · тест";
+    if(IsSendGraffiti(i))return @"Фото в штатном предпросмотре граффити · тест";
     if(IsGraffiti(i))return @"Уменьшение больших граффити · тест";
     if(IsTranslationLanguage(i))return AresPreferredTranslationLanguageTitle();
     if(IsTracking(i))return @"Аналитика выбора/копирования текста · тест";
@@ -58,7 +68,6 @@ static NSString *PartialScope(NSUInteger i){
     if(IsHostLists(i))return @"Видимость штатного элемента · тест";
     if(IsAutoCache(i) || IsClearCache(i))return @"Общий сетевой кеш · тест";
     if(IsBackgroundSupport(i))return @"Фоновое время iOS для музыки · тест";
-    if(IsScreenshotPrivacy(i))return @"Защита чата без подписки на снимки · тест";
     if(IsHostControls(i))return [catalog[i].key isEqualToString:@"NoTyping"]?@"Отправка статуса набора · тест":[catalog[i].key isEqualToString:@"DisableSwipeToCam"]?@"Только жест камеры · тест":@"Промобаннер сообщений · тест";
     if(IsCall(i))return @"Диалоги и приглашения · тест";
     if(IsPlayerGesture(i))return @"Медиабраузер · тест";
@@ -77,13 +86,15 @@ static BOOL IsContextEntry(NSUInteger i){
 #include "AresContextEntries.inc"
     ]];});return [keys containsObject:catalog[i].key];
 }
-static AresStatus Status(NSUInteger i){return IsStoryExport(i)?AresStoryExportStatus():IsPhotoExport(i)?AresPhotoExportStatus():IsGraffiti(i)?AresGraffitiStatus():IsTranslationLanguage(i)?(AresVerifiedHost()?(AresTranslationLanguageAvailable()?ARES_READY:ARES_INIT_FAILED):ARES_HOST_CHANGED):IsTracking(i)?AresTrackingStatus():IsWidgets(i)?AresWidgetsStatus():IsHostTabSetting(i)?AresHostTabStatus(catalog[i].key):IsHostExtras(i)?AresHostExtrasStatus(catalog[i].key):IsHostProfile(i)?AresHostProfileStatus(catalog[i].key):IsHostFeed(i)?AresHostFeedStatus(catalog[i].key):IsHostLists(i)?AresHostListsStatus(catalog[i].key):(IsAutoCache(i)||IsClearCache(i))?AresHostCacheStatus():IsBackgroundSupport(i)?AresBackgroundSupportStatus():IsMusicButton(i)?AresMusicButtonStatus():IsScreenshotPrivacy(i)?AresScreenshotPrivacyStatus():IsHostControls(i)?AresHostControlsStatus(catalog[i].key):IsHostLinks(i)?AresHostLinksStatus(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadStatus():IsStoryVisibility(i)?AresStoryVisibilityStatus(catalog[i].key):IsCallButton(i)?AresCallButtonStatus(VideoButton(i)):IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureStatus():catalog[i].status;}
-static BOOL Enabled(NSUInteger i){return IsStoryExport(i)?AresStoryExportEnabled():IsPhotoExport(i)?AresPhotoExportEnabled():IsGraffiti(i)?AresGraffitiEnabled():IsTracking(i)?AresTrackingEnabled():IsWidgets(i)?AresWidgetsEnabled():IsHostExtras(i)?AresHostExtrasEnabled(catalog[i].key):IsHostProfile(i)?AresHostProfileEnabled(catalog[i].key):IsHostFeed(i)?AresHostFeedEnabled(catalog[i].key):IsHostLists(i)?AresHostListsEnabled(catalog[i].key):IsAutoCache(i)?AresAutoCacheEnabled():IsBackgroundSupport(i)?AresBackgroundSupportEnabled():IsMusicButton(i)?AresMusicButtonEnabled():IsScreenshotPrivacy(i)?AresScreenshotPrivacyEnabled():IsHostControls(i)?AresHostControlsEnabled(catalog[i].key):IsHostLinks(i)?AresHostLinksEnabled(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadEnabled():IsStoryVisibility(i)?AresStoryVisibilityEnabled(catalog[i].key):IsCallButton(i)?AresCallButtonEnabled(VideoButton(i)):IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureEnabled():NO;}
-static AresState Request(NSUInteger i,BOOL on){return IsStoryExport(i)?AresRequestStoryExport(on):IsPhotoExport(i)?AresRequestPhotoExport(on):IsGraffiti(i)?AresRequestGraffiti(on):IsTracking(i)?AresRequestTracking(on):IsWidgets(i)?AresRequestWidgets(on):IsHostExtras(i)?AresRequestHostExtras(catalog[i].key,on):IsHostProfile(i)?AresRequestHostProfile(catalog[i].key,on):IsHostFeed(i)?AresRequestHostFeed(catalog[i].key,on):IsHostLists(i)?AresRequestHostLists(catalog[i].key,on):IsAutoCache(i)?AresRequestAutoCache(on):IsBackgroundSupport(i)?AresRequestBackgroundSupport(on):IsMusicButton(i)?AresRequestMusicButton(on):IsScreenshotPrivacy(i)?AresRequestScreenshotPrivacy(on):IsHostControls(i)?AresRequestHostControls(catalog[i].key,on):IsHostLinks(i)?AresRequestHostLinks(catalog[i].key,on):IsMusicDownload(i)?AresRequestMusicDownload(on):IsStoryVisibility(i)?AresRequestStoryVisibility(catalog[i].key,on):IsCallButton(i)?AresRequestCallButton(VideoButton(i),on):IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):IsPlayerGesture(i)?AresRequestPlayerGesture(on):AresRequest(Status(i),on);}
+static AresStatus Status(NSUInteger i){return IsSendGraffiti(i)?AresSendGraffitiStatus():IsBrandEditor(i)?AresHostBrandStatus():IsNativeProgress(i)?AresNativeVideoProgressStatus():IsPollResults(i)?AresPollResultsStatus():IsStoryExport(i)?AresStoryExportStatus():IsPhotoExport(i)?AresPhotoExportStatus():IsGraffiti(i)?AresGraffitiStatus():IsTranslationLanguage(i)?(AresVerifiedHost()?(AresTranslationLanguageAvailable()?ARES_READY:ARES_INIT_FAILED):ARES_HOST_CHANGED):IsTracking(i)?AresTrackingStatus():IsWidgets(i)?AresWidgetsStatus():IsHostTabSetting(i)?AresHostTabStatus(catalog[i].key):IsHostExtras(i)?AresHostExtrasStatus(catalog[i].key):IsHostProfile(i)?AresHostProfileStatus(catalog[i].key):IsHostFeed(i)?AresHostFeedStatus(catalog[i].key):IsHostLists(i)?AresHostListsStatus(catalog[i].key):(IsAutoCache(i)||IsClearCache(i))?AresHostCacheStatus():IsBackgroundSupport(i)?AresBackgroundSupportStatus():IsMusicButton(i)?AresMusicButtonStatus():IsHostControls(i)?AresHostControlsStatus(catalog[i].key):IsHostLinks(i)?AresHostLinksStatus(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadStatus():IsStoryVisibility(i)?AresStoryVisibilityStatus(catalog[i].key):IsCallButton(i)?AresCallButtonStatus(VideoButton(i)):IsCall(i)?AresCallStatusForVideo(VideoCall(i)):IsVisibility(i)?AresVisibilityStatus(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureStatus():catalog[i].status;}
+static BOOL Enabled(NSUInteger i){return IsSendGraffiti(i)?AresSendGraffitiEnabled():IsNativeProgress(i)?AresNativeVideoProgressEnabled():IsPollResults(i)?AresPollResultsEnabled():IsStoryExport(i)?AresStoryExportEnabled():IsPhotoExport(i)?AresPhotoExportEnabled():IsGraffiti(i)?AresGraffitiEnabled():IsTracking(i)?AresTrackingEnabled():IsWidgets(i)?AresWidgetsEnabled():IsHostExtras(i)?AresHostExtrasEnabled(catalog[i].key):IsHostProfile(i)?AresHostProfileEnabled(catalog[i].key):IsHostFeed(i)?AresHostFeedEnabled(catalog[i].key):IsHostLists(i)?AresHostListsEnabled(catalog[i].key):IsAutoCache(i)?AresAutoCacheEnabled():IsBackgroundSupport(i)?AresBackgroundSupportEnabled():IsMusicButton(i)?AresMusicButtonEnabled():IsHostControls(i)?AresHostControlsEnabled(catalog[i].key):IsHostLinks(i)?AresHostLinksEnabled(catalog[i].key):IsMusicDownload(i)?AresMusicDownloadEnabled():IsStoryVisibility(i)?AresStoryVisibilityEnabled(catalog[i].key):IsCallButton(i)?AresCallButtonEnabled(VideoButton(i)):IsCall(i)?AresCallEnabled(VideoCall(i)):IsVisibility(i)?AresVisibilityEnabled(catalog[i].key):IsPlayerGesture(i)?AresPlayerGestureEnabled():NO;}
+static AresState Request(NSUInteger i,BOOL on){return IsSendGraffiti(i)?AresRequestSendGraffiti(on):IsNativeProgress(i)?AresRequestNativeVideoProgress(on):IsPollResults(i)?AresRequestPollResults(on):IsStoryExport(i)?AresRequestStoryExport(on):IsPhotoExport(i)?AresRequestPhotoExport(on):IsGraffiti(i)?AresRequestGraffiti(on):IsTracking(i)?AresRequestTracking(on):IsWidgets(i)?AresRequestWidgets(on):IsHostExtras(i)?AresRequestHostExtras(catalog[i].key,on):IsHostProfile(i)?AresRequestHostProfile(catalog[i].key,on):IsHostFeed(i)?AresRequestHostFeed(catalog[i].key,on):IsHostLists(i)?AresRequestHostLists(catalog[i].key,on):IsAutoCache(i)?AresRequestAutoCache(on):IsBackgroundSupport(i)?AresRequestBackgroundSupport(on):IsMusicButton(i)?AresRequestMusicButton(on):IsHostControls(i)?AresRequestHostControls(catalog[i].key,on):IsHostLinks(i)?AresRequestHostLinks(catalog[i].key,on):IsMusicDownload(i)?AresRequestMusicDownload(on):IsStoryVisibility(i)?AresRequestStoryVisibility(catalog[i].key,on):IsCallButton(i)?AresRequestCallButton(VideoButton(i),on):IsCall(i)?AresRequestCall(VideoCall(i),on):IsVisibility(i)?AresRequestVisibility(catalog[i].key,on):IsPlayerGesture(i)?AresRequestPlayerGesture(on):AresRequest(Status(i),on);}
 static BOOL PersistedVisual(NSUInteger i){
     return [AresPersistedVisualFeatureKeys() containsObject:catalog[i].key];
 }
 static AresState RequestAndStore(NSUInteger i,BOOL on){
+    AresStatus status=Status(i);
+    if(status!=ARES_READY)return AresRequest(status,on);
     AresState result=Request(i,on);
     if(PersistedVisual(i) && (!on || result.enabled)){
         AresPreferences *prefs=[[AresPreferences alloc] initWithDefaults:NSUserDefaults.standardUserDefaults];
@@ -91,8 +102,11 @@ static AresState RequestAndStore(NSUInteger i,BOOL on){
     }
     return result;
 }
+static BOOL visualPreferencesPending=YES;
 static void ReconcileVisualPreferences(void){
-    if(!NSThread.isMainThread || !AresVerifiedHost() || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
+    if(!NSThread.isMainThread || !AresVerifiedHost())return;
+    visualPreferencesPending=UIApplication.sharedApplication.applicationState!=UIApplicationStateActive;
+    if(visualPreferencesPending)return;
     AresPreferences *prefs=[[AresPreferences alloc] initWithDefaults:NSUserDefaults.standardUserDefaults];
     NSSet *wanted=prefs.visualFeatures;
     for(NSUInteger i=0;i<catalogCount;i++){
@@ -103,12 +117,10 @@ static void ReconcileVisualPreferences(void){
         if(Enabled(i)!=enable)Request(i,enable);
     }
 }
-@interface AresPanel : UITableViewController <UIDocumentPickerDelegate,UIAdaptivePresentationControllerDelegate>
+@interface AresPanel : UITableViewController
 @property(nonatomic,strong) NSArray<NSString *> *groups;
 @property(nonatomic,strong) NSArray<NSArray<NSNumber *> *> *rows;
 @property(nonatomic,strong) NSURL *temporaryDirectory;
-@property(nonatomic,weak) UIDocumentPickerViewController *inputPicker;
-@property(nonatomic,weak) UIDocumentPickerViewController *outputPicker;
 @property(nonatomic) BOOL exporting;
 @property(nonatomic,strong) AresPreferences *preferences;
 @property(nonatomic,copy) NSString *selectedGroup;
@@ -131,14 +143,17 @@ static void ReconcileVisualPreferences(void){
 - (void)rebuildRows {
     if(!self.selectedGroup){self.groups=AresCategories();self.rows=@[];[self.tableView reloadData];return;}
     BOOL show=[self.preferences.snapshot[@"showUnavailable"] boolValue];
+    NSArray<NSString *> *sections=AresSections(self.selectedGroup);
     NSMutableDictionary *map=[NSMutableDictionary dictionary];
     for(NSUInteger i=0;i<catalogCount;i++){
-        if(IsContextEntry(i))continue;
+        NSString *group=catalog[i].group;
+        if(![sections containsObject:group] || IsContextEntry(i))continue;
         if(!show && Status(i)!=ARES_READY)continue;
-        NSString *g=catalog[i].group;if(!map[g])map[g]=[NSMutableArray array];[map[g] addObject:@(i)];
+        if(!map[group])map[group]=[NSMutableArray array];
+        [map[group] addObject:@(i)];
     }
     NSMutableArray *groups=[NSMutableArray array];NSMutableArray *rows=[NSMutableArray array];
-    for(NSString *g in AresSections(self.selectedGroup)){
+    for(NSString *g in sections){
         if([map[g] count]){[groups addObject:g];[rows addObject:map[g]];}
     }
     self.groups=groups;self.rows=rows;[self.tableView reloadData];
@@ -175,6 +190,7 @@ static void ReconcileVisualPreferences(void){
         UITableViewCell *cell=[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
         cell.textLabel.text=@"Показывать недоступные функции";cell.textLabel.numberOfLines=0;cell.selectionStyle=UITableViewCellSelectionStyleNone;
         UISwitch *sw=[UISwitch new];sw.on=[self.preferences.snapshot[@"showUnavailable"] boolValue];
+        sw.accessibilityLabel=cell.textLabel.text;
         [sw addTarget:self action:@selector(changeViewOption:) forControlEvents:UIControlEventValueChanged];cell.accessoryView=sw;return cell;
     }
     NSUInteger i=self.rows[p.section][p.row].unsignedIntegerValue;
@@ -186,39 +202,61 @@ static void ReconcileVisualPreferences(void){
     cell.detailTextLabel.font=[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];cell.detailTextLabel.adjustsFontForContentSizeCategory=YES;
     cell.detailTextLabel.numberOfLines=0;cell.detailTextLabel.textColor=UIColor.secondaryLabelColor;
     cell.accessoryView=nil;cell.accessoryType=UITableViewCellAccessoryNone;
-    if(s==ARES_READY && !IsToggle(i))cell.accessoryType=UITableViewCellAccessoryDisclosureIndicator;
-    else {UISwitch *sw=[UISwitch new];sw.on=Enabled(i);sw.tag=(NSInteger)i;if(self.hostTint)sw.onTintColor=self.hostTint;[sw addTarget:self action:@selector(requestSwitch:) forControlEvents:UIControlEventValueChanged];cell.accessoryView=sw;}
+    cell.selectionStyle=s==ARES_READY?UITableViewCellSelectionStyleDefault:UITableViewCellSelectionStyleNone;
+    if(s!=ARES_READY)return cell;
+    if(IsToggle(i)){
+        cell.selectionStyle=UITableViewCellSelectionStyleNone;
+        UISwitch *sw=[UISwitch new];sw.on=Enabled(i);sw.tag=(NSInteger)i;
+        sw.accessibilityLabel=catalog[i].title;
+        if(self.hostTint)sw.onTintColor=self.hostTint;
+        [sw addTarget:self action:@selector(requestSwitch:) forControlEvents:UIControlEventValueChanged];
+        cell.accessoryView=sw;
+    }else{
+        cell.accessoryType=UITableViewCellAccessoryDisclosureIndicator;
+    }
     return cell;
 }
 - (void)alert:(NSString *)title text:(NSString *)text {
-    if(self.presentedViewController) return;
+    if(!self.viewIfLoaded.window || self.presentedViewController || self.isBeingDismissed ||
+       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
     UIAlertController *a=[UIAlertController alertControllerWithTitle:title message:text preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Понятно" style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
 }
 - (void)requestSwitch:(UISwitch *)sw {
+    if(!self.isViewLoaded || ![sw isDescendantOfView:self.tableView])return;
     if(sw.tag<0 || (NSUInteger)sw.tag>=catalogCount) {sw.on=NO; return;}
     NSUInteger i=(NSUInteger)sw.tag;
+    if(!IsToggle(i))return;
     if(self.exporting){sw.on=Enabled(i);return;}
     AresState result=RequestAndStore(i,sw.on);
-    [sw setOn:result.enabled animated:YES];
-    if(IsMusicButton(i) || IsMusicDownload(i))[self rebuildRows];
-    if(!result.enabled && result.status!=ARES_READY) [self alert:@"Не удалось включить" text:Reason(result.status)];
+    [sw setOn:result.enabled && result.status==ARES_READY animated:YES];
+    if(result.status!=ARES_READY || IsMusicButton(i) || IsMusicDownload(i))[self rebuildRows];
+    if(result.status!=ARES_READY)[self alert:@"Функция недоступна" text:Reason(result.status)];
+}
+- (NSIndexPath *)tableView:(UITableView *)t willSelectRowAtIndexPath:(NSIndexPath *)p {
+    if(self.exporting)return nil;
+    if(!self.selectedGroup)return (NSUInteger)p.row<self.groups.count?p:nil;
+    if((NSUInteger)p.section>=self.rows.count || (NSUInteger)p.row>=self.rows[p.section].count)return nil;
+    NSUInteger i=self.rows[p.section][p.row].unsignedIntegerValue;
+    return !IsToggle(i) && Status(i)==ARES_READY?p:nil;
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     [t deselectRowAtIndexPath:p animated:YES];
     if(self.exporting)return;
-    if(!self.selectedGroup){AresPanel *child=[[AresPanel alloc] initWithStyle:UITableViewStyleInsetGrouped];child.selectedGroup=self.groups[p.row];child.hostTint=self.hostTint;[self.navigationController pushViewController:child animated:YES];return;}
-    if([self hasViewOption] && p.section==(NSInteger)self.groups.count)return;
-    NSUInteger i=self.rows[p.section][p.row].unsignedIntegerValue;
-    if(IsToggle(i)){
-        AresState r=RequestAndStore(i,!Enabled(i));[self rebuildRows];
-        if(r.status!=ARES_READY)[self alert:@"Не удалось включить" text:Reason(r.status)];return;
+    if(!self.selectedGroup){
+        if((NSUInteger)p.row>=self.groups.count)return;
+        AresPanel *child=[[AresPanel alloc] initWithStyle:UITableViewStyleInsetGrouped];child.selectedGroup=self.groups[p.row];child.hostTint=self.hostTint;[self.navigationController pushViewController:child animated:YES];return;
     }
-    if(Status(i)!=ARES_READY){ [self alert:@"Не удалось включить" text:Reason(Status(i))]; return; }
+    if((NSUInteger)p.section>=self.rows.count || (NSUInteger)p.row>=self.rows[p.section].count)return;
+    NSUInteger i=self.rows[p.section][p.row].unsignedIntegerValue;
+    AresStatus status=Status(i);
+    if(status!=ARES_READY){[self rebuildRows];[self alert:@"Функция недоступна" text:Reason(status)];return;}
+    if(IsToggle(i))return;
     if([catalog[i].key isEqualToString:@"LocalDiagnostics"]) {
-        [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.4\nВК: %@ (%@)\nЦелевая сборка: %@\nUUID: %@\nВход: %@\nАудиозвонки: %@\nВидеозвонки: %@\nПромобаннер: %@\nИстории «Интересное»: %@\nПауза двумя пальцами: %@\nСкрытие аудиокнопки: %@\nСкрытие видеокнопки: %@\nБаннер историй: %@\nСоздание историй: %@\nЗагрузка музыки: %@\nСтатус набора: %@\nЖест камеры: %@\nБаннер сообщений: %@\nУведомления о скриншоте: %@\nКнопка загрузки музыки: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",AresHostUUID(),Reason(AresSettingsEntryStatus()),Reason(AresCallStatusForVideo(NO)),Reason(AresCallStatusForVideo(YES)),Reason(AresVisibilityStatus(@"HideChatBanner")),Reason(AresVisibilityStatus(@"NoDiscoverStories")),Reason(AresPlayerGestureStatus()),Reason(AresCallButtonStatus(NO)),Reason(AresCallButtonStatus(YES)),Reason(AresStoryVisibilityStatus(@"FeedNoStoryBanner")),Reason(AresStoryVisibilityStatus(@"NoCreateStory")),Reason(AresMusicDownloadStatus()),Reason(AresHostControlsStatus(@"NoTyping")),Reason(AresHostControlsStatus(@"DisableSwipeToCam")),Reason(AresHostControlsStatus(@"HidePeerBanner")),Reason(AresScreenshotPrivacyStatus()),Reason(AresMusicButtonStatus())]];
+        [self alert:@"Диагностика" text:[NSString stringWithFormat:@"AresVK 0.4\nВК: %@ (%@)\nЦелевая сборка: %@\nUUID: %@\nАдаптер входа из настроек: %@\nАудиозвонки: %@\nВидеозвонки: %@\nПромобаннер: %@\nИстории «Интересное»: %@\nПауза двумя пальцами: %@\nСкрытие аудиокнопки: %@\nСкрытие видеокнопки: %@\nБаннер историй: %@\nСоздание историй: %@\nЗагрузка музыки: %@\nСтатус набора: %@\nЖест камеры: %@\nБаннер сообщений: %@\nУведомления о скриншоте: %@\nКнопка загрузки музыки: %@",NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"]?:@"?",NSBundle.mainBundle.infoDictionary[@"CFBundleVersion"]?:@"?",AresVerifiedHost()?@"совпадает":@"не проверена",AresHostUUID(),Reason(AresSettingsEntryStatus()),Reason(AresCallStatusForVideo(NO)),Reason(AresCallStatusForVideo(YES)),Reason(AresVisibilityStatus(@"HideChatBanner")),Reason(AresVisibilityStatus(@"NoDiscoverStories")),Reason(AresPlayerGestureStatus()),Reason(AresCallButtonStatus(NO)),Reason(AresCallButtonStatus(YES)),Reason(AresStoryVisibilityStatus(@"FeedNoStoryBanner")),Reason(AresStoryVisibilityStatus(@"NoCreateStory")),Reason(AresMusicDownloadStatus()),Reason(AresHostControlsStatus(@"NoTyping")),Reason(AresHostControlsStatus(@"DisableSwipeToCam")),Reason(AresHostControlsStatus(@"HidePeerBanner")),Reason(ARES_UNIMPLEMENTED),Reason(AresMusicButtonStatus())]];
     } else if(IsHostTabSetting(i)) AresPresentHostTabSetting(catalog[i].key,self);
     else if(IsTranslationLanguage(i)) {UIViewController *picker=AresMakeLanguageSettingsController();if(picker && !self.presentedViewController){[self presentViewController:picker animated:YES completion:nil];}}
+    else if(IsBrandEditor(i))AresPresentHostBrand(self);
     else if(IsClearCache(i)) [self confirmClearCache];
     else if([catalog[i].key isEqualToString:@"ExportPreferences"]) [self exportPreferences];
     else if([catalog[i].key isEqualToString:@"ImportPreferences"]) [self importPreferences];
@@ -275,9 +313,22 @@ static void ReconcileVisualPreferences(void){
     if(self.exporting || self.presentedViewController)return;
     self.exporting=YES;self.importingPreferences=YES;self.documentEpoch++;
     UIDocumentPickerViewController *p=[[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeJSON] asCopy:YES];
-    p.allowsMultipleSelection=NO;p.delegate=self;self.inputPicker=p;
-    p.presentationController.delegate=self;
-    [self presentViewController:p animated:YES completion:^{p.presentationController.delegate=self;}];
+    p.allowsMultipleSelection=NO;
+    NSUInteger epoch=self.documentEpoch;
+    __weak AresPanel *weak=self;
+    AresPresentDocumentPicker(self,p,^(AresDocumentPickerResult result,NSArray<NSURL *> *urls){
+        AresPanel *panel=weak;
+        if(!panel || panel.documentEpoch!=epoch || !panel.importingPreferences)return;
+        if(result==AresDocumentPicked && urls.count==1 && urls.firstObject.isFileURL){
+            [panel applyPickedPreferences:urls.firstObject epoch:epoch];
+            return;
+        }
+        [panel cleanup];
+        if(result==AresDocumentUnavailable)
+            [panel alert:@"Не удалось импортировать" text:@"Не удалось открыть «Файлы»."];
+        else if(result==AresDocumentPicked)
+            [panel importResult:NO epoch:panel.documentEpoch attempts:12];
+    });
 }
 - (void)exportPreferences {
     if(self.exporting || self.presentedViewController)return;
@@ -292,27 +343,22 @@ static void ReconcileVisualPreferences(void){
     if(![data writeToURL:dst options:NSDataWritingAtomic error:nil]){
         [self cleanup];[self alert:@"Не удалось сохранить" text:@"Не удалось создать файл настроек."];return;
     }
-    [self presentExportWhenReady:dst attempts:12];
+    UIDocumentPickerViewController *p=[[UIDocumentPickerViewController alloc] initForExportingURLs:@[dst] asCopy:YES];
+    NSUInteger epoch=self.documentEpoch;
+    __weak AresPanel *weak=self;
+    AresPresentDocumentPicker(self,p,^(AresDocumentPickerResult result,NSArray<NSURL *> *urls){
+        AresPanel *panel=weak;
+        if(!panel || panel.documentEpoch!=epoch || !panel.exporting)return;
+        [panel cleanup];
+        if(result==AresDocumentUnavailable)[panel alert:@"Не удалось сохранить" text:@"Не удалось открыть «Файлы»."];
+    });
 }
 - (void)cleanup {
     if(self.temporaryDirectory) [[NSFileManager defaultManager] removeItemAtURL:self.temporaryDirectory error:nil];
     self.documentEpoch++;
-    self.temporaryDirectory=nil; self.exporting=NO; self.importingPreferences=NO; self.inputPicker=nil; self.outputPicker=nil;
+    self.temporaryDirectory=nil; self.exporting=NO; self.importingPreferences=NO;
 }
-- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
-    if(controller && (controller==self.inputPicker || controller==self.outputPicker))[self cleanup];
-}
-- (void)presentationControllerDidDismiss:(UIPresentationController *)controller {
-    UIViewController *dismissed=controller.presentedViewController;
-    if(dismissed && (dismissed==self.inputPicker || dismissed==self.outputPicker))[self cleanup];
-}
-- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
-    if(!controller || !self.exporting)return;
-    if(controller==self.outputPicker){[self cleanup];return;}
-    if(controller!=self.inputPicker)return; // A stale callback must not cancel a newer operation.
-    if(!self.importingPreferences || urls.count!=1){[self cleanup];return;}
-    NSURL *input=urls.firstObject;self.inputPicker=nil;
-    NSUInteger epoch=self.documentEpoch;
+- (void)applyPickedPreferences:(NSURL *)input epoch:(NSUInteger)epoch {
     __weak AresPanel *weak=self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
         NSData *data=AresReadPreferencesFile(input);
@@ -325,21 +371,15 @@ static void ReconcileVisualPreferences(void){
             }
             BOOL ok=data && [panel.preferences applyJSONData:data error:nil];
             if(ok)ReconcileVisualPreferences();
-            [panel cleanup];[panel rebuildRows];[panel importResult:ok attempts:12];
+            [panel cleanup];[panel rebuildRows];[panel importResult:ok epoch:panel.documentEpoch attempts:12];
         });
     });
 }
-- (void)importResult:(BOOL)ok attempts:(NSUInteger)attempts {
-    if(!self.view.window)return;
-    if(self.presentedViewController){if(attempts)dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self importResult:ok attempts:attempts-1];});return;}
+- (void)importResult:(BOOL)ok epoch:(NSUInteger)epoch attempts:(NSUInteger)attempts {
+    if(self.documentEpoch!=epoch || self.exporting || !self.viewIfLoaded.window ||
+       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
+    if(self.presentedViewController){if(attempts)dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self importResult:ok epoch:epoch attempts:attempts-1];});return;}
     [self alert:ok?@"Готово":@"Не удалось импортировать" text:ok?@"Настройки интерфейса восстановлены. Недоступные адаптеры остаются выключенными; остальные параметры и разрешения не импортируются.":@"Неподдерживаемый файл настроек."];
-}
-- (void)presentExportWhenReady:(NSURL *)url attempts:(NSUInteger)attempts {
-    if(!self.view.window || !self.exporting){[self cleanup];return;}
-    if(self.presentedViewController){if(attempts==0){[self cleanup]; [self alert:@"Не удалось сохранить" text:@"Попробуйте ещё раз."];return;} dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self presentExportWhenReady:url attempts:attempts-1];});return;}
-    UIDocumentPickerViewController *p=[[UIDocumentPickerViewController alloc] initForExportingURLs:@[url] asCopy:YES];
-    p.delegate=self;self.outputPicker=p;p.presentationController.delegate=self;
-    [self presentViewController:p animated:YES completion:^{p.presentationController.delegate=self;}];
 }
 - (void)dealloc { if(_temporaryDirectory) [NSFileManager.defaultManager removeItemAtURL:_temporaryDirectory error:nil]; }
 @end
@@ -370,8 +410,11 @@ static void AresOpenPanel(UIViewController *p) {
         if(![scene isKindOfClass:UIWindowScene.class] || scene.activationState!=UISceneActivationStateForegroundActive) continue;
         for(UIWindow *w in ((UIWindowScene *)scene).windows) {
             if(!w.isKeyWindow || !w.rootViewController) continue;
-            static BOOL restored;
-            if(!restored && UIApplication.sharedApplication.applicationState==UIApplicationStateActive){restored=YES;ReconcileVisualPreferences();AresRestoreHostTabLayoutIfReady();}
+            static BOOL restoredTabs;
+            if(UIApplication.sharedApplication.applicationState==UIApplicationStateActive){
+                if(visualPreferencesPending)ReconcileVisualPreferences();
+                if(!restoredTabs){restoredTabs=YES;AresRestoreHostTabsIfReady();}
+            }
             static char installed; if(objc_getAssociatedObject(w,&installed)) continue;
             UILongPressGestureRecognizer *g=[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(open:)]; g.numberOfTouchesRequired=2; g.minimumPressDuration=1.2; g.cancelsTouchesInView=NO; g.delegate=self; [w addGestureRecognizer:g]; objc_setAssociatedObject(w,&installed,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
@@ -386,17 +429,32 @@ static void AresOpenPanel(UIViewController *p) {
     AresOpenPanel(p);
 }
 @end
+static void AresStartupEvent(BOOL diagnostic,const char *phase){
+    if(diagnostic)fprintf(stderr,"AresVK startup: %s\n",phase);
+}
 __attribute__((constructor)) static void AresStart(void) {
     dispatch_async(dispatch_get_main_queue(),^{
-        if(!AresVerifiedHost())return;
+        BOOL diagnostic=[NSProcessInfo.processInfo.arguments containsObject:@"--ares-diagnose-startup"] &&
+            [NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.hvosty.app"];
+        AresStartupEvent(diagnostic,"library initialized on main queue");
+        if(!AresVerifiedHost()){
+            AresStartupEvent(diagnostic,"host guard rejected bundle, version, build or UUID");
+            return;
+        }
+        AresStartupEvent(diagnostic,"host guard passed");
         static AresEntryPoint *entry; entry=[AresEntryPoint new];
         [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){[entry attach];}];
         [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeKeyNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n){[entry attach];}];
-        AresInstallSettingsEntry(^(UIViewController *p){AresOpenPanel(p);});
+        AresStatus settings=AresInstallSettingsEntry(^(UIViewController *p){AresOpenPanel(p);});
+        if(diagnostic)fprintf(stderr,"AresVK startup: settings entry status %d\n",(int)settings);
+        AresStartupEvent(diagnostic,"restoring local preferences");
         AresRestoreHostTabSettings();
+        AresRestoreHostBrand();
         AresInstallSharedTabContext();
         AresRunAutoCacheAtLaunch();
         AresRestoreAutoClipboardCheck();
+        AresStartupEvent(diagnostic,"attaching to a foreground window if available");
         [entry attach];
+        AresStartupEvent(diagnostic,"startup initialization completed");
     });
 }

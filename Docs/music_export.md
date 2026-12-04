@@ -1,5 +1,7 @@
 # Music export: user-confirmed scope
 
+The inventory records MusicDownload, DownloadAudio and DownloadViaChips as partial. These adapters require an eligible direct audio file and the verified Hvosty build. The interactive Test Host and production audio export share the system document-picker callback handling. The stand uses a generated WAV to verify Files Save, Cancel, the chosen destination, and cleanup. The native Hvosty track route requires physical verification.
+
 Reference: OrwellVK 1.2 used a player/context action and document picker; old player class names are not reliable in Hvosty 1.0.4 (29). Preserve the interaction, not the old implementation. The user explicitly rejected the separate imported-audio library and standalone file import/export action.
 
 Expected behavior: native track action → retrieve a completed audio file that the host permits exporting → native Files destination picker → copy, then discard staging. On cancellation or error, discard only the staging copy. Preserve the source and account data. No permanent AresVK audio collection, duplicate player, or standalone local import. Existing user files are not deleted by the change.

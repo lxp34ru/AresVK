@@ -1,16 +1,30 @@
 # Hvosty 1.0.4 (29) — host mapping
 Local inspection of the supplied main executable; SHA256 ac7be5ccca37347695620d69c035333455bb28b3566a76968162ceaed7027e36. Extracted copy hash verified against original IPA entry. Parsed 27,411 Objective-C class records from main executable (no parse failures in that class-list scan). Only factual class/selector/ABI metadata retained here, no binary or credentials.
 
+## Feed title, published polls, player progress and image preview
+
+| Class | Selector and encoding | Partial scope |
+|---|---|---|
+| VKMMainController | viewDidLayoutSubviews `v16@0:8` | Shared layout callback for message badges and the visible brand title in the exact MainFeedHeaderView. The title must match the stock label and fit its existing bounds. |
+| OVPollAttachmentView | updateWithPoll: `v24@0:8@16` | Current loaded and closed nonanonymous VKPoll in KUCedar. Each returned percentage must match a visible label paired with the current answer inside OVAttachmentPollAnswersView. |
+| VKVideoLoadStatusButtonNew | receiveVideoLoadStatusInfo: `v24@0:8@16`, progressView and containedVideoObject `@16@0:8` | Published percentage on the current video and confirmed player control. VideoPlayerActionsView owns the button through loadButton `@16@0:8` and loadVisibility `B16@0:8`. The exact ring's progress and VKVideoLoadStatusInfo.completePercent both use `d16@0:8`. |
+| VKAPLegoGraffitiPreviewController | initWithImage:onSend: `@32@0:8@16@?24`, viewDidLoad `v16@0:8` | User-selected image opens a replacement native preview with the existing image-send block. The native preview retains the Send decision. |
+
+These are source adapters with runtime guards. Confirm layout, visual behavior, cancellation, and receiver reuse on the physical device. [VK poll fields](https://github.com/VKCOM/vk-api-schema/blob/master/polls/objects.json) · [Apple system photo picker](https://developer.apple.com/documentation/photokit/selecting-photos-and-videos-in-ios)
+
 | Class | Selector | ABI | Scope |
 |---|---|---|---|
-| _TtC14GEFrostMistral32UserSettingsScreenViewController | viewDidAppear: | v20@0:8B16 | Experimental settings navigation button; original called first |
+| _TtC14GEFrostMistral32UserSettingsScreenViewController | viewDidAppear: | v20@0:8B16 | Settings entry on the exact controller after the original appearance callback |
+| _TtC14GEFrostMistral29Component5TableViewController | tableView:cellForRowAtIndexPath: | @32@0:8@16@24 | Verified immediate superclass and table data-source method, checked at installation |
 | ChatController | callInviteViewController:didSelectStartCallForPeerId:userIds:video: | v44@0:8@16q24@32B40 | Partial call confirmation; audio/video distinguished by boolean |
 | ChatController | actionHistoryDownloadPhotoWithCMID: | v24@0:8@16 | Native media action candidate, no hook |
 | ChatController | actionHistoryDownloadVideoWithCMID: | v24@0:8@16 | Native media action candidate, no hook |
 | ChatController | actionHistoryTranslateMessageWithCmid:peer:text: | v40@0:8q16q24@32 | Native translation candidate, no hook |
 | ChatController | navigationItemDidUpdate | v16@0:8 | UI candidate, no hook |
 
-Exact static method metadata does not establish semantic compatibility or runtime presence. Settings screen may use custom navigation, so the button can be absent; fallback gesture remains. Call callback covers only invitation flow and may not be used by every call route. Feature is off by default, activation is explicit and session-only. No claim of device verification. No authentication, access control, network or DRM modifications.
+The settings entry appears in the footer or header of the screen's single visible, controller-owned UIKit table when a slot is free. The UIKit navigation bar provides a route when the table cannot take the control. With both surfaces unavailable, the two-finger gesture remains available. The runtime adapter checks the exact superclass and data-source ABI. Visibility and navigation still require a physical Hvosty run.
+
+The call callback covers the invitation flow and is off by default. Activation is explicit and session-only.
 
 Main executable LC_UUID: 1fb9605646003aad97c14d93bdb85ebe. The source IPA and inspected executable SHA256 matched. Core 0.4 requires this UUID in addition to bundle ID and version.
 

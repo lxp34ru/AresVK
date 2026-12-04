@@ -2,13 +2,14 @@ name: AresVK iOS build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'codex/stabilize-ios-validation', 'codex/aresvk-acceptance-*']
     paths:
       - 'Sources/**'
       - 'Tests/**'
       - 'Tools/**'
       - 'build-ios.sh'
       - 'build-library.sh'
+      - 'build-test-host.sh'
       - 'test-core.sh'
       - 'test-local.sh'
       - 'test-simulator.sh'
@@ -42,25 +43,45 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           xcrun --sdk iphoneos clang --version
       - name: Core tests
-        run: sh test-core.sh
+        run: |
+          set -o pipefail
+          mkdir -p build/validation
+          sh test-core.sh 2>&1 | tee build/validation/core-tests.log
       - name: Local feature tests
-        run: sh test-local.sh
+        run: |
+          set -o pipefail
+          sh test-local.sh 2>&1 | tee build/validation/local-tests.log
       - name: Inventory consistency
         run: python3 Tests/test_inventory.py
       - name: Full-app package platform preflight unit tests
-        run: python3 Tests/test_ipa_preflight.py
+        run: |
+          set -o pipefail
+          python3 Tests/test_ipa_preflight.py 2>&1 | tee build/validation/ipa-preflight-tests.log
       - name: Test Host Xcode project structural preflight
         run: |
           python3 Tests/test_ui_project.py
           xcrun swiftc -frontend -parse -swift-version 5 Tests/UI/HostUITests.swift
+      - name: Static analysis of settings and media transport
+        run: |
+          set -o pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang --analyze -target arm64-apple-ios17.6 -isysroot "$SDK" \
+            -fobjc-arc -ISources -Xanalyzer -analyzer-output=text \
+            Sources/AresPreferences.m Sources/AresDocumentPicker.m Sources/AresUI.m Sources/AresMediaStream.m \
+            2>&1 | tee build/validation/clang-analyzer.log
       - name: Build ARM64 iOS dylib
         run: sh build-ios.sh
       - name: Verify architecture and record build metadata
+        id: arm64_metadata
         run: |
           xcrun lipo -verify_arch arm64 build/AresVK.dylib
           file build/AresVK.dylib
           xcrun otool -hv build/AresVK.dylib
-          xcrun otool -L build/AresVK.dylib
+          xcrun nm -gjU build/AresVK.dylib > build/exported-symbols.txt
+          if grep -Eq 'AresFixture|RunFixture|RunExtendedTestHost|RunAccountlessFixture' build/exported-symbols.txt; then
+            echo 'Unexpected Test Host symbol in the device library' >&2
+            exit 1
+          fi
           (
             cd build
             shasum -a 256 AresVK.dylib > SHA256SUMS
@@ -70,14 +91,64 @@ jobs:
             xcodebuild -version
             xcrun --sdk iphoneos --show-sdk-version
             xcrun --sdk iphoneos clang --version
+            xcrun vtool -show-build build/AresVK.dylib
             xcrun otool -L build/AresVK.dylib
           } > build/build-info.txt
+      - name: Upload compiled ARM64 library
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AresVK-Core-0.4-arm64
+          path: |
+            build/AresVK.dylib
+            build/SHA256SUMS
+            build/build-info.txt
+            build/exported-symbols.txt
+          if-no-files-found: error
+      - name: Build standalone Simulator Test Host
+        id: simulator_app
+        run: |
+          sh build-test-host.sh iphonesimulator build/test-host-simulator/AresVKFixture.app
+          cd build/test-host-simulator
+          ditto -c -k --keepParent AresVKFixture.app AresVK-TestHost-Simulator.zip
+          shasum -a 256 AresVK-TestHost-Simulator.zip > SHA256SUMS
+          git rev-parse HEAD > revision.txt
+      - name: Upload standalone Simulator Test Host
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AresVK-TestHost-Simulator
+          path: |
+            build/test-host-simulator/AresVK-TestHost-Simulator.zip
+            build/test-host-simulator/SHA256SUMS
+            build/test-host-simulator/revision.txt
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build unsigned iPhone Test Host
+        id: device_app
+        if: ${{ !cancelled() && steps.arm64_metadata.outcome == 'success' }}
+        run: |
+          sh build-test-host.sh iphoneos build/test-host-iphoneos/AresVKFixture.app build/AresVK.dylib
+          cd build/test-host-iphoneos
+          ditto -c -k --keepParent AresVKFixture.app AresVK-TestHost-iPhone-unsigned.zip
+          shasum -a 256 AresVK-TestHost-iPhone-unsigned.zip > SHA256SUMS
+          git rev-parse HEAD > revision.txt
+      - name: Upload unsigned iPhone Test Host
+        if: ${{ !cancelled() && steps.device_app.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AresVK-TestHost-iPhone-unsigned
+          path: |
+            build/test-host-iphoneos/AresVK-TestHost-iPhone-unsigned.zip
+            build/test-host-iphoneos/SHA256SUMS
+            build/test-host-iphoneos/revision.txt
+          if-no-files-found: error
+          retention-days: 7
       - name: Isolated iOS Simulator regressions
         id: regression
+        if: ${{ !cancelled() && steps.simulator_app.outcome == 'success' }}
         timeout-minutes: 16
         run: |
           set +e
-          sh test-simulator.sh --regression-only
+          sh test-simulator.sh --regression-only build/test-host-simulator/AresVKFixture.app
           rc=$?
           set -e
           if [ "$rc" -eq 77 ]; then
@@ -88,10 +159,10 @@ jobs:
           exit "$rc"
       - name: Independent Test Host XCUITest
         if: ${{ !cancelled() && (steps.regression.outcome == 'success' || steps.regression.outcome == 'failure') }}
-        timeout-minutes: 20
+        timeout-minutes: 25
         run: |
           set +e
-          sh test-simulator.sh --ui-only
+          sh test-simulator.sh --ui-only build/test-host-simulator/AresVKFixture.app
           rc=$?
           set -e
           if [ "$rc" -eq 77 ]; then
@@ -108,13 +179,11 @@ jobs:
           path: build/ui-test-results/
           if-no-files-found: warn
           retention-days: 7
-      - name: Upload prototype library
+      - name: Upload unit test evidence
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: AresVK-Core-0.4-arm64
-          path: |
-            build/AresVK.dylib
-            build/SHA256SUMS
-            build/build-info.txt
-          if-no-files-found: error
+          name: AresVK-unit-test-evidence
+          path: build/validation/
+          if-no-files-found: warn
           retention-days: 7

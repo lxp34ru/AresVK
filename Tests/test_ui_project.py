@@ -12,10 +12,10 @@ import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 GEN = ROOT / 'Tools/generate_ui_project.py'
-CPU = {'arm64': 0x100000c, 'aarch64': 0x100000c, 'x86_64': 0x1000007}[platform.machine()]
+CPU = {'arm64': 0x100000c, 'aarch64': 0x100000c, 'x86_64': 0x1000007, 'amd64': 0x1000007}[platform.machine().lower()]
 OTHER_CPU = 0x1000007 if CPU == 0x100000c else 0x100000c
 # Independently derive the source list from the ordinary simulator build.
-SOURCES = re.findall(r'Tests/[\w/]+\.m\b', (ROOT / 'test-simulator.sh').read_text())
+SOURCES = re.findall(r'Tests/[\w/]+\.m\b', (ROOT / 'build-test-host.sh').read_text())
 
 def image(cpu=CPU, build_platform=7):
     # Header-only synthetic metadata, not a linkable library.

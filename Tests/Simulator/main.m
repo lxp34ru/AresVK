@@ -4,8 +4,11 @@
 #import "AresHost.h"
 #import "AresHostProbe.h"
 #import "AresCategories.h"
+#import "AresPreferences.h"
 #import "AresTextPolicy.h"
 #import "AresGraffitiImage.h"
+#import "AresHostBrand.h"
+#import "AresLocalImage.h"
 #import "AresTranslationBridge.h"
 #import "AresFeedPolicy.h"
 #import "AresVisibilityPolicy.h"
@@ -16,13 +19,14 @@
 #import "AresBarItemLease.h"
 #import "TestHost.h"
 #import "FixturePhase.h"
+#import "PhotosFixture.h"
 #include <assert.h>
 #include <dlfcn.h>
 
 void TestRuntimePolicy(void);
 void TestVideoPolicy(void);
-NSDictionary *RunFixturePhotos(BOOL granted);
 NSDictionary *RunFixtureFiles(UIViewController *presenter);
+UIViewController *AresMakeRegressionRoot(void);
 NSDictionary *RunAccountlessFixture(UIViewController *parent,NSString *launchID);
 // Deliberately similar class name inside a DIFFERENT bundle. The production guard
 // must reject it even with an otherwise matching method signature.
@@ -71,11 +75,14 @@ static void RunHookLifecycle(void){
     [a fixtureEvent];assert(a.calls==501);
 }
 static void RequireInactive(AresState s){assert(!s.enabled && s.status!=ARES_READY);}
-static void RunGuards(void){
+static void VerifyFixtureLibrary(void){
     Dl_info image={0};
     assert(dladdr((const void *)&AresVerifiedHost,&image) && image.dli_fname);
     assert([[[NSString stringWithUTF8String:image.dli_fname] lastPathComponent] isEqualToString:@"AresVK.dylib"]);
     assert(!AresVerifiedHost());
+}
+static void RunGuards(void){
+    VerifyFixtureLibrary();
     // A matching test UI may not start a production video Photos transaction.
     __block BOOL invoked=NO;
     assert(!AresStartAuthorizedVideoPhotosExport([UIViewController new],[NSURL fileURLWithPath:@"/fixture.mp4"],^BOOL{invoked=YES;return YES;},^(BOOL saved,NSString *error){invoked=YES;}));
@@ -98,6 +105,9 @@ static void RunGuards(void){
     RequireInactive(AresRequestHostExtras(@"DisableMarusya",YES));
     RequireInactive(AresRequestWidgets(YES));
     RequireInactive(AresRequestTracking(YES));RequireInactive(AresRequestGraffiti(YES));RequireInactive(AresRequestPhotoExport(YES));RequireInactive(AresRequestStoryExport(YES));
+    RequireInactive(AresRequestPollResults(YES));RequireInactive(AresRequestNativeVideoProgress(YES));RequireInactive(AresRequestSendGraffiti(YES));
+    assert(AresHostBrandStatus()==ARES_HOST_CHANGED);
+    AresRestoreHostBrand();
     RequireInactive(AresRequestCall(NO,YES));RequireInactive(AresRequestCall(YES,YES));
     RequireInactive(AresRequestCallButton(NO,YES));RequireInactive(AresRequestCallButton(YES,YES));
     RequireInactive(AresRequestVisibility(@"HideChatBanner",YES));
@@ -123,6 +133,7 @@ static void RunGuards(void){
         RequireInactive(AresRequestHostProfile(key,YES));
     assert(AresHostTabStatus(@"ActiveTabs")!=ARES_READY);AresInstallSharedTabContext();
     assert(AresHostTabStatus(@"StartupTab")!=ARES_READY);assert(AresHostTabStatus(@"MsgBadge")!=ARES_READY);
+    AresRestoreHostTabsIfReady();
     assert(AresSettingsEntryStatus()!=ARES_READY);
     assert(method_getImplementation(before)==original);
     assert(![[VKMMainController new] isTabBarRedesignEnabled]);
@@ -160,6 +171,22 @@ static void RunUIKit(UIViewController *controller){
     assert(AresCompactGraffitiImage(compact)==compact);
     CGImageAlphaInfo alpha=CGImageGetAlphaInfo(compact.CGImage);
     assert(alpha==kCGImageAlphaPremultipliedFirst || alpha==kCGImageAlphaPremultipliedLast || alpha==kCGImageAlphaFirst || alpha==kCGImageAlphaLast);
+    NSURL *directory=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];
+    NSFileManager *files=NSFileManager.defaultManager;
+    assert([files createDirectoryAtURL:directory withIntermediateDirectories:NO attributes:nil error:nil]);
+    NSURL *source=[directory URLByAppendingPathComponent:@"selected.png"];
+    NSData *original=UIImagePNGRepresentation(compact);
+    assert([original writeToURL:source atomically:YES]);
+    NSData *png=AresReadLocalPNG(source,48,24576);
+    assert(png.length && png.length<=24576);
+    UIImage *icon=[UIImage imageWithData:png];
+    assert(icon && CGImageGetWidth(icon.CGImage)==48 && CGImageGetHeight(icon.CGImage)==24);
+    assert(!AresReadLocalPNG(source,48,1) && !AresReadLocalPNG(directory,48,24576));
+    assert([[NSData dataWithContentsOfURL:source] isEqualToData:original]);
+    assert([files removeItemAtURL:directory error:nil]);
+    assert(AresVerifiedProgressPercent(0.25,25)==25 && AresVerifiedProgressPercent(0.25,0.25)==25);
+    assert(AresVerifiedProgressPercent(1,100)==100 && AresVerifiedProgressPercent(0.99999,99.999)==99);
+    assert(AresVerifiedProgressPercent(0.25,75)==NSNotFound && AresVerifiedProgressPercent(-1,15)==NSNotFound);
     // Actual UIKit objects, not a re-signed or simulated copy of the VK client.
     UITextView *text=[[UITextView alloc] initWithFrame:CGRectMake(12,40,300,100)];
     text.editable=NO;text.text=@"Проверка текста";
@@ -180,6 +207,138 @@ static void RunUIKit(UIViewController *controller){
     assert(!AresMayHideSearchTab(4,1,1,true,false));
     assert(AresFeedCanFilter(4,1,true));assert(!AresFeedCanFilter(4,4,true));
 }
+
+@interface AresSettingsSurfaceFixture : UIViewController <UITableViewDataSource,UITableViewDelegate>
+@end
+@implementation AresSettingsSurfaceFixture
+- (void)loadView {
+    UITableView *table=[[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
+    table.dataSource=self;
+    table.delegate=self;
+    self.view=table;
+}
+- (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {return 1;}
+- (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell=[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    cell.textLabel.text=@"Штатная настройка";
+    return cell;
+}
+@end
+
+static void RunSettingsEntry(UIViewController *root){
+    UIWindow *window=root.viewIfLoaded.window;
+    assert(window);
+    AresSettingsSurfaceFixture *settings=[AresSettingsSurfaceFixture new];
+    __weak UIViewController *expected=settings;
+    __block NSUInteger opens=0;
+    void (^open)(UIViewController *)=^(UIViewController *presenter){
+        assert(presenter==expected);
+        opens++;
+    };
+    assert(!AresVerifiedHost() && !AresAttachSettingsEntry(settings,open));
+    UIBarButtonItem *native=[[UIBarButtonItem alloc] initWithTitle:@"Штатная кнопка" style:UIBarButtonItemStylePlain target:nil action:NULL];
+    settings.navigationItem.rightBarButtonItems=@[native];
+    // Keep the shared fixture root in its window during these UIKit transitions.
+    UINavigationController *nav=[[UINavigationController alloc] initWithRootViewController:settings];
+    [root addChildViewController:nav];
+    nav.view.frame=root.view.bounds;
+    nav.view.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+    [root.view addSubview:nav.view];
+    [nav didMoveToParentViewController:root];
+    [nav setNavigationBarHidden:YES animated:NO];
+    UITableView *table=(UITableView *)settings.view;
+    UIView *header=[[UIView alloc] initWithFrame:CGRectMake(0,0,100,44)];
+    table.tableHeaderView=header;
+    [nav.view layoutIfNeeded];
+    assert(AresAttachSettingsEntry(settings,open));
+    UIButton *button=(UIButton *)table.tableFooterView;
+    assert([button isKindOfClass:UIButton.class] && [[button titleForState:UIControlStateNormal] isEqualToString:@"AresVK"]);
+    assert(AresAttachSettingsEntry(settings,open) && table.tableFooterView==button);
+    [table layoutIfNeeded];
+    [button sendActionsForControlEvents:UIControlEventTouchUpInside];
+    assert(opens==1 && table.tableHeaderView==header && table.dataSource==settings && table.delegate==settings);
+    assert([settings.navigationItem.rightBarButtonItems isEqualToArray:@[native]]);
+
+    UIView *footer=[[UIView alloc] initWithFrame:CGRectMake(0,0,100,44)];
+    table.tableFooterView=footer;
+    table.tableHeaderView=nil;
+    assert(AresAttachSettingsEntry(settings,open) && table.tableHeaderView==button && table.tableFooterView==footer);
+    [table layoutIfNeeded];
+    [button sendActionsForControlEvents:UIControlEventTouchUpInside];
+    assert(opens==2);
+    table.tableHeaderView=header;
+    assert(!AresAttachSettingsEntry(settings,open) && table.tableFooterView==footer);
+    [nav setNavigationBarHidden:NO animated:NO];
+    assert(AresAttachSettingsEntry(settings,open));
+    NSArray<UIBarButtonItem *> *items=settings.navigationItem.rightBarButtonItems;
+    UIBarButtonItem *barItem=items.lastObject;
+    assert(items.count==2 && items.firstObject==native && [barItem.title isEqualToString:@"AresVK"]);
+    assert(AresAttachSettingsEntry(settings,open) && [settings.navigationItem.rightBarButtonItems isEqualToArray:items]);
+    [button sendActionsForControlEvents:UIControlEventTouchUpInside];
+    assert(opens==2);
+    assert([UIApplication.sharedApplication sendAction:barItem.action to:barItem.target from:barItem forEvent:nil]);
+    assert(opens==3 && table.tableFooterView==footer);
+
+    table.tableFooterView=nil;
+    assert(AresAttachSettingsEntry(settings,open) && table.tableFooterView==button);
+    assert([settings.navigationItem.rightBarButtonItems isEqualToArray:@[native]]);
+    [nav willMoveToParentViewController:nil];
+    [nav.view removeFromSuperview];
+    [nav removeFromParentViewController];
+    assert(root.viewIfLoaded.window==window && root.navigationController.topViewController==root);
+    [button sendActionsForControlEvents:UIControlEventTouchUpInside];
+    assert(opens==3);
+    assert(AresSettingsEntryStatus()==ARES_HOST_CHANGED);
+}
+
+static UITableViewCell *SettingsCell(UITableViewController *panel,NSString *title){
+    UITableView *table=panel.tableView;
+    id<UITableViewDataSource> source=table.dataSource;
+    for(NSInteger section=0;section<[source numberOfSectionsInTableView:table];section++){
+        for(NSInteger row=0;row<[source tableView:table numberOfRowsInSection:section];row++){
+            NSIndexPath *index=[NSIndexPath indexPathForRow:row inSection:section];
+            UITableViewCell *cell=[source tableView:table cellForRowAtIndexPath:index];
+            if([cell.textLabel.text isEqualToString:title])return cell;
+        }
+    }
+    return nil;
+}
+
+static void RunSettingsRows(void){
+    Class panelClass=NSClassFromString(@"AresPanel");
+    assert([panelClass isSubclassOfClass:UITableViewController.class]);
+    UITableViewController *panel=[(UITableViewController *)[panelClass alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    NSString *suite=[@"org.aresvk.fixture.settings." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults=[[NSUserDefaults alloc] initWithSuiteName:suite];
+    AresPreferences *preferences=[[AresPreferences alloc] initWithDefaults:defaults];
+    [panel setValue:@"Общие" forKey:@"selectedGroup"];
+    [panel loadViewIfNeeded];
+    [panel setValue:preferences forKey:@"preferences"];
+    [panel viewWillAppear:NO];
+    UITableViewCell *diagnostics=SettingsCell(panel,@"Диагностика AresVK");
+    assert(diagnostics.accessoryType==UITableViewCellAccessoryDisclosureIndicator && !diagnostics.accessoryView);
+    UITableViewCell *poll=SettingsCell(panel,@"Показывать ответы в опросах");
+    assert([poll.detailTextLabel.text isEqualToString:@(AresReason(ARES_HOST_CHANGED))]);
+    assert(!poll.accessoryView && poll.accessoryType==UITableViewCellAccessoryNone);
+    UISwitch *filter=(UISwitch *)SettingsCell(panel,@"Показывать недоступные функции").accessoryView;
+    assert([filter isKindOfClass:UISwitch.class] && filter.on);
+    filter.on=NO;
+    [filter sendActionsForControlEvents:UIControlEventValueChanged];
+    assert(![preferences.snapshot[@"showUnavailable"] boolValue] && !SettingsCell(panel,@"Показывать ответы в опросах"));
+    assert(SettingsCell(panel,@"Диагностика AresVK"));
+
+    [preferences setShowUnavailable:YES];
+    [panel setValue:@"Приватность" forKey:@"selectedGroup"];
+    [panel viewWillAppear:NO];
+    UITableViewCell *screenshot=SettingsCell(panel,@"Не оповещать о скриншоте");
+    assert([screenshot.detailTextLabel.text isEqualToString:@(AresReason(ARES_UNIMPLEMENTED))] && !screenshot.accessoryView);
+    [panel setValue:@"Сообщения" forKey:@"selectedGroup"];
+    [panel viewWillAppear:NO];
+    UITableViewCell *hostOnly=SettingsCell(panel,@"Скрыть кнопку «Аудиозвонок»");
+    assert([hostOnly.detailTextLabel.text isEqualToString:@(AresReason(ARES_HOST_CHANGED))] && !hostOnly.accessoryView);
+    [defaults removePersistentDomainForName:suite];
+}
+
 static void TestViewPairLease(void){
     assert(NSThread.isMainThread);
     UIView *owner=[UIView new],*next=[UIView new],*list=[UIView new],*header=[UIView new];
@@ -300,16 +459,26 @@ static void TestMenuReusePolicy(void){
     assert(!AresMenuSelectionMatches(@"RemoveDocs",@[cell.textLabel.text],YES,NO,YES,cell.hidden));
 }
 void TestMediaOperationLease(void);
+static BOOL FixtureRunsRegression(void){
+    NSArray<NSString *> *arguments=NSProcessInfo.processInfo.arguments;
+    if([arguments containsObject:@"--ares-interactive"])return NO;
+    for(NSString *argument in arguments){
+        if([argument hasPrefix:@"--ares-fixture-phase="])return YES;
+    }
+    return NO;
+}
 @interface AresFixtureSceneDelegate:UIResponder<UIWindowSceneDelegate>
 @property(nonatomic,strong) UIWindow *window;
 @property(nonatomic) BOOL ran,interactive;
 @end
 @implementation AresFixtureSceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options{
+    self.interactive=!FixtureRunsRegression();
+    if(self.interactive)VerifyFixtureLibrary();
+    else AresFixturePhase(@"scene.connect");
     assert([scene isKindOfClass:UIWindowScene.class]);
     self.window=[[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-    self.interactive=[NSProcessInfo.processInfo.arguments containsObject:@"--ares-interactive"];
-    UIViewController *root=self.interactive?AresMakeInteractiveTestHost():[UIViewController new];root.title=self.interactive?@"AresVK Test Host":@"AresVK isolated test";
+    UIViewController *root=self.interactive?AresMakeInteractiveTestHost():AresMakeRegressionRoot();root.title=self.interactive?@"AresVK Test Host":@"AresVK isolated test";
     root.view.backgroundColor=UIColor.systemBackgroundColor;
     self.window.rootViewController=[[UINavigationController alloc] initWithRootViewController:root];
     [self.window makeKeyAndVisible];
@@ -325,6 +494,7 @@ void TestMediaOperationLease(void);
         AresFixturePhase(@"runtime.guards");TestRuntimePolicy();RunGuards();RunHookLifecycle();
         UIViewController *root=((UINavigationController *)self.window.rootViewController).topViewController;
         AresFixturePhase(@"uikit.regression");RunUIKit(root);TestViewPairLease();TestHiddenViewLease();TestBarItemLease();TestMenuReusePolicy();TestMediaOperationLease();
+        AresFixturePhase(@"uikit.settings");RunSettingsEntry(root);RunSettingsRows();
         NSString *launchID=NSUUID.UUID.UUIDString;
         AresFixturePhase(@"accountless");NSDictionary *accountless=RunAccountlessFixture(root,launchID);
         AresFixturePhase(@"extended.start");NSDictionary *testHost=RunExtendedTestHost(root,launchID);
@@ -338,7 +508,7 @@ void TestMediaOperationLease(void);
         extended[@"cases"]=[accountless[@"cases"] arrayByAddingObjectsFromArray:@[@"generated H264 video validation and staging",@"UIKit paired visibility lease reuse and reparenting",@"UIKit single visibility lease and owner lifetime",@"UIKit bar item visibility and changed action",@"UIKit menu reuse and current-label guard",@"shared media reservation and stale release"]];
         NSDictionary *report=@{@"result":@"PASS",@"scope":@"isolated iOS simulator fixture; NOT Hvosty",@"launch_id":launchID,
           @"accountless":extended,@"test_host":testHost,@"photos_fixture":photos,@"files_fixture":files,
-          @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha"]};
+          @"tests":@[@"separately built dynamic library loaded by dyld",@"runtime ownership and ABI lookup",@"wrong-host rejection across adapter families",@"UIKit navigation and presentation",@"native settings entry and unavailable panel rows",@"menu preservation",@"visible text reuse guard",@"feed and search invariants",@"actual installation primitive, enable/disable, exact receiver and conflict/restore lifecycle",@"Swift translation hosting controller and invalid-input rejection",@"preferred translation language validation, reset and hosting controller",@"actual bounded UIKit graffiti rendering with alpha",@"bounded selected images and verified native progress values"]};
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
         NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
         assert(data && documents);
@@ -355,4 +525,9 @@ void TestMediaOperationLease(void);
     configuration.delegateClass=AresFixtureSceneDelegate.class;return configuration;
 }
 @end
-int main(int argc,char **argv){@autoreleasepool{return UIApplicationMain(argc,argv,nil,NSStringFromClass(AresFixtureAppDelegate.class));}}
+int main(int argc,char **argv){
+    @autoreleasepool{
+        if(FixtureRunsRegression())AresFixturePhase(@"process.main");
+        return UIApplicationMain(argc,argv,nil,NSStringFromClass(AresFixtureAppDelegate.class));
+    }
+}

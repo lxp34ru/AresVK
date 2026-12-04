@@ -3,6 +3,15 @@
 NS_ASSUME_NONNULL_BEGIN
 AresStatus AresInstallSettingsEntry(void (^openPanel)(UIViewController *presenter));
 AresStatus AresSettingsEntryStatus(void);
+AresStatus AresPollResultsStatus(void);
+BOOL AresPollResultsEnabled(void);
+AresState AresRequestPollResults(BOOL requested);
+AresStatus AresNativeVideoProgressStatus(void);
+BOOL AresNativeVideoProgressEnabled(void);
+AresState AresRequestNativeVideoProgress(BOOL requested);
+NSInteger AresVerifiedProgressPercent(double rendered,double reported);
+// Adds a native control to a settings surface that is already on screen.
+BOOL AresAttachSettingsEntry(UIViewController *presenter, void (^openPanel)(UIViewController *presenter));
 AresStatus AresCallStatus(void);
 AresStatus AresCallStatusForVideo(BOOL video);
 BOOL AresCallEnabled(BOOL video);
@@ -71,7 +80,7 @@ BOOL AresHostTabSetting(NSString *key);
 AresStatus AresHostTabStatus(NSString *key);
 void AresPresentHostTabSetting(NSString *key,UIViewController *presenter);
 void AresRestoreHostTabSettings(void);
-void AresRestoreHostTabLayoutIfReady(void);
+void AresRestoreHostTabsIfReady(void);
 void AresResetHostTabSettings(void);
 UIMenu *AresAppendTabCustomizationMenu(UIMenu *menu);
 void AresInstallSharedTabContext(void);
@@ -84,6 +93,9 @@ AresState AresRequestTracking(BOOL enable);
 AresStatus AresGraffitiStatus(void);
 BOOL AresGraffitiEnabled(void);
 AresState AresRequestGraffiti(BOOL enable);
+AresStatus AresSendGraffitiStatus(void);
+BOOL AresSendGraffitiEnabled(void);
+AresState AresRequestSendGraffiti(BOOL requested);
 AresStatus AresPhotoExportStatus(void);
 BOOL AresPhotoExportEnabled(void);
 AresState AresRequestPhotoExport(BOOL enable);

@@ -1,5 +1,6 @@
 #import "TestHost.h"
 #import "FixturePhase.h"
+#import "PhotosFixture.h"
 #import "AresRuntime.h"
 #import "AresPreferences.h"
 #import "AresFeedProjection.h"
@@ -13,7 +14,9 @@
 #import "AresVideoFilePolicy.h"
 #import "AresMediaOperationLease.h"
 #import "AresAudioExport.h"
+#import "AresDocumentPicker.h"
 #import "AresAudioExportFile.h"
+#import <Photos/Photos.h>
 #include <assert.h>
 #include <mach/mach.h>
 #import <QuartzCore/QuartzCore.h>
@@ -35,7 +38,7 @@
 // Own synthetic fixture models and public UIKit only. No private class
 // impersonation, real account, production adapter activation, or host bypass.
 NSData *AresFixtureWave(void);
-@interface AresTestHostController:UIViewController<UIDocumentPickerDelegate,UIAdaptivePresentationControllerDelegate>
+@interface AresTestHostController:UIViewController
 @property(nonatomic,strong) AresPreferences *preferences;
 @property(nonatomic,strong) UIStackView *navigation,*controls,*content;
 @property(nonatomic,strong) UILabel *heading,*status;
@@ -58,10 +61,19 @@ NSData *AresFixtureWave(void);
 @property(nonatomic,copy) NSString *interactiveLaunchID;
 @property(nonatomic,strong) AresAudioExportFile *interactiveStage;
 @property(nonatomic,strong) NSURL *interactiveRoot;
-@property(nonatomic,weak) UIDocumentPickerViewController *interactivePicker;
 @property(nonatomic,strong) AresMediaOperationLease *interactiveLease;
+@property(nonatomic,strong) NSProgress *videoOperation;
+@property(nonatomic,strong) UIProgressView *videoProgressView;
+@property(nonatomic,strong) UILabel *videoStatusLabel;
+@property(nonatomic,copy) NSString *videoStatus;
+@property(nonatomic) float videoProgress;
+@property(nonatomic) BOOL videoSaving;
 - (void)beginFixtureExport;
 - (void)finishFixtureExport:(NSString *)status;
+- (void)verifyFixtureExport:(NSArray<NSURL *> *)urls;
+- (void)beginFixtureVideo;
+- (void)cancelFixtureVideo;
+- (void)updateFixtureVideo;
 - (void)updateLifecycle;
 - (void)runNavigationBenchmark;
 - (void)verifyLocalExport;
@@ -154,11 +166,17 @@ NSData *AresFixtureWave(void);
     for(AresHiddenViewLease *lease in self.viewLeases)[lease restore];
     [self.viewLeases removeAllObjects];[self.callLease restore];self.callLease=nil;
 }
-- (void)show:(NSString *)screen{self.screen=screen;[self refresh];}
+- (void)show:(NSString *)screen{
+    if(![screen isEqual:@"video"])[self cancelFixtureVideo];
+    self.screen=screen;
+    [self refresh];
+}
 - (void)refresh{
     [self releaseVisibility];
     for(UIView *v in self.content.arrangedSubviews){[self.content removeArrangedSubview:v];[v removeFromSuperview];}
     for(NSString *key in [self.buttons.allKeys copy])if([key hasPrefix:@"row."])[self.buttons removeObjectForKey:key];
+    self.videoProgressView=nil;
+    self.videoStatusLabel=nil;
     self.status.text=@"";self.copiedText=nil;
     self.heading.text=[@"AresVK Test Host — " stringByAppendingString:self.screen?:@"feed"];
     NSSet *enabled=self.preferences.visualFeatures;
@@ -226,6 +244,21 @@ NSData *AresFixtureWave(void);
                 if(allowed)host.ordinaryActions++;else host.blockedActions++;
                 host.status.text=allowed?@"Разрешённый тестовый материал":@"Нет права экспорта";
             }]];
+            if(!music && self.interactive && [media[@"id"] isEqual:@"v1"]){
+                [self.content addArrangedSubview:[self action:@"row.video_save" title:@"Сохранить тестовое видео в «Фото»"
+                    perform:^{[weak beginFixtureVideo];}]];
+                self.videoProgressView=[[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+                self.videoProgressView.isAccessibilityElement=YES;
+                self.videoProgressView.accessibilityIdentifier=@"video.export.progress";
+                self.videoProgressView.accessibilityLabel=@"Копирование тестового видео";
+                [self.content addArrangedSubview:self.videoProgressView];
+                self.videoStatusLabel=[self label:@""];
+                self.videoStatusLabel.accessibilityIdentifier=@"video.export.status";
+                [self.content addArrangedSubview:self.videoStatusLabel];
+                [self.content addArrangedSubview:[self action:@"row.video_cancel" title:@"Отменить сохранение видео"
+                    perform:^{[weak cancelFixtureVideo];}]];
+                [self updateFixtureVideo];
+            }
         }
     }
     [self.view setNeedsLayout];[self.view layoutIfNeeded];
@@ -239,9 +272,15 @@ static uint64_t FixtureFootprint(void){
     return info.phys_footprint;
 }
 - (void)runNavigationBenchmark{
-    if(!self.interactive || self.exportPending || self.backgrounded)return;
+    if(!self.interactive || self.exportPending || self.videoOperation || self.backgrounded)return;
+    UIButton *button=self.buttons[@"host.benchmark"];
+    if(!button.enabled)return;
+    button.enabled=NO;
+    self.metrics.text=@"Benchmark running";
     NSString *previous=self.screen;
     [self show:@"messages"];[self show:@"feed"]; // warm-up
+    NSPointerArray *retiredViews=[NSPointerArray weakObjectsPointerArray];
+    NSPointerArray *retiredItems=[NSPointerArray weakObjectsPointerArray];
     uint64_t before=FixtureFootprint();
     CFTimeInterval start=CACurrentMediaTime();
     NSUInteger released=0;
@@ -249,6 +288,14 @@ static uint64_t FixtureFootprint(void){
         [self show:@"messages"];
         __weak UIView *old=self.promo;
         __weak UIBarButtonItem *call=self.audioCall;
+        if(!old || !call){
+            [self show:previous];
+            self.metrics.text=@"Benchmark unavailable";
+            button.enabled=YES;
+            return;
+        }
+        [retiredViews addPointer:(__bridge void *)old];
+        [retiredItems addPointer:(__bridge void *)call];
         [self show:@"feed"];
         // The fixture retains its current message objects until explicitly
         // releasing them. No production view ownership is altered.
@@ -258,33 +305,123 @@ static uint64_t FixtureFootprint(void){
     double elapsed=(CACurrentMediaTime()-start)*1000.0;
     uint64_t after=FixtureFootprint();
     [self show:previous];
-    NSDictionary *report=@{@"cycles":@60,@"elapsed_ms":@(elapsed),@"footprint_before":@(before),
-        @"footprint_after":@(after),@"immediate_release_cycles":@(released),@"scope":@"synthetic UIKit host; not device performance",
-        @"os_version":UIDevice.currentDevice.systemVersion,@"model":UIDevice.currentDevice.model};
-    NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
-    NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
-    BOOL written=data && [data writeToURL:[documents URLByAppendingPathComponent:@"ares-navigation-metrics.json"] options:NSDataWritingAtomic error:nil];
-    self.metrics.text=written?@"Benchmark recorded: 60 cycles":@"Benchmark unavailable";
+    // Sample the same objects once UIKit has had time to finish the layout pass.
+    CFTimeInterval settlingStart=CACurrentMediaTime();
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,250*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+        NSUInteger settled=0,views=0,items=0;
+        for(NSUInteger i=0;i<60;i++){
+            BOOL viewReleased=[retiredViews pointerAtIndex:i]==NULL;
+            BOOL itemReleased=[retiredItems pointerAtIndex:i]==NULL;
+            if(viewReleased)views++;
+            if(itemReleased)items++;
+            if(viewReleased && itemReleased)settled++;
+        }
+        NSDictionary *report=@{@"cycles":@60,@"elapsed_ms":@(elapsed),@"footprint_before":@(before),
+            @"footprint_after":@(after),@"immediate_release_cycles":@(released),
+            @"footprint_after_settling":@(FixtureFootprint()),@"settling_ms":@((CACurrentMediaTime()-settlingStart)*1000.0),
+            @"settled_release_cycles":@(settled),@"settled_views":@(views),@"settled_bar_items":@(items),
+            @"scope":@"synthetic UIKit host; not device performance",
+            @"os_version":UIDevice.currentDevice.systemVersion,@"model":UIDevice.currentDevice.model};
+        NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
+        NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
+        BOOL written=data && [data writeToURL:[documents URLByAppendingPathComponent:@"ares-navigation-metrics.json"] options:NSDataWritingAtomic error:nil];
+        self.metrics.text=written?@"Benchmark recorded: 60 cycles":@"Benchmark unavailable";
+        button.enabled=YES;
+    });
 }
 static NSURL *FixtureExportDirectory(void){
     NSURL *documents=[NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject;
     return [documents URLByAppendingPathComponent:@"AresVK Export Tests" isDirectory:YES];
 }
-- (void)verifyLocalExport{
-    if(!self.interactive)return;
-    if(self.exportPending){self.status.text=@"Export still pending";NSLog(@"ARES_FILES_VERIFY pending export");return;}
-    NSURL *url=[FixtureExportDirectory() URLByAppendingPathComponent:@"AresVK fixture.wav"];
+static NSString *const FixtureExportFolderMarker=@"AresVK Test Folder.txt";
+static NSURL *FixtureExportFile(void){
+    return [FixtureExportDirectory() URLByAppendingPathComponent:@"AresVK fixture.wav"];
+}
+static BOOL FixtureWaveMatches(NSURL *url){
     NSNumber *size=nil,*regular=nil,*link=nil;
     NSData *original=AresFixtureWave();
-    BOOL verified=[url getResourceValue:&size forKey:NSURLFileSizeKey error:nil] &&
+    return [url getResourceValue:&size forKey:NSURLFileSizeKey error:nil] &&
         size.unsignedLongLongValue==original.length &&
         [url getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil] && regular.boolValue &&
         [url getResourceValue:&link forKey:NSURLIsSymbolicLinkKey error:nil] && !link.boolValue &&
         [[NSData dataWithContentsOfURL:url] isEqual:original];
-    NSArray *names=[NSFileManager.defaultManager contentsOfDirectoryAtPath:FixtureExportDirectory().path error:nil]?:@[];
-    NSLog(@"ARES_FILES_VERIFY pending=%d expected=%@ names=%@ size=%@ bytes_match=%d",
-        self.exportPending,url.lastPathComponent,names,size,verified);
-    self.status.text=verified?@"Saved WAV bytes verified":@"Saved WAV not verified";
+}
+- (void)verifyLocalExport{
+    if(!self.interactive)return;
+    if(self.exportPending){self.status.text=@"Export still pending";NSLog(@"ARES_FILES_VERIFY pending export");return;}
+    NSURL *url=FixtureExportFile();
+    BOOL verified=FixtureWaveMatches(url);
+    NSArray *names=[NSFileManager.defaultManager contentsOfDirectoryAtPath:FixtureExportDirectory().path error:nil];
+    NSLog(@"ARES_FILES_VERIFY expected=%@ names=%@ bytes_match=%d",url.lastPathComponent,names,verified);
+    if(verified)self.status.text=@"Saved WAV bytes verified";
+    else if(names && (names.count==0 || [names isEqualToArray:@[FixtureExportFolderMarker]]))self.status.text=@"No saved WAV";
+    else self.status.text=@"Saved WAV not verified";
+}
+- (void)updateFixtureVideo{
+    BOOL pending=self.videoOperation!=nil;
+    self.buttons[@"row.video_save"].enabled=!pending;
+    UIButton *cancel=self.buttons[@"row.video_cancel"];
+    cancel.hidden=!pending || self.videoSaving;
+    cancel.enabled=!self.videoOperation.cancelled;
+    self.videoProgressView.hidden=!pending && self.videoProgress==0;
+    [self.videoProgressView setProgress:self.videoProgress animated:NO];
+    self.videoProgressView.accessibilityValue=[NSNumberFormatter localizedStringFromNumber:@(self.videoProgress)
+                                                                               numberStyle:NSNumberFormatterPercentStyle];
+    self.videoStatusLabel.text=self.videoStatus;
+    self.videoStatusLabel.hidden=!self.videoStatus.length;
+}
+- (void)cancelFixtureVideo{
+    if(!self.videoOperation || self.videoOperation.cancelled || self.videoSaving)return;
+    [self.videoOperation cancel];
+    self.videoStatus=@"Отмена сохранения видео…";
+    [self updateFixtureVideo];
+}
+- (void)beginFixtureVideo{
+    if(!self.interactive || self.backgrounded || self.videoOperation || self.presentedViewController ||
+       !self.view.window || ![self.screen isEqual:@"video"])return;
+    AresMediaOperationLease *lease=[AresMediaOperationLease acquire];
+    if(!lease){
+        self.videoStatus=@"Дождитесь завершения текущего экспорта";
+        [self updateFixtureVideo];
+        return;
+    }
+
+    NSProgress *operation=[NSProgress progressWithTotalUnitCount:1];
+    self.videoOperation=operation;
+    self.videoProgress=0;
+    PHAuthorizationStatus status=[PHPhotoLibrary authorizationStatusForAccessLevel:PHAccessLevelAddOnly];
+    self.videoStatus=status==PHAuthorizationStatusNotDetermined?@"Ожидание разрешения «Фото»…":@"Подготовка видео…";
+    [self updateFixtureVideo];
+    void (^start)(void)=^{
+        AresExportFixtureVideo(operation,^(uint64_t copied,uint64_t total){
+            self.videoProgress=(float)((double)copied/(double)total);
+            self.videoStatus=@"Копирование видео…";
+            [self updateFixtureVideo];
+        },^{
+            self.videoSaving=YES;
+            self.videoStatus=@"Сохранение в «Фото»…";
+            [self updateFixtureVideo];
+        },^(AresFixtureVideoResult result){
+            [lease releaseReservation];
+            self.videoOperation=nil;
+            self.videoSaving=NO;
+            switch(result){
+                case AresFixtureVideoSaved: self.videoStatus=@"Тестовое видео сохранено в «Фото»"; break;
+                case AresFixtureVideoCancelled: self.videoStatus=@"Сохранение видео отменено"; break;
+                case AresFixtureVideoPermissionDenied: self.videoStatus=@"Нет разрешения на добавление в «Фото»"; break;
+                case AresFixtureVideoFailed: self.videoStatus=@"Не удалось завершить экспорт видео"; break;
+            }
+            if(result!=AresFixtureVideoSaved)self.videoProgress=0;
+            [self updateFixtureVideo];
+        });
+    };
+    if(status==PHAuthorizationStatusNotDetermined){
+        [PHPhotoLibrary requestAuthorizationForAccessLevel:PHAccessLevelAddOnly handler:^(PHAuthorizationStatus decided){
+            dispatch_async(dispatch_get_main_queue(),start);
+        }];
+        return;
+    }
+    start();
 }
 - (void)beginFixtureExport{
     if(!self.interactive || self.exportPending || self.presentedViewController || !self.view.window)return;
@@ -305,43 +442,44 @@ static NSURL *FixtureExportDirectory(void){
             UIDocumentPickerViewController *picker=AresMakeAudioExportPicker(staged);
             if(!picker){[self finishFixtureExport:@"Export unavailable"];return;}
             picker.directoryURL=FixtureExportDirectory();
-            self.interactivePicker=picker;picker.delegate=self;self.status.text=@"Picker open";
+            self.status.text=@"Picker open";
             NSLog(@"ARES_FILES_PICKER file=%@ requested_folder=%@",staged.fileURL.lastPathComponent,FixtureExportDirectory().lastPathComponent);
-            [self presentViewController:picker animated:YES completion:^{picker.presentationController.delegate=self;}];
+            AresPresentDocumentPicker(self,picker,^(AresDocumentPickerResult result,NSArray<NSURL *> *urls){
+                switch(result){
+                    case AresDocumentPicked: [self verifyFixtureExport:urls]; break;
+                    case AresDocumentCancelled: [self finishFixtureExport:@"Export cancelled"]; break;
+                    case AresDocumentDismissed: [self finishFixtureExport:@"Export dismissed"]; break;
+                    case AresDocumentUnavailable: [self finishFixtureExport:@"Export unavailable"]; break;
+                }
+            });
         });
     });
 }
 - (void)finishFixtureExport:(NSString *)status{
     if(!self.exportPending)return;
-    self.exportPending=NO;self.interactivePicker=nil;
+    self.exportPending=NO;
+    NSFileManager *fm=NSFileManager.defaultManager;
+    NSURL *root=self.interactiveRoot;
+    if(self.interactiveStage && !FixtureWaveMatches([root URLByAppendingPathComponent:@"source.wav"]))
+        status=@"Original WAV changed";
     [self.interactiveStage discard];self.interactiveStage=nil;
-    if(self.interactiveRoot)[NSFileManager.defaultManager removeItemAtURL:self.interactiveRoot error:nil];self.interactiveRoot=nil;
+    if(root){
+        [fm removeItemAtURL:root error:nil];
+        if([fm fileExistsAtPath:root.path])status=@"Staging cleanup failed";
+    }
+    self.interactiveRoot=nil;
     [self.interactiveLease releaseReservation];self.interactiveLease=nil;
     self.status.text=status;NSLog(@"ARES_FILES_FINISH %@",status);
 }
-- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller{
-    if(controller==self.interactivePicker)[self finishFixtureExport:@"Export cancelled"];
-}
-- (void)presentationControllerDidDismiss:(UIPresentationController *)controller{
-    UIViewController *picker=controller.presentedViewController;
-    if(!picker || picker!=self.interactivePicker)return;
-    // The system can dismiss the sheet before the document delegate returns.
-    // Keep staging alive for the final document callback; stale callbacks
-    // cannot affect a subsequent export because the exact picker is checked.
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        if(picker==self.interactivePicker && self.exportPending)[self finishFixtureExport:@"Export cancelled"];
-    });
-}
-- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls{
-    if(controller!=self.interactivePicker)return;
-    // A user-selected destination is not proof of byte-for-byte export.
+- (void)verifyFixtureExport:(NSArray<NSURL *> *)urls{
     BOOL verified=NO;
     if(urls.count==1 && urls.firstObject.isFileURL){
         NSURL *url=urls.firstObject;BOOL scoped=[url startAccessingSecurityScopedResource];
-        NSLog(@"ARES_FILES_PICKED name=%@ parent=%@",url.lastPathComponent,url.URLByDeletingLastPathComponent.lastPathComponent);
-        NSNumber *size=nil;
-        if([url getResourceValue:&size forKey:NSURLFileSizeKey error:nil] && size.unsignedLongLongValue==AresFixtureWave().length)
-            verified=[[NSData dataWithContentsOfURL:url] isEqual:AresFixtureWave()];
+        NSURL *expected=FixtureExportFile();
+        BOOL correctPath=[url.URLByResolvingSymlinksInPath.path isEqual:expected.URLByResolvingSymlinksInPath.path];
+        verified=correctPath && FixtureWaveMatches(expected);
+        NSLog(@"ARES_FILES_PICKED name=%@ parent=%@ exact=%d bytes_match=%d",
+              url.lastPathComponent,url.URLByDeletingLastPathComponent.lastPathComponent,correctPath,verified);
         if(scoped)[url stopAccessingSecurityScopedResource];
     }
     [self finishFixtureExport:verified?@"Export verified":@"Export destination unverified"];
@@ -354,17 +492,22 @@ UIViewController *AresMakeInteractiveTestHost(void){
     NSUserDefaults *ud=[[NSUserDefaults alloc] initWithSuiteName:suite];assert(ud);
     if([NSProcessInfo.processInfo.arguments containsObject:@"--ares-interactive-reset"]){
         [ud removePersistentDomainForName:suite];
-        // Only the disposable fixture's dedicated output, never a user's folder.
-        [NSFileManager.defaultManager removeItemAtURL:FixtureExportDirectory() error:nil];
+        // Keep the Files provider's folder identity stable between test launches.
+        // Reset only the known exported fixture.
+        [NSFileManager.defaultManager removeItemAtURL:FixtureExportFile() error:nil];
     }
     assert([NSFileManager.defaultManager createDirectoryAtURL:FixtureExportDirectory() withIntermediateDirectories:YES attributes:nil error:nil]);
+    // Keep an actual visible item in the test folder so Files can discover it
+    // on a cold provider mount. The export path and WAV remain system-owned.
+    NSURL *marker=[FixtureExportDirectory() URLByAppendingPathComponent:FixtureExportFolderMarker];
+    assert([@"AresVK Test Host folder" writeToURL:marker atomically:YES encoding:NSUTF8StringEncoding error:nil]);
     host.preferences=[[AresPreferences alloc] initWithDefaults:ud];
     return host;
 }
 void AresInteractiveHostBackground(UIViewController *controller){
     if(![controller isKindOfClass:AresTestHostController.class])return;
     AresTestHostController *host=(id)controller;if(!host.interactive)return;
-    host.backgrounded=YES;host.backgroundCount++;[host releaseVisibility];[host updateLifecycle];
+    host.backgrounded=YES;host.backgroundCount++;[host cancelFixtureVideo];[host releaseVisibility];[host updateLifecycle];
 }
 void AresInteractiveHostActive(UIViewController *controller){
     if(![controller isKindOfClass:AresTestHostController.class])return;
