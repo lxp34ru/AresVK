@@ -161,6 +161,7 @@ for r,phase,state in zip(reports,("first","relaunch"),("saved","restored_and_res
     assert photos["video_progress_reported"] is (phase=="first") and photos["video_cancel_before_commit"] is (phase=="first")
     files=r["files_fixture"]
     assert files=={"presented":True,"programmatically_dismissed":True,"user_save_tested":False,"unattached_rejected":True,
+                   "deferred_presentation":True,
                    "source_preserved":True,"cleanup":True,"discarded_rejected":True}
     a=r["accountless"]
     assert a["phase"]==phase and a["layout_state"]==state

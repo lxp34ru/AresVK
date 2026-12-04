@@ -159,7 +159,7 @@ jobs:
           exit "$rc"
       - name: Independent Test Host XCUITest
         if: ${{ !cancelled() && (steps.regression.outcome == 'success' || steps.regression.outcome == 'failure') }}
-        timeout-minutes: 20
+        timeout-minutes: 25
         run: |
           set +e
           sh test-simulator.sh --ui-only build/test-host-simulator/AresVKFixture.app

@@ -6,6 +6,7 @@ static char pickerBindingKey;
 @interface AresDocumentPickerBinding : NSObject <UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate>
 @property(nonatomic,weak) UIDocumentPickerViewController *picker;
 @property(nonatomic,copy) void (^completion)(AresDocumentPickerResult, NSArray<NSURL *> *);
+@property(nonatomic) BOOL presentationCompleted;
 - (void)finish:(AresDocumentPickerResult)result urls:(NSArray<NSURL *> *)urls;
 @end
 
@@ -59,13 +60,19 @@ void AresPresentDocumentPicker(UIViewController *presenter, UIDocumentPickerView
     picker.presentationController.delegate=binding;
     objc_setAssociatedObject(picker,&pickerBindingKey,binding,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [presenter presentViewController:picker animated:YES completion:^{
+        binding.presentationCompleted=YES;
         if(binding.picker==picker)picker.presentationController.delegate=binding;
     }];
-    if(!picker.presentingViewController){
-        // UIKit may forward the presentation to a containing controller.
-        dispatch_async(dispatch_get_main_queue(),^{
-            if(binding.picker==picker && !picker.presentingViewController && !picker.viewIfLoaded.window)
-                [binding finish:AresDocumentUnavailable urls:@[]];
+    if(!picker.presentingViewController && presenter.presentedViewController!=picker){
+        // Files can mount through a remote view after UIKit returns.
+        __weak UIDocumentPickerViewController *weakPicker=picker;
+        __weak UIViewController *weakPresenter=presenter;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,30*NSEC_PER_SEC),dispatch_get_main_queue(),^{
+            if(binding.presentationCompleted || !binding.completion)return;
+            UIDocumentPickerViewController *pending=weakPicker;
+            if(pending && (pending.presentingViewController || pending.viewIfLoaded.window ||
+                           weakPresenter.presentedViewController==pending))return;
+            [binding finish:AresDocumentUnavailable urls:@[]];
         });
     }
 }

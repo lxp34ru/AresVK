@@ -26,6 +26,7 @@
 void TestRuntimePolicy(void);
 void TestVideoPolicy(void);
 NSDictionary *RunFixtureFiles(UIViewController *presenter);
+UIViewController *AresMakeRegressionRoot(void);
 NSDictionary *RunAccountlessFixture(UIViewController *parent,NSString *launchID);
 // Deliberately similar class name inside a DIFFERENT bundle. The production guard
 // must reject it even with an otherwise matching method signature.
@@ -477,7 +478,7 @@ static BOOL FixtureRunsRegression(void){
     else AresFixturePhase(@"scene.connect");
     assert([scene isKindOfClass:UIWindowScene.class]);
     self.window=[[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-    UIViewController *root=self.interactive?AresMakeInteractiveTestHost():[UIViewController new];root.title=self.interactive?@"AresVK Test Host":@"AresVK isolated test";
+    UIViewController *root=self.interactive?AresMakeInteractiveTestHost():AresMakeRegressionRoot();root.title=self.interactive?@"AresVK Test Host":@"AresVK isolated test";
     root.view.backgroundColor=UIColor.systemBackgroundColor;
     self.window.rootViewController=[[UINavigationController alloc] initWithRootViewController:root];
     [self.window makeKeyAndVisible];

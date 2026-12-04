@@ -110,10 +110,12 @@ final class HostUITests: XCTestCase {
         tap("nav.profiles", app)
         XCTAssertTrue(app.staticTexts["platform.101"].exists)
         XCTAssertFalse(app.staticTexts["platform.102"].exists)
-        app.terminate()
         app.launchArguments = ["--ares-interactive", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         XCTAssertTrue(app.staticTexts["host.heading"].waitForExistence(timeout:20))
+        let coldID = lifecycle(app.staticTexts["host.lifecycle"].label)["id"]
+        XCTAssertNotNil(coldID)
+        XCTAssertNotEqual(coldID, before["id"], "The cold launch must start a new process")
         for key in ["HidePeerBanner", "NoCallButton", "ShowPlatform"] {
             XCTAssertEqual(app.switches["setting."+key].value as? String, "1")
         }
@@ -280,10 +282,14 @@ final class HostUITests: XCTestCase {
         status("Export verified", app)
         tap("row.verify_export", app)
         status("Saved WAV bytes verified", app)
-        app.terminate()
+        let savedIn = lifecycle(app.staticTexts["host.lifecycle"].label)["id"]
+        XCTAssertNotNil(savedIn)
         app.launchArguments = ["--ares-interactive", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         XCTAssertTrue(app.staticTexts["host.heading"].waitForExistence(timeout:20))
+        let checkedIn = lifecycle(app.staticTexts["host.lifecycle"].label)["id"]
+        XCTAssertNotNil(checkedIn)
+        XCTAssertNotEqual(checkedIn, savedIn, "The byte comparison must run after a cold launch")
         tap("nav.music", app)
         tap("row.verify_export", app)
         status("Saved WAV bytes verified", app)
