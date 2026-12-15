@@ -27,6 +27,14 @@ Behavior and placement research is based on the Russian localization in the supp
 
 User override: no separate downloaded-music collection or import/player. AudioDeleteConfirmation is a localized message, not a standalone settings feature. Preserve existing exclusions and do not bypass access restrictions.
 
+## Direct native video export
+
+VideoDownload, ClipsDownload and their three contextual actions have a guarded current-player adapter. A long press on the exact native load button offers the original DownloadVideo, DownloadClip or DownloadChapter title according to the loaded model. The latter saves the already-playing episode. The existing clip overlay and an episode-selection panel remain unfinished. The native model must explicitly allow saving to the device and provide a direct MP4. The common bounded transfer, AVFoundation probe and add-only Photos writer handle the operation. Native menus take precedence and device acceptance is pending.
+
+## Remaining activity and receipt controls
+
+Original NoVoice and NoRecording suppress recording notifications. NoPicture, NoVideo and NoDocument suppress uploading notifications. SendActivity creates an outgoing activity explicitly. Their exact native activity values remain unconfirmed. The reflected Swift case order alone cannot define an Objective-C raw value. NoDmEye hides the mod's manual-read button, while NoStoriesEye hides its manual-view action in the story context menu. Those controls depend on the corresponding receipt and manual-action implementation. UserPlatform replaces a generic indicator with the other participant's device platform. The visible VKOnlineInfo mobile flag does not distinguish an operating system. [Original localization](https://raw.githubusercontent.com/dayanch96/OrwellVK/v1.2/Localizations/ru.lproj/Localizable.strings) · [Swift enum ABI](https://github.com/swiftlang/swift/blob/main/docs/ABIStabilityManifesto.md)
+
 ## Four required planned entries — actual upstream description
 Russian localization rechecked: NoMusicRestricts removes music limits except regional ones; NoSsDetection suppresses the chat partner's screenshot notification; UnBlacklist allows seeing profiles of people who blocked the user; UnNSFW removes age restrictions. These are not verified cosmetic-only functions. The four remain explicitly tracked, not removed, without pretending that access or privacy bypass is implemented.
 

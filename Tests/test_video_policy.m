@@ -72,6 +72,17 @@ void TestVideoPolicy(void){
     NSURL *mp4=AresDirectVideoURL(@"https://example.test/clip.MP4?token=sample");
     NSURL *mov=AresDirectVideoURL(@"https://example.test/clip.mov");
     assert(mp4 && mov);
+    NSURL *low=AresDirectVideoURL(@"https://example.test/clip-360.mp4");
+    NSURL *high=AresDirectVideoURL(@"https://example.test/clip-1080.mp4");
+    assert([AresDirectVideoSourceFromFiles(@{@"mp4_360":low.absoluteString,@"mp4_1080":high.absoluteString}) isEqual:high]);
+    assert([AresDirectVideoSourceFromFiles(@{@"mp4_720":@"https://example.test/playlist.m3u8",@"mp4_360":low}) isEqual:low]);
+    for(id invalid in @[@[],@{},@"https://example.test/clip.mp4",@{@"hls":low},@{@"mp4_720":mov},
+                        @{@"mp4_1080":@42},@{@"mp4_720":@"http://example.test/clip.mp4"}])
+        assert(!AresDirectVideoSourceFromFiles(invalid));
+    NSMutableDictionary *oversized=[NSMutableDictionary dictionary];
+    for(NSUInteger i=0;i<33;i++)oversized[@(i).stringValue]=low;
+    oversized[@"mp4_720"]=high;
+    assert(!AresDirectVideoSourceFromFiles(oversized));
     assert(AresVideoReceivedLengthAllowed(1,-1));
     assert(AresVideoReceivedLengthAllowed(1024,1024));
     assert(AresVideoReceivedLengthAllowed(1073741824,1073741824));

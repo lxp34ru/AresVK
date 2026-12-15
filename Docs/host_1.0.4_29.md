@@ -1,6 +1,21 @@
 # Hvosty 1.0.4 (29) — host mapping
 Local inspection of the supplied main executable; SHA256 ac7be5ccca37347695620d69c035333455bb28b3566a76968162ceaed7027e36. Extracted copy hash verified against original IPA entry. Parsed 27,411 Objective-C class records from main executable (no parse failures in that class-list scan). Only factual class/selector/ABI metadata retained here, no binary or credentials.
 
+## Direct native video sources
+
+Read-only inspection on 2026-12-16 reverified the main SHA256 above and KUCedar SHA256 `3a1b498c27ea0c1d2feca3554c0d63fa891b5ea73cfd6796a4b566dddf2568b5`, UUID `f98257a7-47f3-35d5-84bf-1b90c447cb59`. The framework scan read 809 class records with zero failures.
+
+| Owner | Own selectors and ABI | Use |
+| --- | --- | --- |
+| VideoPlayerActionsView | layoutSubviews `v16@0:8`, loadButton `@16@0:8`, loadVisibility `B16@0:8` | Exact owner and currently visible native control |
+| VKVideoLoadStatusButtonNew | containedVideoObject `@16@0:8` | Current model identity |
+| VKVideoPlayerItem | video `@16@0:8` | Optional exact loaded-model wrapper |
+| _TtC7KUCedar7VKVideo | download, files, restriction `@16@0:8` | Existing device-export permission, provided sources and restrictions |
+| _TtC7KUCedar7VKVideo | canPlay, content_restricted, isRestrictedDonutVideo, isLive, processing, converting, isAds, isClipsAds, isStory, isClip, isInteractive, isInteractiveVideoChapter, hasMP4File `B16@0:8` | Loaded media classification and eligibility |
+| VKVideoDownload | canDownloadToDevice `B16@0:8` | Explicit right to save to device |
+
+The adapter accepts only a bounded native NSDictionary with an existing valid HTTPS MP4 under one of the known `mp4_1080` through `mp4_144` keys. Other runtime shapes produce no export action. The MP4 address is never constructed. The native layout, model changes, available gesture and actual file transfer still require a Hvosty device run.
+
 ## Feed title, published polls, player progress and image preview
 
 | Class | Selector and encoding | Partial scope |

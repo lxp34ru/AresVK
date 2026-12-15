@@ -22,8 +22,9 @@ Independent prototype for Hvosty 1.0.4 (29), com.hvosty.app. No OrwellVK executa
 - Experimental HideWidgets for exact TopContentWidgetCell in the verified Services showcase collection only. Preserves native data and restores leased visibility before reuse/layout or on disable. Other widget types and gap-free layout remain unfinished.
 - Experimental DisableTracking: opt-out of exact post-text selection/copy analytics only. No global request interception or account/security changes. Session-only, all other tracking routes remain unverified.
 - Local diagnostic screen. No telemetry.
+- Guarded VideoDownload and ClipsDownload actions on the existing player's load button. The current native video must permit saving to the device and provide a direct MP4. DownloadChapter covers the already-playing episode. The shared transfer validates the file and writes to Photos. The separate clip panel, chapter chooser and physical host behavior require further work.
 
-Inventory: 122 entries (36 planned, 70 partially implemented for the target host, 11 excluded, 5 local source). Physical iPhone acceptance remains pending. Exclusions include OLED, donations, credits UI, automatic likes and update notifications. Upstream attribution remains in the technical documentation (OrwellVK 1.2 by dvntm).
+Inventory: 122 entries (25 planned, 81 partially implemented for the target host, 11 excluded, 5 local source). Physical iPhone acceptance remains pending. Exclusions include OLED, donations, credits UI, automatic likes and update notifications. Upstream attribution remains in the technical documentation (OrwellVK 1.2 by dvntm).
 
 ## Validation
 `sh test-core.sh`: portable C tests (ASan/UBSan).

@@ -106,6 +106,14 @@ static void RunGuards(void){
     RequireInactive(AresRequestWidgets(YES));
     RequireInactive(AresRequestTracking(YES));RequireInactive(AresRequestGraffiti(YES));RequireInactive(AresRequestPhotoExport(YES));RequireInactive(AresRequestStoryExport(YES));
     RequireInactive(AresRequestPollResults(YES));RequireInactive(AresRequestNativeVideoProgress(YES));RequireInactive(AresRequestSendGraffiti(YES));
+    for(NSString *key in @[@"VideoDownload",@"ClipsDownload"]){
+        assert(AresHostVideoExportFeature(key));
+        assert(AresHostVideoExportStatus(key)==ARES_HOST_CHANGED);
+        RequireInactive(AresRequestHostVideoExport(key,YES));
+        assert(!AresHostVideoExportEnabled(key));
+    }
+    assert(!AresHostVideoExportFeature(@"DownloadVideo"));
+    AresResetHostVideoExport();
     assert(AresHostBrandStatus()==ARES_HOST_CHANGED);
     AresRestoreHostBrand();
     RequireInactive(AresRequestCall(NO,YES));RequireInactive(AresRequestCall(YES,YES));

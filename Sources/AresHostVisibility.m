@@ -202,6 +202,7 @@ AresState AresRequestCallButton(BOOL video,BOOL on){
     return AresRequest(ARES_READY,true);
 }
 void AresResetHostFeatures(void){
+    AresResetHostVideoExport();
     AresRequestPollResults(NO);
     AresRequestNativeVideoProgress(NO);
     AresRequestSendGraffiti(NO);

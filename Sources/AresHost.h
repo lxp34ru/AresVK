@@ -10,6 +10,11 @@ AresStatus AresNativeVideoProgressStatus(void);
 BOOL AresNativeVideoProgressEnabled(void);
 AresState AresRequestNativeVideoProgress(BOOL requested);
 NSInteger AresVerifiedProgressPercent(double rendered,double reported);
+BOOL AresHostVideoExportFeature(NSString *key);
+AresStatus AresHostVideoExportStatus(NSString *key);
+BOOL AresHostVideoExportEnabled(NSString *key);
+AresState AresRequestHostVideoExport(NSString *key,BOOL requested);
+void AresResetHostVideoExport(void);
 // Adds a native control to a settings surface that is already on screen.
 BOOL AresAttachSettingsEntry(UIViewController *presenter, void (^openPanel)(UIViewController *presenter));
 AresStatus AresCallStatus(void);

@@ -1,9 +1,11 @@
 #import <Foundation/Foundation.h>
 NS_ASSUME_NONNULL_BEGIN
-// Helpers for a future verified native export action. These do not grant rights
-// or install an adapter. Offline-cache permission alone is insufficient.
+// Shared source and file policy for native video export. Device export requires
+// explicit permission from the current model.
 BOOL AresVideoExportEligible(BOOL verifiedContext,BOOL canDownloadToDevice,BOOL restricted,BOOL protectedContent);
 NSURL * _Nullable AresDirectVideoURL(id _Nullable value);
+// Select an existing direct MP4 URL from the native files dictionary.
+NSURL * _Nullable AresDirectVideoSourceFromFiles(id _Nullable files);
 BOOL AresVideoResponseAllowed(NSHTTPURLResponse * _Nullable response,NSURL * _Nullable source);
 unsigned long long AresVideoFileLimit(void);
 // Completed identity-encoded transfer must match any declared byte count.
