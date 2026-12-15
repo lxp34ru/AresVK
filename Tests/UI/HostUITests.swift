@@ -39,7 +39,12 @@ final class HostUITests: XCTestCase {
         let toggle = app.switches["setting."+key]
         reveal(toggle, in: app)
         if (toggle.value as? String == "1") != on { toggle.tap() }
-        XCTAssertEqual(toggle.value as? String, on ? "1" : "0")
+        let expected = on ? "1" : "0"
+        let changed = XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", expected), object: toggle
+        )], timeout: 5)
+        if changed != .completed { evidence(app, "switch-" + key) }
+        XCTAssertEqual(changed, .completed, "Expected switch \(key) = \(expected), actual \(toggle.value ?? "<missing>")")
     }
 
     private func status(_ expected: String, _ app: XCUIApplication, labelID: String = "host.status",

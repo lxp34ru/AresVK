@@ -141,13 +141,18 @@ NSData *AresFixtureWave(void);
     }
     for(NSArray *item in @[@[@"FeedCopy",@"Копирование текста"],@[@"HidePeerBanner",@"Скрыть промобаннер"],@[@"NoCallButton",@"Скрыть аудиозвонок"],@[@"ShowPlatform",@"Показывать доступный статус"]]){
         NSString *key=item[0];UISwitch *toggle=[UISwitch new];toggle.accessibilityIdentifier=[@"setting." stringByAppendingString:key];
+        toggle.accessibilityLabel=item[1];
+        [toggle setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [toggle setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         [toggle setOn:[self.preferences.visualFeatures containsObject:key]];
         [toggle addAction:[UIAction actionWithHandler:^(UIAction *action){
             AresTestHostController *host=weak;if(!host)return;
             UISwitch *sender=host.switches[key];assert([host.preferences setVisualFeature:key enabled:sender.on]);[host refresh];
         }] forControlEvents:UIControlEventValueChanged];
         self.switches[key]=toggle;
-        UIStackView *row=[[UIStackView alloc] initWithArrangedSubviews:@[[self label:item[1]],toggle]];row.alignment=UIStackViewAlignmentCenter;
+        UIStackView *row=[[UIStackView alloc] initWithArrangedSubviews:@[[self label:item[1]],toggle]];
+        row.alignment=UIStackViewAlignmentCenter;row.spacing=12;
+        [row.heightAnchor constraintGreaterThanOrEqualToConstant:44].active=YES;
         [self.controls addArrangedSubview:row];
     }
     if(self.interactive){
