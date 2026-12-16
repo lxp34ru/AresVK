@@ -39,9 +39,18 @@ jobs:
           xcodebuild -version | tee build/validation/arm64-compile.log
           xcrun --sdk iphoneos --show-sdk-version | tee -a build/validation/arm64-compile.log
           sh build-ios.sh 2>&1 | tee -a build/validation/arm64-compile.log
-          xcrun lipo -verify_arch arm64 build/AresVK.dylib
+          xcrun lipo build/AresVK.dylib -verify_arch arm64
           xcrun otool -hv build/AresVK.dylib | tee -a build/validation/arm64-compile.log
           xcrun otool -L build/AresVK.dylib | tee -a build/validation/arm64-compile.log
+      - name: Analyze native voice ownership and framework checks
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang --analyze -target arm64-apple-ios17.6 -isysroot "$SDK" \
+            -fobjc-arc -ISources -Xanalyzer -analyzer-output=text \
+            Sources/AresHostVoiceExport.m Sources/AresRuntime.m \
+            2>&1 | tee build/validation/voice-analyzer.log
       - name: Retain voice model evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

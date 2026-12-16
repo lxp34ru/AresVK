@@ -305,7 +305,7 @@ static AresStoryBatchSnapshot *BatchSnapshot(unsigned route,UIViewController *co
        Get(controller,panelControllers[route],@"panelView",UIViewController.class)!=panel ||
        UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return nil;
     id items=Get(controller,panelControllers[route],@"items",UIViewController.class);
-    if(![items isKindOfClass:NSArray.class] || [items count]>512 || index.item>=[items count])return nil;
+    if(![items isKindOfClass:NSArray.class] || [items count]>512 || index.item<0 || (NSUInteger)index.item>=[items count])return nil;
     id item=[items objectAtIndex:index.item];
     if(!Exact(item,FeedItem) || !Flag(item,FeedItem,@"isMyStory",NO) ||
        Flag(item,FeedItem,@"isBestFriendsPrivacy",YES) || Flag(item,FeedItem,@"isPromo",YES) ||

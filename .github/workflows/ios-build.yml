@@ -74,7 +74,7 @@ jobs:
       - name: Verify architecture and record build metadata
         id: arm64_metadata
         run: |
-          xcrun lipo -verify_arch arm64 build/AresVK.dylib
+          xcrun lipo build/AresVK.dylib -verify_arch arm64
           file build/AresVK.dylib
           xcrun otool -hv build/AresVK.dylib
           xcrun nm -gjU build/AresVK.dylib > build/exported-symbols.txt

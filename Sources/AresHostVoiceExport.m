@@ -187,7 +187,8 @@ AresState AresRequestVoiceDownload(BOOL requested){
                     if(animator)[animator addCompletion:dismissed];else dismissed();
                     return;
                 }
-                if(animator)[animator addCompletion:^{ExtendMenu(context);}];else ExtendMenu(context);
+                if(animator)[animator addCompletion:^{ExtendMenu(context);}];
+                else dispatch_async(dispatch_get_main_queue(),^{ExtendMenu(context);});
             });
         }
         BOOL failed=NO;
