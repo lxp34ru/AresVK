@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 // Test-owned types exercise the reader without impersonating native classes or
 // changing the production host guard. No real message, URL or account is used.
@@ -41,6 +42,23 @@ private enum VoiceContextTests {
             let voice = Voice(); mutate(voice); precondition(read(voice) == nil)
         }
         let voice = Voice()
+        if read(voice) == nil {
+            func shape(_ value: Any, _ path: String, _ depth: Int = 0) {
+                guard depth < 5 else { return }
+                let mirror = Mirror(reflecting: value)
+                print("FIXTURE", path, String(reflecting: Swift.type(of: value)),
+                      String(describing: mirror.displayStyle), value is any CustomReflectable,
+                      mirror.children.map { $0.label ?? "<unlabelled>" })
+                for child in mirror.children {
+                    if mirror.displayStyle == .optional || ["model", "services", "source", "remote", "audioMessage", "messageUMID"].contains(child.label ?? "") {
+                        shape(child.value, path + "." + (child.label ?? "?"), depth + 1)
+                    }
+                }
+            }
+            print("FIXTURE EXPECTED", types)
+            shape(voice, "view")
+            fflush(stdout)
+        }
         precondition(read(voice)?.isEqual(to: ["url": "https://example.test/fixture.ogg", "peer": 12, "cmid": 34,
             "attachmentIndex": 0, "audioID": 56, "ownerID": 78, "duration": 9, "host": 78]) == true)
         rejects { $0.model = nil }
