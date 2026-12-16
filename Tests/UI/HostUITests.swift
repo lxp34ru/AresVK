@@ -205,15 +205,24 @@ final class HostUITests: XCTestCase {
         )).firstMatch
     }
 
-    private func openFolderTile(_ folder: XCUIElement, in app: XCUIApplication) {
-        let icon = folder.images.firstMatch
-        let view = app.collectionViews["File View"].firstMatch
-        if view.value as? String == "Icon Mode", icon.exists, !icon.frame.isEmpty, folder.frame.contains(icon.frame) {
-            // In icon mode the cell extends past the icon and its default hit
-            // point can land on the name below it without opening the folder.
-            icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        } else {
-            folder.tap()
+    private func openFolderTile(_ folder: XCUIElement, in app: XCUIApplication, until opened: @escaping () -> Bool) {
+        for attempt in 0..<2 {
+            if opened() { return }
+            guard folder.exists && folder.isHittable else { return }
+            if attempt > 0 { evidence(app, "files-folder-retry") }
+            let icon = folder.images.firstMatch
+            let view = app.collectionViews["File View"].firstMatch
+            if view.value as? String == "Icon Mode", icon.exists, !icon.frame.isEmpty, folder.frame.contains(icon.frame) {
+                // In icon mode the cell extends past the icon and its default
+                // hit point can land on the name without opening the folder.
+                icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            } else {
+                folder.tap()
+            }
+            let transitioned = XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in opened() }, object: app
+            )], timeout: 8)
+            if transitioned == .completed { return }
         }
     }
 
@@ -246,16 +255,18 @@ final class HostUITests: XCTestCase {
             if !available { evidence(app, "files-container") }
             XCTAssertTrue(available, "The local AresVK Test Host container did not mount")
             guard available else { return }
-            openFolderTile(container, in: app)
+            openFolderTile(container, in: app) {
+                (destination.exists && destination.isHittable) || self.atExportFolder(app)
+            }
         }
         let available = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.atExportFolder(app) || (destination.exists && destination.isHittable)
+            (destination.exists && destination.isHittable) || self.atExportFolder(app)
         }, object: app)], timeout: 30)
         if atExportFolder(app) { return }
         if available != .completed { evidence(app, "files-container-contents") }
         XCTAssertEqual(available, .completed, "Files did not open the AresVK Test Host container")
         guard available == .completed else { return }
-        openFolderTile(destination, in: app)
+        openFolderTile(destination, in: app) { self.atExportFolder(app) }
         let selected = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             self.atExportFolder(app)
         }, object: app)], timeout: 25)

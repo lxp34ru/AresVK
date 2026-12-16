@@ -114,6 +114,11 @@ static void RunGuards(void){
     }
     assert(!AresHostVideoExportFeature(@"DownloadVideo"));
     AresResetHostVideoExport();
+    assert(!AresVerifiedFrameworkImage(@"GWFalconCobalt.framework/GWFalconCobalt",@"393216bd3c2333ec822d4d7cc4f662ca"));
+    assert(AresVoiceDownloadStatus()==ARES_HOST_CHANGED);
+    RequireInactive(AresRequestVoiceDownload(YES));
+    assert(!AresVoiceDownloadEnabled());
+    AresRequestVoiceDownload(NO);
     assert(AresHostBrandStatus()==ARES_HOST_CHANGED);
     AresRestoreHostBrand();
     RequireInactive(AresRequestCall(NO,YES));RequireInactive(AresRequestCall(YES,YES));

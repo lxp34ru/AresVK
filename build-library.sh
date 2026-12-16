@@ -1,6 +1,6 @@
 #!/bin/sh
-# Common device/simulator library build, with Swift used only for Apple's
-# public Translation UI bridge. Every production source is compiled once.
+# Common device/simulator library build. Swift supplies public Translation UI
+# and bounded reflection of the verified native voice model.
 set -eu
 cd "$(dirname "$0")"
 PLATFORM=$1
@@ -27,7 +27,7 @@ done
 # Swift autolink entries rather than hard-coding toolchain-specific paths.
 xcrun --sdk "$PLATFORM" swiftc -target "$TARGET" -sdk "$SDK" \
     -parse-as-library -emit-library -module-name AresVKTranslation \
-    Sources/AresTranslationBridge.swift "$OUT"/*.o \
+    Sources/AresTranslationBridge.swift Sources/AresNativeVoiceContext.swift "$OUT"/*.o \
     -framework Foundation -framework UIKit -framework CoreGraphics \
     -framework UniformTypeIdentifiers -framework SafariServices -framework AVFoundation -framework CoreMedia \
     -framework Photos -framework PhotosUI -framework ImageIO -framework SwiftUI -framework Translation \

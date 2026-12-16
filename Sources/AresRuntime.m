@@ -42,6 +42,26 @@ AresStatus AresCheckMethod(NSString *className, NSString *selectorName,
     return ARES_READY;
 }
 
+static BOOL ImageUUIDMatches(const struct mach_header *header,NSString *expectedUUID){
+    if(!header || header->magic!=MH_MAGIC_64 || header->sizeofcmds>1048576)return NO;
+    uint8_t uuid[16];
+    if(!AresReadImageUUID((const uint8_t *)header,sizeof(struct mach_header_64)+(size_t)header->sizeofcmds,uuid))return NO;
+    NSMutableString *value=[NSMutableString stringWithCapacity:32];
+    for(unsigned j=0;j<16;j++)[value appendFormat:@"%02x",(unsigned)uuid[j]];
+    return [value isEqualToString:expectedUUID];
+}
+BOOL AresVerifiedFrameworkImage(NSString *frameworkSuffix,NSString *expectedUUID){
+    if(!AresVerifiedHost() || !frameworkSuffix.length || expectedUUID.length!=32)return NO;
+    NSString *suffix=[@"/" stringByAppendingString:frameworkSuffix];
+    BOOL found=NO;
+    for(uint32_t i=0;i<_dyld_image_count();i++){
+        const char *path=_dyld_get_image_name(i);
+        if(!path || ![[NSString stringWithUTF8String:path] hasSuffix:suffix])continue;
+        if(found || !ImageUUIDMatches(_dyld_get_image_header(i),expectedUUID))return NO;
+        found=YES;
+    }
+    return found;
+}
 BOOL AresVerifiedClassImage(Class cls,NSString *frameworkSuffix,NSString *expectedUUID){
     if(!AresVerifiedHost() || !cls || !frameworkSuffix.length || expectedUUID.length!=32)return NO;
     const char *path=class_getImageName(cls);if(!path)return NO;
@@ -50,13 +70,7 @@ BOOL AresVerifiedClassImage(Class cls,NSString *frameworkSuffix,NSString *expect
     for(uint32_t i=0;i<_dyld_image_count();i++){
         const char *image=_dyld_get_image_name(i);
         if(!image || strcmp(image,path))continue;
-        const struct mach_header *h=_dyld_get_image_header(i);
-        if(!h || h->magic!=MH_MAGIC_64 || h->sizeofcmds>1048576)return NO;
-        uint8_t uuid[16];
-        if(!AresReadImageUUID((const uint8_t *)h,sizeof(struct mach_header_64)+(size_t)h->sizeofcmds,uuid))return NO;
-        NSMutableString *s=[NSMutableString stringWithCapacity:32];
-        for(unsigned j=0;j<16;j++)[s appendFormat:@"%02x",(unsigned)uuid[j]];
-        return [s isEqualToString:expectedUUID];
+        return ImageUUIDMatches(_dyld_get_image_header(i),expectedUUID);
     }
     return NO;
 }
