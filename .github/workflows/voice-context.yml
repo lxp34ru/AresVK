@@ -1,0 +1,39 @@
+name: AresVK voice model contract
+
+on:
+  push:
+    branches: [main, 'codex/stabilize-ios-validation']
+    paths:
+      - 'Sources/AresNativeVoiceContext.swift'
+      - 'Tests/test_voice_context.swift'
+      - '.github/workflows/voice-context.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: macos-15-intel
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compile and exercise test-owned voice models
+        run: |
+          set -euo pipefail
+          mkdir -p build/validation
+          xcrun swiftc --version | tee build/validation/voice-model.log
+          xcrun --sdk macosx swiftc -parse-as-library \
+            Sources/AresNativeVoiceContext.swift Tests/test_voice_context.swift \
+            -o "$RUNNER_TEMP/ares-voice-context" 2>&1 | tee -a build/validation/voice-model.log
+          "$RUNNER_TEMP/ares-voice-context" 2>&1 | tee -a build/validation/voice-model.log
+      - name: Retain voice model evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: AresVK-voice-model-evidence
+          path: build/validation/voice-model.log
+          if-no-files-found: warn
+          retention-days: 7
