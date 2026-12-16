@@ -1,11 +1,13 @@
-name: AresVK voice model contract
+name: AresVK voice model and ARM64 build
 
 on:
   push:
     branches: [main, 'codex/stabilize-ios-validation']
     paths:
-      - 'Sources/AresNativeVoiceContext.swift'
+      - 'Sources/**'
       - 'Tests/test_voice_context.swift'
+      - 'build-library.sh'
+      - 'build-ios.sh'
       - '.github/workflows/voice-context.yml'
   workflow_dispatch:
 
@@ -29,11 +31,22 @@ jobs:
             Sources/AresNativeVoiceContext.swift Tests/test_voice_context.swift \
             -o "$RUNNER_TEMP/ares-voice-context" 2>&1 | tee -a build/validation/voice-model.log
           "$RUNNER_TEMP/ares-voice-context" 2>&1 | tee -a build/validation/voice-model.log
+      - name: Cross-compile the production ARM64 library
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/validation
+          xcodebuild -version | tee build/validation/arm64-compile.log
+          xcrun --sdk iphoneos --show-sdk-version | tee -a build/validation/arm64-compile.log
+          sh build-ios.sh 2>&1 | tee -a build/validation/arm64-compile.log
+          xcrun lipo -verify_arch arm64 build/AresVK.dylib
+          xcrun otool -hv build/AresVK.dylib | tee -a build/validation/arm64-compile.log
+          xcrun otool -L build/AresVK.dylib | tee -a build/validation/arm64-compile.log
       - name: Retain voice model evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: AresVK-voice-model-evidence
-          path: build/validation/voice-model.log
+          path: build/validation/*.log
           if-no-files-found: warn
           retention-days: 7
