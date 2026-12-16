@@ -1,18 +1,5 @@
 import Foundation
 
-private protocol AresOptionalValue {
-    var presentValue: Any? { get }
-}
-
-extension Optional: AresOptionalValue {
-    fileprivate var presentValue: Any? {
-        switch self {
-        case .some(let value): return value
-        case .none: return nil
-        }
-    }
-}
-
 struct AresVoiceContextTypes {
     let view: String
     let model: String
@@ -31,8 +18,20 @@ private let nativeVoiceTypes = AresVoiceContextTypes(
 
 private func present(_ value: Any?) -> Any? {
     guard let value else { return nil }
-    if let optional = value as? AresOptionalValue { return optional.presentValue }
+    // Inspect the standard Optional container directly. Casting nil optionals
+    // to an optional protocol existential can collapse a valid absent value.
+    if String(reflecting: Swift.type(of: value)).hasPrefix("Swift.Optional<") {
+        let mirror = Mirror(reflecting: value)
+        guard mirror.displayStyle == .optional, mirror.children.count <= 1 else { return nil }
+        return mirror.children.first?.value
+    }
     return value
+}
+
+private func absentIdentity(_ value: Any?, type: String) -> Bool {
+    guard let value, String(reflecting: Swift.type(of: value)) == "Swift.Optional<\(type)>" else { return false }
+    let mirror = Mirror(reflecting: value)
+    return mirror.displayStyle == .optional && mirror.children.isEmpty
 }
 
 private func fields(_ value: Any?, type: String?, style: Mirror.DisplayStyle,
@@ -68,8 +67,7 @@ func AresReadVoiceContext(_ view: Any, types: AresVoiceContextTypes) -> NSDictio
           let remote = sourceMirror.children.first, remote.label == "remote",
           let payload = fields(remote.value, type: nil, style: .tuple,
                                labels: ["audioMessage", "rootUMID", "messageUMID", "attachmentIndex"]),
-          let rootIdentity = payload["rootUMID"] as? AresOptionalValue,
-          rootIdentity.presentValue == nil,
+          absentIdentity(payload["rootUMID"], type: types.identity),
           let index = payload["attachmentIndex"] as? Int, index >= 0,
           let identity = fields(payload["messageUMID"], type: types.identity, style: .struct, labels: ["peer", "cmid"]),
           let peer = identity["peer"] as? Int, peer != 0,
