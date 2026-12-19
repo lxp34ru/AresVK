@@ -131,7 +131,9 @@ static void ReentrantAndConcurrent(void){
     puts("PASS: synchronous reentry, cross-thread exclusion and 1000 concurrent scoped cancellations without duplicate callbacks");
 }
 static void DeferredOwnership(void){
-    __weak NSObject *weakClient,*weakRequest,*weakResult;
+    NSObject *__weak weakClient=nil;
+    NSObject *__weak weakRequest=nil;
+    NSObject *__weak weakResult=nil;
     __block dispatch_block_t pending=nil;
     __block unsigned callbacks=0;
     @autoreleasepool{
@@ -145,7 +147,13 @@ static void DeferredOwnership(void){
             return nil;
         });
     }
-    assert(!weakClient && !weakRequest && weakResult && pending && !callbacks);
+    BOOL clientAlive,requestAlive,resultAlive;
+    @autoreleasepool{
+        clientAlive=weakClient!=nil;requestAlive=weakRequest!=nil;resultAlive=weakResult!=nil;
+    }
+    fprintf(stderr,"Deferred fixture ownership: client=%d request=%d result=%d pending=%d callbacks=%u\n",
+            clientAlive,requestAlive,resultAlive,pending!=nil,callbacks);
+    assert(!clientAlive && !requestAlive && resultAlive && pending && !callbacks);
     pending();pending=nil;
     assert(callbacks==1 && !weakResult);
     puts("PASS: scope releases its receiver/request and deferred result survives only until completion");
