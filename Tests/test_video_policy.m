@@ -18,7 +18,20 @@ static AresVideoExportFile *Stage(NSURL *url,NSURL *root){
     fprintf(stderr,"Video stage: %s\n",url.lastPathComponent.UTF8String);fflush(stderr);
     dispatch_semaphore_t done=dispatch_semaphore_create(0);
     __block AresVideoExportFile *result=nil;
-    [AresVideoExportFile stageVideoAtURL:url temporaryRoot:root completion:^(AresVideoExportFile *file){
+    __block uint64_t copied=0,total=0;
+    NSProgress *progress=[NSProgress progressWithTotalUnitCount:1];
+    [AresVideoExportFile stageVideoAtURL:url temporaryRoot:root progress:progress didCopy:^(uint64_t count,uint64_t length){
+        copied=count;total=length;
+    } completion:^(AresVideoExportFile *file){
+        if(!file){
+            NSNumber *capacity=nil;
+            [root getResourceValue:&capacity forKey:NSURLVolumeAvailableCapacityKey error:nil];
+            // Fixture-only diagnostics: no native paths, URLs or account data.
+            fprintf(stderr,"Video stage rejected fixture: copied=%llu total=%llu cancelled=%d root_writable=%d source_structure=%d capacity=%s\n",
+                    (unsigned long long)copied,(unsigned long long)total,progress.cancelled,
+                    [NSFileManager.defaultManager isWritableFileAtPath:root.path],AresVideoFileStructureAllowed(url),
+                    capacity?capacity.stringValue.UTF8String:"unavailable");fflush(stderr);
+        }
         assert(!NSThread.isMainThread);result=file;dispatch_semaphore_signal(done);
     }];
     assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC))==0);
@@ -139,7 +152,9 @@ void TestVideoPolicy(void){
     assert(!Probe(file)); // valid outer boxes but no playable video track
     assert(!Probe(bad));assert(!Probe(link));assert(!Probe(mp4));
     AresVideoExportFile *first=Stage(real,root),*second=Stage(real,root);
-    assert(first && second && ![first.fileURL isEqual:second.fileURL]);
+    assert(first && "First valid video stage must succeed");
+    assert(second && "Second valid video stage must succeed");
+    assert(![first.fileURL isEqual:second.fileURL] && "Staged videos must have unique paths");
     assert([[NSData dataWithContentsOfURL:first.fileURL] isEqualToData:movie]);
     assert([[NSData dataWithContentsOfURL:second.fileURL] isEqualToData:movie]);
     assert(!Stage(file,root));assert(!Stage(bad,root));assert(!Stage(link,root));
