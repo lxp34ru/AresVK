@@ -344,7 +344,7 @@ static void RunSettingsRows(void){
     [panel setValue:@"Приватность" forKey:@"selectedGroup"];
     [panel viewWillAppear:NO];
     UITableViewCell *screenshot=SettingsCell(panel,@"Не оповещать о скриншоте");
-    assert([screenshot.detailTextLabel.text isEqualToString:@(AresReason(ARES_UNIMPLEMENTED))] && !screenshot.accessoryView);
+    assert([screenshot.detailTextLabel.text isEqualToString:@(AresReason(ARES_HOST_CHANGED))] && !screenshot.accessoryView);
     [panel setValue:@"Сообщения" forKey:@"selectedGroup"];
     [panel viewWillAppear:NO];
     UITableViewCell *hostOnly=SettingsCell(panel,@"Скрыть кнопку «Аудиозвонок»");
