@@ -4,6 +4,18 @@
 #import "GeneratedVideoFixture.h"
 #include <assert.h>
 #include <stdio.h>
+static long WaitForVideoSemaphore(dispatch_semaphore_t signal,NSTimeInterval seconds){
+    if(!NSThread.isMainThread)
+        return dispatch_semaphore_wait(signal,dispatch_time(DISPATCH_TIME_NOW,(int64_t)(seconds*NSEC_PER_SEC)));
+    // The UIKit fixture runs these assertions on main. Keep its run loop alive
+    // while AVFoundation/File Provider performs asynchronous metadata work.
+    NSTimeInterval deadline=NSProcessInfo.processInfo.systemUptime+seconds;
+    for(;;){
+        if(dispatch_semaphore_wait(signal,DISPATCH_TIME_NOW)==0)return 0;
+        if(NSProcessInfo.processInfo.systemUptime>=deadline)return 1;
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+    }
+}
 static BOOL Probe(NSURL *url){
     fprintf(stderr,"Video probe: %s\n",url.lastPathComponent.UTF8String);fflush(stderr);
     dispatch_semaphore_t done=dispatch_semaphore_create(0);
@@ -11,7 +23,7 @@ static BOOL Probe(NSURL *url){
     AresProbeVideoFile(url,^(BOOL playable){
         assert(!NSThread.isMainThread);result=playable;dispatch_semaphore_signal(done);
     });
-    assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC))==0);
+    assert(WaitForVideoSemaphore(done,15)==0);
     return result;
 }
 static AresVideoExportFile *Stage(NSURL *url,NSURL *root){
@@ -19,6 +31,7 @@ static AresVideoExportFile *Stage(NSURL *url,NSURL *root){
     dispatch_semaphore_t done=dispatch_semaphore_create(0);
     __block AresVideoExportFile *result=nil;
     __block uint64_t copied=0,total=0;
+    NSTimeInterval started=NSProcessInfo.processInfo.systemUptime;
     NSProgress *progress=[NSProgress progressWithTotalUnitCount:1];
     [AresVideoExportFile stageVideoAtURL:url temporaryRoot:root progress:progress didCopy:^(uint64_t count,uint64_t length){
         copied=count;total=length;
@@ -27,14 +40,15 @@ static AresVideoExportFile *Stage(NSURL *url,NSURL *root){
             NSNumber *capacity=nil;
             [root getResourceValue:&capacity forKey:NSURLVolumeAvailableCapacityKey error:nil];
             // Fixture-only diagnostics: no native paths, URLs or account data.
-            fprintf(stderr,"Video stage rejected fixture: copied=%llu total=%llu cancelled=%d root_writable=%d source_structure=%d capacity=%s\n",
+            fprintf(stderr,"Video stage rejected fixture: elapsed_ms=%.1f copied=%llu total=%llu cancelled=%d root_writable=%d source_structure=%d capacity=%s\n",
+                    (NSProcessInfo.processInfo.systemUptime-started)*1000,
                     (unsigned long long)copied,(unsigned long long)total,progress.cancelled,
                     [NSFileManager.defaultManager isWritableFileAtPath:root.path],AresVideoFileStructureAllowed(url),
                     capacity?capacity.stringValue.UTF8String:"unavailable");fflush(stderr);
         }
         assert(!NSThread.isMainThread);result=file;dispatch_semaphore_signal(done);
     }];
-    assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC))==0);
+    assert(WaitForVideoSemaphore(done,15)==0);
     return result;
 }
 static void TestCancelledStage(NSURL *url,NSURL *root,BOOL preCancelled){
@@ -49,7 +63,7 @@ static void TestCancelledStage(NSURL *url,NSURL *root,BOOL preCancelled){
         assert(!NSThread.isMainThread && !file && progress.cancelled);
         dispatch_semaphore_signal(done);
     }];
-    assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC))==0);
+    assert(WaitForVideoSemaphore(done,15)==0);
     assert(chunks==(preCancelled?0:1));
 }
 static void TestProbeDeadline(void){
