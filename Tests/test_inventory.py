@@ -25,13 +25,13 @@ assert all(next(r for r in rows if r['id']==i)['state'] in {'planned','host_part
 print('PASS: contextual actions remain in inventory without duplicate settings switches')
 
 partial={r['id'] for r in rows if r['state']=='host_partial'}
-assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','NoDiscoverStories','PauseGesture','NoCallButton','NoVideoCallButton','FeedNoStoryBanner','NoCreateStory','MusicDownload','DownloadAudio','AddCbAction','OpenFromLink','SafariRedirect','NoTyping','DisableSwipeToCam','HidePeerBanner','AutoCheckCb','DownloadViaChips','BackgroundSupport','ClearCache','AutoClearCache','DiscNoMain','DiscNoAudios','DiscNoClips','DiscNoGames','DiscNoGoods','DiscNoGroups','DiscNoMiniApps','DiscNoNews','DiscNoPeople','DiscNoVideos','RemoveDocs','RemoveFaves','RemoveQrScan','RemoveSupport','RemoveSecurity','RemoveVKPay','FeedNoFriends','FeedNoMiniApps','FeedNoClips','FeedNoVKVids','NoAds','ProfilePic','ProfileInfo','ShowPlatform','FeedCopy','RedesignedTabs','DisableMarusya','StartupTab','MsgBadge','ActiveTabs','InactiveTabs','FeedPostAsImage','HideWidgets','DisableTracking','CopyRepostsText','OpenArticle','FeedTranslate','TranslateText','LanguageHeader','EcoGraffities','FeedDownload','DownloadImage','CopyLink','DownloadAllImages','DownloadStories','DownloadStory','DownloadAllStories','FeedNoCreators', 'ShowPollAnswers', 'ModifyNotch', 'NotchText', 'NotchImage', 'NativeProgress', 'SendGraffiti', 'VideoDownload', 'DownloadVideo', 'ClipsDownload', 'DownloadClip', 'DownloadChapter', 'DownloadVoice'}
-assert sum(r['state']=='planned' for r in rows)==24
+assert partial=={'AudCallConfirmation','VidCallConfirmation','HideChatBanner','NoDiscoverStories','PauseGesture','NoCallButton','NoVideoCallButton','FeedNoStoryBanner','NoCreateStory','MusicDownload','DownloadAudio','AddCbAction','OpenFromLink','SafariRedirect','NoTyping','DisableSwipeToCam','HidePeerBanner','AutoCheckCb','DownloadViaChips','BackgroundSupport','ClearCache','AutoClearCache','DiscNoMain','DiscNoAudios','DiscNoClips','DiscNoGames','DiscNoGoods','DiscNoGroups','DiscNoMiniApps','DiscNoNews','DiscNoPeople','DiscNoVideos','RemoveDocs','RemoveFaves','RemoveQrScan','RemoveSupport','RemoveSecurity','RemoveVKPay','FeedNoFriends','FeedNoMiniApps','FeedNoClips','FeedNoVKVids','NoAds','ProfilePic','ProfileInfo','ShowPlatform','FeedCopy','RedesignedTabs','DisableMarusya','StartupTab','MsgBadge','ActiveTabs','InactiveTabs','FeedPostAsImage','HideWidgets','DisableTracking','CopyRepostsText','OpenArticle','FeedTranslate','TranslateText','LanguageHeader','EcoGraffities','FeedDownload','DownloadImage','CopyLink','DownloadAllImages','DownloadStories','DownloadStory','DownloadAllStories','FeedNoCreators', 'ShowPollAnswers', 'ModifyNotch', 'NotchText', 'NotchImage', 'NativeProgress', 'SendGraffiti', 'VideoDownload', 'DownloadVideo', 'ClipsDownload', 'DownloadClip', 'DownloadChapter', 'DownloadVoice', 'NoSsDetection'}
+assert sum(r['state']=='planned' for r in rows)==23
 assert sum(r['state']=='excluded' for r in rows)==11
 assert next(r for r in rows if r['id']=='NotifyUpdates')['state']=='excluded'
 assert 'NotifyUpdates' not in visible
 assert not (root/'Sources/AresUpdateCheck.m').exists()
-print('PASS: 82 partial entries, 24 planned entries, 11 exclusions; no update notification or premature promotion')
+print('PASS: 83 partial entries, 23 planned entries, 11 exclusions; no update notification or premature promotion')
 
 assert {r['id'] for r in rows if r['state']=='local_source'}=={'ExportPreferences','ImportPreferences','OpenInAppSafari','ResetSettings','LocalDiagnostics'}
 assert {'ImportedAudios','LocalAudioExport','AudioDeleteConfirmation'}<={r['id'] for r in rows if r['state']=='excluded'}
@@ -42,11 +42,11 @@ assert 'AresAudioLibrary' not in ui
 assert 'chooseLocalAudio' not in ui
 print('PASS: standalone audio library and local import removed; track integration not misreported')
 
-required={'NoMusicRestricts','NoSsDetection','UnBlacklist','UnNSFW'}
+required={'NoMusicRestricts','UnBlacklist','UnNSFW'}
 assert required<={r['id'] for r in rows if r['state']=='planned'}
 assert not any(r['state']=='restricted' for r in rows)
 assert all(re.search(r'^\{\s*@"'+re.escape(i)+r'".*ARES_UNIMPLEMENTED',catalog,re.M) for i in required)
-print('PASS: all four requested features remain planned; no false readiness')
+print('PASS: three remaining requested features stay planned; screenshot adapter remains partial')
 
 
 prefs=(root/'Sources/AresPreferences.m').read_text(encoding='utf-8')
@@ -54,6 +54,7 @@ body=prefs.split('dispatch_once(&once,^{keys=@[',1)[1].split('];',1)[0]
 persisted=set(re.findall(r'@"([^"]+)"',body))
 assert len(persisted)==30 and persisted<=partial
 assert not persisted&required
+assert 'NoSsDetection' not in persisted
 assert not persisted&set(context_ids)
 assert not persisted&{'AutoCheckCb','AutoClearCache','BackgroundSupport','MusicDownload','DownloadViaChips','NoTyping'}
 print('PASS: persisted visual allowlist consists only of existing independent partial UI adapters')

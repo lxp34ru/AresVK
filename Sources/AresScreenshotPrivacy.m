@@ -60,13 +60,16 @@ static id Get(id object,unsigned index){
     return ((id(*)(id,SEL))original[index])(object,method_getName(nativeMethods[index]));
 }
 static BOOL CancelOutgoingScreenshot(id client,id request){
-    // A native callback may submit the very same object synchronously again.
-    if(AresScreenshotRequestHandled(client,request))return YES;
-    if(!atomic_load(&enabled) || !AresScreenshotScopeActive(client))return NO;
+    if(!AresScreenshotScopeActive(client) ||
+       (!atomic_load(&enabled) && !AresScreenshotRequestHandled(client,request)))return NO;
     if(!Current()){Quarantine();return NO;}
     if(object_getClass(client)!=clientClass || object_getClass(request)!=requestClass)return NO;
     id method=Get(request,RequestMethod),parameters=Get(request,Parameters);
-    if(!AresScreenshotIdentity(method,parameters))return NO;
+    if(!AresScreenshotScopeMatches(client,method,parameters))return NO;
+    // Reentrant submission is already completed, but a reused object with a
+    // different payload must still reach the original process method.
+    if(AresScreenshotRequestHandled(client,request))return YES;
+    if(!atomic_load(&enabled))return NO;
     if(((BOOL(*)(id,SEL))original[Cancelled])(request,method_getName(nativeMethods[Cancelled])))return NO;
     // VKClient's factory installs void (^)(VKAPIRequestResult *). Deliver its
     // native cancellation result on its queue; never invent success or invoke
@@ -74,10 +77,11 @@ static BOOL CancelOutgoingScreenshot(id client,id request){
     void (^handler)(id)=Get(request,Handler);
     id queue=Get(request,ProcessingQueue);
     if(!queue)queue=Get(queueClass,QueueMain);
-    if(!handler || object_getClass(queue)!=queueClass)return NO;
+    if(!handler || object_getClass(queue)!=queueClass){Quarantine();return NO;}
     NSError *error=[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCancelled userInfo:nil];
     id result=((id(*)(id,SEL,id,id))original[ErrorResult])(resultClass,method_getName(nativeMethods[ErrorResult]),error,request);
-    if(object_getClass(result)!=resultClass || !Current() || !atomic_load(&enabled))return NO;
+    if(object_getClass(result)!=resultClass || !Current()){Quarantine();return NO;}
+    if(!atomic_load(&enabled))return NO;
     return AresCancelScopedScreenshot(client,request,method,parameters,result,^{
         ((void(*)(id,SEL))original[Cancel])(request,method_getName(nativeMethods[Cancel]));
     },^(dispatch_block_t completion){

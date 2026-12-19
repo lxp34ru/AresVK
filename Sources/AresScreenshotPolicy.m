@@ -60,12 +60,15 @@ static AresScreenshotScope *Scope(id client){
     return scope.identity && scope.client==client?scope:nil;
 }
 BOOL AresScreenshotScopeActive(id client){return Scope(client)!=nil;}
+BOOL AresScreenshotScopeMatches(id client,id method,id parameters){
+    return [Scope(client).identity isEqualToDictionary:AresScreenshotIdentity(method,parameters)];
+}
 BOOL AresScreenshotRequestHandled(id client,id request){return request && Scope(client).request==request;}
 BOOL AresCancelScopedScreenshot(id client,id request,id method,id parameters,id result,
                                void (^cancel)(void),void (^deliver)(dispatch_block_t),void (^handler)(id)){
     AresScreenshotScope *scope=Scope(client);
     if(!scope || !request || !result || !cancel || !deliver || !handler ||
-       ![scope.identity isEqualToDictionary:AresScreenshotIdentity(method,parameters)])return NO;
+       !AresScreenshotScopeMatches(client,method,parameters))return NO;
     if(scope.request)return scope.request==request;
     // Claim before cancellation or dispatch: either can re-enter native code.
     scope.request=request;

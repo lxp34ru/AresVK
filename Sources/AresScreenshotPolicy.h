@@ -5,6 +5,7 @@ NS_ASSUME_NONNULL_BEGIN
 NSDictionary * _Nullable AresScreenshotIdentity(id _Nullable method,id _Nullable parameters);
 id _Nullable AresWithScreenshotScope(id client,NSDictionary * _Nullable identity,id _Nullable (^body)(void));
 BOOL AresScreenshotScopeActive(id client);
+BOOL AresScreenshotScopeMatches(id client,id method,id parameters);
 BOOL AresScreenshotRequestHandled(id client,id request);
 // YES means the scoped request was handled, including repeat submission of the
 // same object. NO leaves ownership/completion entirely with the caller.

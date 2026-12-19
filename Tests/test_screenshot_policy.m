@@ -74,6 +74,9 @@ static void ScopeAndCompletion(void){
         assert(AresCancelScopedScreenshot(client,request,MethodName,Params(@"2000000001",@"-55"),result,cancel,deliver,handler));
         assert(AresScreenshotRequestHandled(client,request));
         assert(AresCancelScopedScreenshot(client,request,MethodName,parameters,result,cancel,deliver,handler));
+        assert(!AresScreenshotScopeMatches(client,@"messages.send",parameters));
+        assert(!AresCancelScopedScreenshot(client,request,@"messages.send",parameters,result,cancel,deliver,handler));
+        assert(!AresCancelScopedScreenshot(client,request,MethodName,Params(@2,@(-55)),result,cancel,deliver,handler));
         assert(!AresCancelScopedScreenshot(client,otherRequest,MethodName,parameters,result,cancel,deliver,handler));
         assert(cancellations==1 && deliveries==1 && callbacks==0);
         return request;
@@ -127,4 +130,24 @@ static void ReentrantAndConcurrent(void){
     assert(atomic_load(&completed)==1000 && !AresScreenshotScopeActive(client));
     puts("PASS: synchronous reentry, cross-thread exclusion and 1000 concurrent scoped cancellations without duplicate callbacks");
 }
-int main(void){@autoreleasepool{Classification();ScopeAndCompletion();ReentrantAndConcurrent();}return 0;}
+static void DeferredOwnership(void){
+    __weak NSObject *weakClient,*weakRequest,*weakResult;
+    __block dispatch_block_t pending=nil;
+    __block unsigned callbacks=0;
+    @autoreleasepool{
+        NSObject *client=[NSObject new],*request=[NSObject new],*result=[NSObject new];
+        weakClient=client;weakRequest=request;weakResult=result;
+        NSDictionary *parameters=Params(@1,@1);
+        AresWithScreenshotScope(client,AresScreenshotIdentity(MethodName,parameters),^id{
+            assert(AresCancelScopedScreenshot(client,request,MethodName,parameters,result,^{},^(dispatch_block_t completion){
+                pending=[completion copy];
+            },^(id value){assert(value);callbacks++;}));
+            return nil;
+        });
+    }
+    assert(!weakClient && !weakRequest && weakResult && pending && !callbacks);
+    pending();pending=nil;
+    assert(callbacks==1 && !weakResult);
+    puts("PASS: scope releases its receiver/request and deferred result survives only until completion");
+}
+int main(void){@autoreleasepool{Classification();ScopeAndCompletion();ReentrantAndConcurrent();DeferredOwnership();}return 0;}
