@@ -59,7 +59,7 @@ BOOL AresScreenshotPrivacyEnabled(void){return atomic_load(&enabled) && AresScre
 static id Get(id object,unsigned index){
     return ((id(*)(id,SEL))original[index])(object,method_getName(nativeMethods[index]));
 }
-static BOOL Handle(id client,id request){
+static BOOL CancelOutgoingScreenshot(id client,id request){
     // A native callback may submit the very same object synchronously again.
     if(AresScreenshotRequestHandled(client,request))return YES;
     if(!atomic_load(&enabled) || !AresScreenshotScopeActive(client))return NO;
@@ -110,7 +110,7 @@ AresState AresRequestScreenshotPrivacy(BOOL on){
             return AresWithScreenshotScope(client,identity,forward);
         });
         IMP processHook=imp_implementationWithBlock(^id(id client,id request){
-            if(Handle(client,request))return request;
+            if(CancelOutgoingScreenshot(client,request))return request;
             return ((id(*)(id,SEL,id))original[Process])(client,process,request);
         });
         if(!performHook || !processHook){

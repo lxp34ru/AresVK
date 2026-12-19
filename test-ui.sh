@@ -18,7 +18,7 @@ RESULTS=$(cd "$RESULTS" && pwd)
 PROJECT="$OUT/AresVKHost.xcodeproj"
 ARCH=$(uname -m)
 case "$ARCH" in arm64|x86_64) ;; *) echo "Unsupported native simulator architecture: $ARCH" >&2; exit 2;; esac
-xcrun lipo -verify_arch "$ARCH" "$DYLIB"
+xcrun lipo "$DYLIB" -verify_arch "$ARCH"
 echo "XCUITest native simulator architecture: $ARCH"
 python3 Tools/generate_ui_project.py "$ROOT" "$PROJECT" "$DYLIB"
 # Clear only this disposable app's prior benchmark report. Preserve the logs
