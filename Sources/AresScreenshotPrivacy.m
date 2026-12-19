@@ -3,17 +3,19 @@
 #import "AresMethodPolicy.h"
 #import "AresRuntime.h"
 #import "AresScreenshotPolicy.h"
+#include <dlfcn.h>
 #include <stdatomic.h>
+#include <string.h>
 
 // The supplied 1.0.4 (29) client implements MessengerNetworkClientExternal here.
 // Neither UIKit screenshot notifications nor ViewScreenshotProtector is changed.
-enum { Perform,Process,RequestMethod,Parameters,Cancel,Cancelled,Handler,ProcessingQueue,ErrorResult,QueueMain,QueueDispatch,Count };
-static NSString *const names[]={@"VKClient",@"VKClient",@"VKAPIRequest",@"KITHTTPRequest",@"KITHTTPRequest",@"KITHTTPRequest",@"VKAPIRequest",@"VKAPIRequest",@"VKAPIRequestResult",@"KITQueue",@"KITQueue"};
+enum { Perform,Process,RequestMethod,Parameters,Cancel,Cancelled,Handler,ProcessingQueue,ErrorResult,QueueMain,QueueDispatch,CancelBlock,Count };
+static NSString *const names[]={@"VKClient",@"VKClient",@"VKAPIRequest",@"KITHTTPRequest",@"KITHTTPRequest",@"KITHTTPRequest",@"VKAPIRequest",@"VKAPIRequest",@"VKAPIRequestResult",@"KITQueue",@"KITQueue",@"KITHTTPRequest"};
 static NSString *const selectors[]={
     @"performWithMethod:parameters:headers:topPriority:processingQueue:response:failure:",@"process:",
-    @"method",@"parameters",@"cancel",@"cancelled",@"handler",@"processingQueue",@"resultWithError:request:",@"main",@"dispatch:"
+    @"method",@"parameters",@"cancel",@"cancelled",@"handler",@"processingQueue",@"resultWithError:request:",@"main",@"dispatch:",@"cancelBlock"
 };
-static NSString *const abis[]={@"@68@0:8@16@24@32B40@44@?52@?60",@"@24@0:8@16",@"@16@0:8",@"@16@0:8",@"v16@0:8",@"B16@0:8",@"@?16@0:8",@"@16@0:8",@"@32@0:8@16@24",@"@16@0:8",@"v24@0:8@?16"};
+static NSString *const abis[]={@"@68@0:8@16@24@32B40@44@?52@?60",@"@24@0:8@16",@"@16@0:8",@"@16@0:8",@"v16@0:8",@"B16@0:8",@"@?16@0:8",@"@16@0:8",@"@32@0:8@16@24",@"@16@0:8",@"v24@0:8@?16",@"@?16@0:8"};
 static Method nativeMethods[Count];
 static IMP original[Count],replacement[2];
 static Class clientClass,requestClass,resultClass,queueClass;
@@ -21,6 +23,11 @@ static atomic_bool enabled,quarantined;
 
 static BOOL ClassImage(NSString *name,NSString *image,NSString *uuid){
     return AresVerifiedClassImage(objc_lookUpClass(name.UTF8String),image,uuid);
+}
+static BOOL NativeMethodImage(Method method,Class owner){
+    Dl_info image={0};const char *path=class_getImageName(owner);
+    return path && dladdr((const void *)method_getImplementation(method),&image) &&
+        image.dli_fname && !strcmp(path,image.dli_fname);
 }
 static BOOL Current(void){
     for(unsigned i=0;i<Count;i++){
@@ -49,6 +56,9 @@ AresStatus AresScreenshotPrivacyStatus(void){
         AresStatus status=AresFindOwnMethod(cls,NSSelectorFromString(selectors[i]),abis[i].UTF8String,
                                             meta?object_getClass(NSObject.class):NSObject.class,&method);
         if(status!=ARES_READY)return status;
+        // A matching class UUID/ABI cannot make a pre-existing foreign IMP into
+        // the native factory/handler contract inspected in the supplied image.
+        if(!nativeMethods[i] && !NativeMethodImage(method,objc_lookUpClass(names[i].UTF8String)))return ARES_QUARANTINED;
         if(nativeMethods[i] && (nativeMethods[i]!=method ||
            method_getImplementation(method)!=(i<2?replacement[i]:original[i])))return ARES_QUARANTINED;
     }
@@ -71,6 +81,10 @@ static BOOL CancelOutgoingScreenshot(id client,id request){
     if(AresScreenshotRequestHandled(client,request))return YES;
     if(!atomic_load(&enabled))return NO;
     if(((BOOL(*)(id,SEL))original[Cancelled])(request,method_getName(nativeMethods[Cancelled])))return NO;
+    // At this factory boundary there is no native transport cancellation block.
+    // A preinstalled block could complete the request itself; decline it rather
+    // than deliver the same callback a second time.
+    if(Get(request,CancelBlock)){Quarantine();return NO;}
     // VKClient's factory installs void (^)(VKAPIRequestResult *). Deliver its
     // native cancellation result on its queue; never invent success or invoke
     // the SDK's opaque response/failure blocks directly.

@@ -23,11 +23,11 @@ The previous `ViewScreenshotProtector` experiment has been replaced. Both of its
 
 ## Cancellation and boundaries
 
-Only the two `VKClient` selectors above are wrapped. Compatibility requires the exact host and framework UUIDs, class ownership/hierarchy, own-method encodings, and unchanged captured implementations. The feature remains off while both wrappers are installed. A conflict disables it.
+Only the two `VKClient` selectors above are wrapped. Compatibility requires the exact host and framework UUIDs, class ownership/hierarchy, own-method encodings, implementation image ownership before installation, and unchanged captured implementations afterwards. The feature remains off while both wrappers are installed. A conflict disables it.
 
 The perform wrapper establishes a synchronous thread-local scope for this client and immutable peer/random identity. Unrelated nested performs mask the outer scope; exceptions restore it. The process wrapper handles only an exact `VKAPIRequest` inside the matching scope, after rechecking the method and parameters. Changed payloads, different clients, other threads and unscoped calls reach the original process method once.
 
-The matched request is claimed before any callback, cancelled using the verified native `cancel`, and completed through the factory's own handler with `VKAPIRequestResult.resultWithError:request:` using `NSURLErrorCancelled`. The native `KITQueue.dispatch:` uses the request's processing queue, or the native main queue when absent. A repeated submission of the same matching object does not cancel or complete it twice. The original factory still returns its own request object. No success is fabricated, and the opaque SDK response/failure blocks are never invoked directly.
+The matched request is claimed before any callback, cancelled using the verified native `cancel`, and completed through the factory's own handler with `VKAPIRequestResult.resultWithError:request:` using `NSURLErrorCancelled`. An existing native `cancelBlock` is rejected before mutation because it could deliver its own completion. The native `KITQueue.dispatch:` uses the request's processing queue, or the native main queue when absent. A repeated submission of the same matching object does not cancel or complete it twice. The original factory still returns its own request object. No success is fabricated, and the opaque SDK response/failure blocks are never invoked directly.
 
 Simply pre-cancelling and continuing native queuing was rejected: the HTTP queue's early-cancelled branch can return without delivering the newly created handler. Completion is therefore explicit through the native result/handler contract, before entering the original transport pipeline.
 
