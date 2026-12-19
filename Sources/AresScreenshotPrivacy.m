@@ -16,6 +16,9 @@ static NSString *const selectors[]={
     @"method",@"parameters",@"cancel",@"cancelled",@"handler",@"processingQueue",@"resultWithError:request:",@"main",@"dispatch:",@"cancelBlock"
 };
 static NSString *const abis[]={@"@68@0:8@16@24@32B40@44@?52@?60",@"@24@0:8@16",@"@16@0:8",@"@16@0:8",@"v16@0:8",@"B16@0:8",@"@?16@0:8",@"@16@0:8",@"@32@0:8@16@24",@"@16@0:8",@"v24@0:8@?16",@"@?16@0:8"};
+_Static_assert(sizeof(names)/sizeof(names[0])==Count,"Screenshot method names must match the probe count");
+_Static_assert(sizeof(selectors)/sizeof(selectors[0])==Count,"Screenshot selectors must match the probe count");
+_Static_assert(sizeof(abis)/sizeof(abis[0])==Count,"Screenshot ABIs must match the probe count");
 static Method nativeMethods[Count];
 static IMP original[Count],replacement[2];
 static Class clientClass,requestClass,resultClass,queueClass;
@@ -24,9 +27,9 @@ static atomic_bool enabled,quarantined;
 static BOOL ClassImage(NSString *name,NSString *image,NSString *uuid){
     return AresVerifiedClassImage(objc_lookUpClass(name.UTF8String),image,uuid);
 }
-static BOOL NativeMethodImage(Method method,Class owner){
+static BOOL NativeMethodImage(IMP implementation,Class owner){
     Dl_info image={0};const char *path=class_getImageName(owner);
-    return path && dladdr((const void *)method_getImplementation(method),&image) &&
+    return path && dladdr((const void *)implementation,&image) &&
         image.dli_fname && !strcmp(path,image.dli_fname);
 }
 static BOOL Current(void){
@@ -58,7 +61,7 @@ AresStatus AresScreenshotPrivacyStatus(void){
         if(status!=ARES_READY)return status;
         // A matching class UUID/ABI cannot make a pre-existing foreign IMP into
         // the native factory/handler contract inspected in the supplied image.
-        if(!nativeMethods[i] && !NativeMethodImage(method,objc_lookUpClass(names[i].UTF8String)))return ARES_QUARANTINED;
+        if(!nativeMethods[i] && !NativeMethodImage(method_getImplementation(method),objc_lookUpClass(names[i].UTF8String)))return ARES_QUARANTINED;
         if(nativeMethods[i] && (nativeMethods[i]!=method ||
            method_getImplementation(method)!=(i<2?replacement[i]:original[i])))return ARES_QUARANTINED;
     }
@@ -111,6 +114,7 @@ AresState AresRequestScreenshotPrivacy(BOOL on){
             Class cls=objc_lookUpClass(names[i].UTF8String);
             nativeMethods[i]=(i==ErrorResult || i==QueueMain)?class_getClassMethod(cls,NSSelectorFromString(selectors[i])):class_getInstanceMethod(cls,NSSelectorFromString(selectors[i]));
             original[i]=method_getImplementation(nativeMethods[i]);
+            if(!NativeMethodImage(original[i],cls)){Quarantine();return AresRequest(ARES_QUARANTINED,true);}
         }
         clientClass=objc_lookUpClass("VKClient");requestClass=objc_lookUpClass("VKAPIRequest");
         resultClass=objc_lookUpClass("VKAPIRequestResult");queueClass=objc_lookUpClass("KITQueue");
