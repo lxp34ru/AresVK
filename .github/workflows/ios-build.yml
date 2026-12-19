@@ -163,6 +163,17 @@ jobs:
             echo 'Simulator regression: PASS (isolated fixture; not Hvosty)' >> "$GITHUB_STEP_SUMMARY"
           fi
           exit "$rc"
+      - name: Retain isolated Simulator evidence before XCUITest
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AresVK-Simulator-regression-evidence
+          path: |
+            build/ui-test-results/result-*.json
+            build/ui-test-results/console-*.log
+            build/ui-test-results/simulator*.txt
+          if-no-files-found: warn
+          retention-days: 7
       - name: Independent Test Host XCUITest
         if: ${{ !cancelled() && (steps.regression.outcome == 'success' || steps.regression.outcome == 'failure') }}
         timeout-minutes: 25

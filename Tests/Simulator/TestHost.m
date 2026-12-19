@@ -446,7 +446,9 @@ static BOOL FixtureWaveMatches(NSURL *url){
                ![self.screen isEqual:@"music"]){[self finishFixtureExport:@"Export unavailable"];return;}
             UIDocumentPickerViewController *picker=AresMakeAudioExportPicker(staged);
             if(!picker){[self finishFixtureExport:@"Export unavailable"];return;}
-            picker.directoryURL=FixtureExportDirectory();
+            // Start at the container: the test/user must select the destination
+            // through Files rather than rely on a restored leaf-folder hint.
+            picker.directoryURL=FixtureExportDirectory().URLByDeletingLastPathComponent;
             self.status.text=@"Picker open";
             NSLog(@"ARES_FILES_PICKER file=%@ requested_folder=%@",staged.fileURL.lastPathComponent,FixtureExportDirectory().lastPathComponent);
             AresPresentDocumentPicker(self,picker,^(AresDocumentPickerResult result,NSArray<NSURL *> *urls){

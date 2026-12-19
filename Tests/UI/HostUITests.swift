@@ -292,7 +292,15 @@ final class HostUITests: XCTestCase {
         XCTAssertTrue(ready, "Files did not expose Save")
         selectLocalExportFolder(app)
         evidence(app, "files-selected-destination")
-        XCTAssertTrue(save.isEnabled)
+        // A restored folder title can exist before the File Provider enables
+        // writing. Require the exact destination and an actionable native Save.
+        let actionable = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.atExportFolder(app) && save.exists && save.isEnabled && save.isHittable
+        }, object: app)], timeout: 30)
+        if actionable != .completed { evidence(app, "files-save-not-actionable") }
+        XCTAssertEqual(actionable, .completed, "Files did not enable Save in the selected fixture directory")
+        guard actionable == .completed else { return }
+        evidence(app, "files-save-actionable")
         save.tap()
         waitForFilesToClose(picker, in: app)
         status("Export verified", app)
