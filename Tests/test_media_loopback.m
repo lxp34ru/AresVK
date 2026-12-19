@@ -38,16 +38,17 @@
     dispatch_semaphore_signal(self.done);
 }
 @end
-static FixtureDownload *Run(NSString *base,NSString *path,BOOL cancel){
+static FixtureDownload *RunWithTimeout(NSString *base,NSString *path,BOOL cancel,
+                                       NSTimeInterval requestTimeout,NSTimeInterval resourceTimeout){
     NSURL *url=[NSURL URLWithString:[base stringByAppendingString:path]];
-    // HTTP is deliberately confined to this separately compiled test executable.
-    assert([url.scheme isEqual:@"http"] && [url.host isEqual:@"127.0.0.1"]);
-    assert(!AresMediaGETRequest(url)); // Production builder must reject HTTP.
+    // Both transports are confined to loopback in this separate test binary.
+    assert(([url.scheme isEqual:@"http"] || [url.scheme isEqual:@"https"]) && [url.host isEqual:@"127.0.0.1"]);
+    assert(!AresMediaGETRequest(url)); // Production rejects HTTP and the fixture's nonstandard TLS port.
     NSMutableURLRequest *request=[NSMutableURLRequest requestWithURL:url];
-    request.HTTPMethod=@"GET";request.HTTPShouldHandleCookies=NO;
+    request.HTTPMethod=@"GET";request.HTTPShouldHandleCookies=NO;request.timeoutInterval=requestTimeout;
     [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
-    NSURLSessionConfiguration *cfg=AresMediaSessionConfiguration(12);
-    cfg.timeoutIntervalForRequest=5; // Test deadline only, not production.
+    NSURLSessionConfiguration *cfg=AresMediaSessionConfiguration(resourceTimeout);
+    cfg.timeoutIntervalForRequest=requestTimeout;
     cfg.connectionProxyDictionary=@{};
     FixtureDownload *d=[FixtureDownload new];d.done=dispatch_semaphore_create(0);d.cancelOnProgress=cancel;
     NSURL *root=[NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];
@@ -71,6 +72,15 @@ static FixtureDownload *Run(NSString *base,NSString *path,BOOL cancel){
     assert([NSFileManager.defaultManager removeItemAtURL:root error:nil]);
     return d;
 }
+static FixtureDownload *Run(NSString *base,NSString *path,BOOL cancel){
+    return RunWithTimeout(base,path,cancel,5,12);
+}
+static void RequireLoopbackBase(NSString *base,NSString *scheme){
+    NSURLComponents *parts=[NSURLComponents componentsWithString:base];
+    assert([parts.scheme isEqual:scheme] && [parts.host isEqual:@"127.0.0.1"] &&
+           parts.port.integerValue>1024 && parts.port.integerValue<=65535 && !parts.user && !parts.password &&
+           !parts.path.length && !parts.query && !parts.fragment);
+}
 static BOOL Complete(FixtureDownload *d){
     return !d.error && !d.redirected && !d.oversize && d.response.statusCode==200 &&
         AresMediaIdentityResponse(d.response) &&
@@ -84,12 +94,10 @@ static BOOL Photo(FixtureDownload *d,NSURL *root){
     [NSFileManager.defaultManager removeItemAtURL:file error:nil];return valid;
 }
 int main(int argc,const char *argv[]){@autoreleasepool{
-    assert(argc==2);
+    assert(argc==3);
     NSString *base=[NSString stringWithUTF8String:argv[1]];
-    NSURLComponents *parts=[NSURLComponents componentsWithString:base];
-    assert([parts.scheme isEqual:@"http"] && [parts.host isEqual:@"127.0.0.1"] &&
-        parts.port.integerValue>0 && parts.port.integerValue<=65535 && !parts.user && !parts.password &&
-        !parts.path.length && !parts.query && !parts.fragment);
+    NSString *tls=[NSString stringWithUTF8String:argv[2]];
+    RequireLoopbackBase(base,@"http");RequireLoopbackBase(tls,@"https");
     NSURLSessionConfiguration *cfg=AresMediaSessionConfiguration(120);
     assert(!cfg.HTTPCookieStorage && !cfg.HTTPShouldSetCookies && !cfg.URLCredentialStorage && !cfg.URLCache);
     assert(cfg.timeoutIntervalForRequest==30 && cfg.timeoutIntervalForResource==120);
@@ -125,8 +133,28 @@ int main(int argc,const char *argv[]){@autoreleasepool{
     assert(Complete(exact) && exact.bytes.length==1024*1024 && exact.maxReceived==1024*1024);
     FixtureDownload *unknown=Run(base,@"/chunked-ok",NO);
     assert(Photo(unknown,root) && [unknown.bytes isEqual:ok.bytes]);
+    FixtureDownload *timedOut=RunWithTimeout(base,@"/delay",NO,1,3);
+    assert([timedOut.error.domain isEqual:NSURLErrorDomain] && timedOut.error.code==NSURLErrorTimedOut);
+    assert(!timedOut.bytes && AresMediaMayRetry(timedOut.error,1,YES,NO,NO));
+    assert(!AresMediaMayRetry(timedOut.error,2,YES,NO,NO));
+    FixtureDownload *retried=RunWithTimeout(base,@"/delay",NO,7,10);
+    assert(Photo(retried,root) && [retried.bytes isEqual:ok.bytes]);
+    dispatch_apply(2,dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^(size_t index){
+        @autoreleasepool{
+            FixtureDownload *d=Run(base,@"/concurrent-ok",NO);
+            assert(Complete(d) && [d.bytes isEqual:ok.bytes]);
+        }
+    });
+    FixtureDownload *untrusted=Run(tls,@"/untrusted-tls",NO);
+    assert(!untrusted.bytes && !untrusted.response && untrusted.callbacks==0);
+    assert([untrusted.error.domain isEqual:NSURLErrorDomain] &&
+           (untrusted.error.code==NSURLErrorServerCertificateUntrusted ||
+            untrusted.error.code==NSURLErrorServerCertificateHasUnknownRoot ||
+            untrusted.error.code==NSURLErrorSecureConnectionFailed));
+    assert(!AresMediaMayRetry(untrusted.error,1,YES,NO,NO));
     assert([fm contentsOfDirectoryAtURL:root includingPropertiesForKeys:nil options:0 error:nil].count==0);
     assert([fm removeItemAtURL:root error:nil]);
     puts("PASS: real loopback NSURLSession downloads, valid/corrupt PNG, HTTP 206/403, redirect, encoding, truncated transfer, slow cancellation, strict declared and chunked byte limits and cleanup");
+    puts("PASS: real timeout and bounded retry policy, concurrent independent streams, untrusted TLS rejected by default trust");
     return 0;
 }}

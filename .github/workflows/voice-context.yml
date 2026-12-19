@@ -1,0 +1,89 @@
+name: AresVK native policies and ARM64 build
+
+on:
+  push:
+    branches: [main, 'codex/stabilize-ios-validation']
+    paths:
+      - 'Sources/**'
+      - 'Tests/test_voice_context.swift'
+      - 'Tests/test_screenshot_policy.m'
+      - 'build-library.sh'
+      - 'build-ios.sh'
+      - '.github/workflows/voice-context.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: macos-15-intel
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compile and exercise test-owned voice models
+        run: |
+          set -euo pipefail
+          mkdir -p build/validation
+          xcrun swiftc --version | tee build/validation/voice-model.log
+          xcrun --sdk macosx swiftc -parse-as-library \
+            Sources/AresNativeVoiceContext.swift Tests/test_voice_context.swift \
+            -o "$RUNNER_TEMP/ares-voice-context" 2>&1 | tee -a build/validation/voice-model.log
+          "$RUNNER_TEMP/ares-voice-context" 2>&1 | tee -a build/validation/voice-model.log
+      - name: Exercise outgoing screenshot classification and cancellation fixtures
+        run: |
+          set -euo pipefail
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -Werror -ISources \
+            -framework Foundation -framework CoreFoundation \
+            Sources/AresScreenshotPolicy.m Tests/test_screenshot_policy.m \
+            -o "$RUNNER_TEMP/ares-screenshot-policy" 2>&1 | tee build/validation/screenshot-policy.log
+          "$RUNNER_TEMP/ares-screenshot-policy" 2>&1 | tee -a build/validation/screenshot-policy.log
+      - name: Cross-compile the production ARM64 library
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/validation
+          xcodebuild -version | tee build/validation/arm64-compile.log
+          xcrun --sdk iphoneos --show-sdk-version | tee -a build/validation/arm64-compile.log
+          sh build-ios.sh 2>&1 | tee -a build/validation/arm64-compile.log
+          xcrun lipo build/AresVK.dylib -verify_arch arm64
+          xcrun otool -hv build/AresVK.dylib | tee -a build/validation/arm64-compile.log
+          xcrun otool -L build/AresVK.dylib | tee -a build/validation/arm64-compile.log
+          git rev-parse HEAD > build/revision.txt
+          {
+            xcodebuild -version
+            xcrun --sdk iphoneos --show-sdk-version
+            xcrun vtool -show-build build/AresVK.dylib
+          } > build/build-info.txt
+          (cd build && shasum -a 256 AresVK.dylib > SHA256SUMS)
+      - name: Analyze native adapter ownership and framework checks
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang --analyze -target arm64-apple-ios17.6 -isysroot "$SDK" \
+            -fobjc-arc -ISources -Xanalyzer -analyzer-output=text \
+            Sources/AresHostVoiceExport.m Sources/AresRuntime.m Sources/AresScreenshotPrivacy.m Sources/AresScreenshotPolicy.m \
+            2>&1 | tee build/validation/voice-analyzer.log
+      - name: Retain the checked production ARM64 library
+        if: ${{ success() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: AresVK-native-policies-arm64
+          path: |
+            build/AresVK.dylib
+            build/SHA256SUMS
+            build/revision.txt
+            build/build-info.txt
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain voice model evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: AresVK-voice-model-evidence
+          path: build/validation/*.log
+          if-no-files-found: warn
+          retention-days: 7

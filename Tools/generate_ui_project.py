@@ -18,7 +18,7 @@ def main():
         raise SystemExit("Expected existing AresVK.dylib")
     if project.suffix != ".xcodeproj":
         raise SystemExit("Expected .xcodeproj output directory")
-    arch = {"arm64": "arm64", "aarch64": "arm64", "x86_64": "x86_64"}.get(platform.machine())
+    arch = {"arm64": "arm64", "aarch64": "arm64", "x86_64": "x86_64", "amd64": "x86_64"}.get(platform.machine().lower())
     cpu = {"arm64": ARM64, "x86_64": X86_64}.get(arch)
     if cpu is None:
         raise SystemExit("Unsupported build architecture")

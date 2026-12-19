@@ -1,6 +1,6 @@
 #import <UIKit/UIKit.h>
 NS_ASSUME_NONNULL_BEGIN
-// Entry point for a future verified native context action. localURL must be a
+// Entry point for a guarded native context action. localURL must be a
 // completed authorized source. stillEligible is rechecked on the main queue;
 // it must verify the exact native context and explicit device-export right.
 // Returns NO without starting or asking for permission if the host is unknown.

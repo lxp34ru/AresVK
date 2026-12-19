@@ -272,6 +272,11 @@ void AresCancelDirectAudioDownloads(void){
     if(!NSThread.isMainThread)return;
     for(AresDirectAudioSession *s in activeDownloads.allObjects)[s cancel];
 }
+void AresCancelDirectAudioKind(AresAudioKind kind){
+    if(!NSThread.isMainThread || !AresAudioKindLimit(kind))return;
+    for(AresDirectAudioSession *session in activeDownloads.allObjects)
+        if(session.kind==kind)[session cancel];
+}
 
 AresStatus AresBackgroundSupportStatus(void){
     if(!NSThread.isMainThread)return ARES_INIT_FAILED;

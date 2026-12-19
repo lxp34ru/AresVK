@@ -57,24 +57,35 @@ static BOOL Fail(NSError **error){
 - (NSDictionary *)snapshot {return Normalize([_defaults objectForKey:PrefKey],nil)?:Defaults();}
 - (NSSet<NSString *> *)visualFeatures {return [NSSet setWithArray:self.snapshot[@"visualFeatures"]];}
 - (void)setShowUnavailable:(BOOL)value {
-    NSMutableDictionary *d=[self.snapshot mutableCopy];d[@"showUnavailable"]=@(value);
-    [_defaults setObject:d forKey:PrefKey];
+    @synchronized(AresPreferences.class){
+        NSMutableDictionary *d=[self.snapshot mutableCopy];d[@"showUnavailable"]=@(value);
+        [_defaults setObject:d forKey:PrefKey];
+    }
 }
 - (BOOL)setVisualFeature:(NSString *)key enabled:(BOOL)enabled{
     if(![Allowed() containsObject:key])return NO;
-    NSMutableDictionary *d=[self.snapshot mutableCopy];
-    NSMutableSet *features=[NSMutableSet setWithArray:d[@"visualFeatures"]];
-    if(enabled)[features addObject:key];else [features removeObject:key];
-    d[@"visualFeatures"]=[[features allObjects] sortedArrayUsingSelector:@selector(compare:)];
-    [_defaults setObject:d forKey:PrefKey];return YES;
+    // Panel and runtime preferences can wrap the same defaults in different instances.
+    @synchronized(AresPreferences.class){
+        NSMutableDictionary *d=[self.snapshot mutableCopy];
+        NSMutableSet *features=[NSMutableSet setWithArray:d[@"visualFeatures"]];
+        if(enabled)[features addObject:key];else [features removeObject:key];
+        d[@"visualFeatures"]=[[features allObjects] sortedArrayUsingSelector:@selector(compare:)];
+        [_defaults setObject:d forKey:PrefKey];
+    }
+    return YES;
 }
 - (BOOL)applyJSONData:(NSData *)data error:(NSError **)error {
     if(!data || !data.length || data.length>ARES_SETTINGS_MAX_BYTES)return Fail(error);
     id obj=[NSJSONSerialization JSONObjectWithData:data options:0 error:error];
-    NSDictionary *normalized=Normalize(obj,self.snapshot[@"visualFeatures"]);
-    if(!normalized)return Fail(error);
-    [_defaults setObject:normalized forKey:PrefKey];return YES;
+    @synchronized(AresPreferences.class){
+        NSDictionary *normalized=Normalize(obj,self.snapshot[@"visualFeatures"]);
+        if(!normalized)return Fail(error);
+        [_defaults setObject:normalized forKey:PrefKey];
+    }
+    return YES;
 }
 - (NSData *)exportJSON:(NSError **)error {return [NSJSONSerialization dataWithJSONObject:self.snapshot options:NSJSONWritingPrettyPrinted|NSJSONWritingSortedKeys error:error];}
-- (void)reset {[_defaults removeObjectForKey:PrefKey];}
+- (void)reset {
+    @synchronized(AresPreferences.class){[_defaults removeObjectForKey:PrefKey];}
+}
 @end

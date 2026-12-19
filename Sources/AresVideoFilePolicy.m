@@ -21,6 +21,15 @@ NSURL *AresDirectVideoURL(id value){
     NSURL *url=AresProfileImageURL(value);
     return VideoExtension(url.pathExtension.lowercaseString)?url:nil;
 }
+NSURL *AresDirectVideoSourceFromFiles(id files){
+    if(![files isKindOfClass:NSDictionary.class] || ![files count] || [files count]>32)return nil;
+    NSDictionary *sources=files;
+    for(NSString *key in @[@"mp4_1080",@"mp4_720",@"mp4_480",@"mp4_360",@"mp4_240",@"mp4_144"]){
+        NSURL *url=AresDirectVideoURL(sources[key]);
+        if([url.pathExtension.lowercaseString isEqualToString:@"mp4"])return url;
+    }
+    return nil;
+}
 BOOL AresVideoResponseAllowed(NSHTTPURLResponse *response,NSURL *source){
     if(![response isKindOfClass:NSHTTPURLResponse.class] || response.statusCode!=200 ||
        !AresDirectVideoURL(source) || ![response.URL isEqual:source])return NO;

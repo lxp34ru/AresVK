@@ -2,8 +2,8 @@
 set -eu
 cd "$(dirname "$0")"
 MODE=${1:-both}
-case "$MODE" in both|--regression-only|--ui-only) ;; *) echo "usage: test-simulator.sh [--regression-only|--ui-only]" >&2; exit 2;; esac
-[ "$#" -le 1 ] || exit 2
+case "$MODE" in both|--regression-only|--ui-only) ;; *) echo "usage: test-simulator.sh [--regression-only|--ui-only] [TestHost.app]" >&2; exit 2;; esac
+[ "$#" -le 2 ] || exit 2
 mkdir -p build/ui-test-results
 REPORTS="$(pwd)/build/ui-test-results"
 if ! command -v xcrun >/dev/null 2>&1 || ! xcrun --find simctl >/dev/null 2>&1; then
@@ -29,17 +29,23 @@ d=json.load(open(sys.argv[1]))
 runtimes=[r for r in d.get("runtimes",[]) if r.get("isAvailable") and r.get("identifier","").startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
 def ver(v):
     return tuple(int(x) for x in re.findall(r"\d+",v)[:3])
-runtimes.sort(key=lambda r:ver(r.get("version","")),reverse=True)
+choices=[]
 for r in runtimes:
     if ver(r.get("version","")) < (17,6): continue
     supported=r.get("supportedDeviceTypes") or []
     ids={x.get("identifier") for x in supported}
     devices=[x for x in d.get("devicetypes",[]) if x.get("name","").startswith("iPhone") and (not ids or x.get("identifier") in ids)]
-    devices.sort(key=lambda x:(x.get("name")=="iPhone 14 Pro Max", "Pro Max" in x.get("name",""), ver(x.get("name",""))),reverse=True)
-    if devices:
-        print(r["identifier"]); print(devices[0]["identifier"]); print(r.get("version","?")); print(devices[0]["name"])
-        sys.exit(0)
-sys.exit(1)
+    choices.extend((r,dev) for dev in devices)
+if not choices: sys.exit(1)
+# Device behavior matters for Files and scene transitions. Prefer the actual
+# target model across all available runtimes, then a standard iPhone window.
+def priority(pair):
+    runtime, device = pair
+    name = device["name"]
+    return (name == "iPhone 14 Pro Max", name != "iPhone Duo", ver(runtime.get("version","")),
+            "Pro Max" in name, ver(name))
+r, device = max(choices, key=priority)
+print(r["identifier"]); print(device["identifier"]); print(r.get("version","?")); print(device["name"])
 PY
 then
     echo "SKIP: no compatible installed iOS Simulator runtime/device"; exit 77
@@ -47,22 +53,22 @@ fi
 RUNTIME=$(sed -n '1p' "$OUT/selection")
 TYPE=$(sed -n '2p' "$OUT/selection")
 echo "Simulator target: $(sed -n '4p' "$OUT/selection"), iOS $(sed -n '3p' "$OUT/selection")"
-SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
-ARCH=$(uname -m)
-APP="$OUT/AresVKFixture.app"
-mkdir -p "$APP/Frameworks"
-cp Tests/Simulator/Info.plist "$APP/Info.plist"
-# Use the same library build as the device, with simulator platform target.
-sh build-library.sh iphonesimulator "$ARCH-apple-ios17.6-simulator" "$APP/Frameworks/AresVK.dylib"
-xcrun --sdk iphonesimulator clang -target "$ARCH-apple-ios17.6-simulator" -isysroot "$SDK" \
-    -fobjc-arc -Wall -Wextra -Wno-unused-parameter -ISources \
-    -framework Foundation -framework UIKit -framework CoreGraphics -framework ImageIO -framework Photos -framework QuartzCore \
-    "$APP/Frameworks/AresVK.dylib" -Wl,-rpath,@executable_path/Frameworks \
-    Tests/test_runtime_policy.m Tests/test_photo_policy.m Tests/test_audio_export.m Tests/test_video_policy.m Tests/test_media_lease.m \
-    Tests/Simulator/Accountless.m Tests/Simulator/TestHost.m Tests/Simulator/PhotosFixture.m Tests/Simulator/FilesFixture.m Tests/Simulator/main.m -o "$APP/AresVKFixture"
-xcrun otool -L "$APP/AresVKFixture"
-codesign --force --sign - "$APP/Frameworks/AresVK.dylib"
-codesign --force --sign - "$APP"
+cp "$OUT/selection" "$REPORTS/simulator-${MODE#--}.txt"
+if [ "$#" -eq 2 ]; then
+    APP=$2
+    python3 - "$APP/Info.plist" <<'PY'
+import pathlib, plistlib, sys
+
+info = plistlib.loads(pathlib.Path(sys.argv[1]).read_bytes())
+if (info.get('CFBundleIdentifier'), info.get('CFBundleExecutable'), info.get('CFBundleSupportedPlatforms')) != (
+        'org.aresvk.fixture', 'AresVKFixture', ['iPhoneSimulator']):
+    raise SystemExit('Expected the AresVK Simulator Test Host bundle')
+PY
+    codesign --verify --deep --strict "$APP"
+else
+    APP="$OUT/AresVKFixture.app"
+    sh build-test-host.sh iphonesimulator "$APP"
+fi
 DEVICE=$(xcrun simctl create "AresVK disposable test" "$TYPE" "$RUNTIME")
 xcrun simctl boot "$DEVICE"
 xcrun simctl bootstatus "$DEVICE" -b
@@ -75,35 +81,51 @@ if [ "$MODE" = "--ui-only" ]; then
 fi
 run_fixture(){
     PHASE="$DATA/Documents/ares-test-phase.txt"
-    CONSOLE="$OUT/console-$1.log"
+    CONSOLE="$REPORTS/console-$1.log"
+    STDOUT="$REPORTS/stdout-$1.log"
+    LAUNCH_LOG="$REPORTS/launch-$1.log"
     rm -f "$RESULT" "$PHASE"
-    # Attach console so assertion failures are visible in CI.
-    xcrun simctl launch --console "$DEVICE" org.aresvk.fixture "--ares-fixture-phase=$1" >"$CONSOLE" 2>&1 &
+    : > "$CONSOLE"
+    : > "$STDOUT"
+    # Keep launch acknowledgement separate from the app's output and lifetime.
+    xcrun simctl launch --stdout="$STDOUT" --stderr="$CONSOLE" "$DEVICE" org.aresvk.fixture \
+        "--ares-fixture-phase=$1" >"$LAUNCH_LOG" 2>&1 &
     LAUNCH=$!
     i=0
-    while [ ! -f "$RESULT" ] && [ "$i" -lt 120 ]; do
-        if ! kill -0 "$LAUNCH" 2>/dev/null; then break; fi
+    launch_status=pending
+    while [ "$i" -lt 120 ]; do
+        if [ -n "$LAUNCH" ] && ! kill -0 "$LAUNCH" 2>/dev/null; then
+            launch_status=0
+            wait "$LAUNCH" || launch_status=$?
+            LAUNCH=""
+            if [ "$launch_status" != 0 ]; then break; fi
+        fi
+        if [ "$launch_status" = 0 ] && [ -f "$RESULT" ]; then break; fi
         sleep 1
         i=$((i+1))
     done
-    if [ ! -f "$RESULT" ]; then
-        echo "FAIL: isolated test did not produce its result ($1)"
-        if [ -f "$PHASE" ]; then
-            printf 'Last fixture phase: '; cat "$PHASE"; echo
-            cp "$PHASE" "$REPORTS/phase-$1.txt"
+    if [ -f "$PHASE" ]; then cp "$PHASE" "$REPORTS/phase-$1.txt"; fi
+    if [ "$launch_status" != 0 ] || [ ! -f "$RESULT" ]; then
+        echo "FAIL: isolated test did not produce its result ($1, simctl launch: $launch_status)"
+        if [ -n "$LAUNCH" ]; then
+            kill "$LAUNCH" 2>/dev/null || true
+            wait "$LAUNCH" || true
+            LAUNCH=""
         fi
-        cp "$CONSOLE" "$REPORTS/console-$1.log" || true
+        cat "$LAUNCH_LOG" || true
+        if [ -f "$PHASE" ]; then printf 'Last fixture phase: '; cat "$PHASE"; echo; fi
         cat "$CONSOLE" || true
-        xcrun simctl spawn "$DEVICE" log show --last 3m --predicate 'process == "AresVKFixture"' --style compact >"$REPORTS/unified-$1.log" 2>&1 || true
+        xcrun simctl io "$DEVICE" screenshot "$REPORTS/simulator-$1.png" || true
+        xcrun simctl spawn "$DEVICE" log show --last 3m \
+            --predicate 'process == "AresVKFixture" OR eventMessage CONTAINS "org.aresvk.fixture"' \
+            --style compact >"$REPORTS/unified-$1.log" 2>&1 || true
         tail -n 160 "$REPORTS/unified-$1.log" || true
         exit 1
     fi
     cp "$RESULT" "$OUT/result-$1.json"
+    cp "$RESULT" "$REPORTS/result-$1.json"
     xcrun simctl terminate "$DEVICE" org.aresvk.fixture
-    wait "$LAUNCH" || true
-    LAUNCH=""
-    cp "$OUT/result-$1.json" "$CONSOLE" "$REPORTS/"
-    if [ -f "$PHASE" ]; then cp "$PHASE" "$REPORTS/phase-$1.txt"; fi
+    cat "$LAUNCH_LOG"
     cat "$CONSOLE"
 }
 xcrun simctl privacy "$DEVICE" grant photos-add org.aresvk.fixture
@@ -114,7 +136,9 @@ python3 - "$OUT/result-first.json" "$OUT/result-relaunch.json" <<'PY'
 import json,sys,uuid
 reports=[json.load(open(p)) for p in sys.argv[1:]]
 for r in reports:
-    assert r["result"]=="PASS" and len(r["tests"])==11
+    assert r["result"]=="PASS" and len(r["tests"])==13
+    assert "native settings entry and unavailable panel rows" in r["tests"]
+    assert "bounded selected images and verified native progress values" in r["tests"]
     uuid.UUID(r["launch_id"])
     host=r["test_host"]
     assert host["scope"]=="synthetic UIKit screens; shared production policies; NOT native Hvosty adapters"
@@ -134,8 +158,10 @@ for r,phase,state in zip(reports,("first","relaunch"),("saved","restored_and_res
     assert photos["requested"]==photos["saved"]==(3 if phase=="first" else 0)
     assert photos["photos"]==(2 if phase=="first" else 0) and photos["videos"]==(1 if phase=="first" else 0)
     assert photos["shared_writer"] is True and photos["rejected_invalid"]==4
+    assert photos["video_progress_reported"] is (phase=="first") and photos["video_cancel_before_commit"] is (phase=="first")
     files=r["files_fixture"]
-    assert files=={"presented":True,"programmatically_dismissed":True,"user_save_tested":False,
+    assert files=={"presented":True,"programmatically_dismissed":True,"user_save_tested":False,"unattached_rejected":True,
+                   "deferred_presentation":True,
                    "source_preserved":True,"cleanup":True,"discarded_rejected":True}
     a=r["accountless"]
     assert a["phase"]==phase and a["layout_state"]==state

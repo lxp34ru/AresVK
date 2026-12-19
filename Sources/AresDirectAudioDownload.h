@@ -7,4 +7,5 @@ NS_ASSUME_NONNULL_BEGIN
 BOOL AresStartAuthorizedAudioDownload(UIViewController *presenter,NSURL *url,NSString * _Nullable trackName,
     AresAudioKind kind,BOOL (^stillEligible)(void));
 void AresCancelDirectAudioDownloads(void);
+void AresCancelDirectAudioKind(AresAudioKind kind);
 NS_ASSUME_NONNULL_END
