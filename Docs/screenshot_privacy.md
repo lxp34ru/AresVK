@@ -37,6 +37,8 @@ The code does not change UIKit screenshot observers, capture/recording flags, pr
 
 ## Validation and remaining acceptance
 
+The current production library at `e346ca6` passed [Apple run 50459084283](https://github.com/lxp34ru/AresVK/actions/runs/50459084283), including the full ARM64 build, architecture check and targeted analyzer. [ARM64 artifact with revision and hashes](https://github.com/lxp34ru/AresVK/actions/runs/50459084283/artifacts/17298126461) is compilation evidence, not a signed application or native notification result.
+
 `Tests/test_screenshot_policy.m` executes the shared Foundation policy against test-owned objects: 100 valid integer combinations, negative event/scalar boundaries, changed identities, nested masking, exceptions, deferred single completion, synchronous reentry, cross-thread exclusion and 1000 concurrent scoped cancellations. It does not execute Hvosty or prove its callback timing. The independent Simulator fixture also rejects activation in a different host and shows the actual unavailable reason.
 
 Before device acceptance, use two consenting test accounts with a signed authorized Hvosty build:
