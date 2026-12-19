@@ -29,7 +29,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: xcode-27
+    # Use the standard hosted ARM64 pool. Record the actual SDK/runtime below;
+    # this job does not stand in for acceptance on a particular iOS version.
+    runs-on: macos-latest
     timeout-minutes: 40
     steps:
       - name: Checkout own source
@@ -38,10 +40,13 @@ jobs:
           persist-credentials: false
       - name: Official Apple toolchain
         run: |
+          test "$(uname -m)" = arm64
+          sw_vers
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-path
           xcrun --sdk iphoneos --show-sdk-version
           xcrun --sdk iphoneos clang --version
+          xcrun simctl list runtimes
       - name: Core tests
         run: |
           set -o pipefail
