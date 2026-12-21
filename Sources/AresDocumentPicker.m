@@ -21,6 +21,18 @@ static char pickerBindingKey;
     if(picker.presentationController.delegate==self)picker.presentationController.delegate=nil;
     if(picker && objc_getAssociatedObject(picker,&pickerBindingKey)==self)
         objc_setAssociatedObject(picker,&pickerBindingKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if(result==AresDocumentPicked || result==AresDocumentCancelled){
+        // A provider can report its final result before closing the remote UI.
+        // Give UIKit its current callback turn, then close only this completed
+        // picker if it is still presented. Do not rely on provider dismissal.
+        __weak UIDocumentPickerViewController *completedPicker=picker;
+        dispatch_async(dispatch_get_main_queue(),^{
+            UIDocumentPickerViewController *completed=completedPicker;
+            UIViewController *presenter=completed.presentingViewController;
+            if(completed && presenter.presentedViewController==completed && !completed.isBeingDismissed)
+                [completed dismissViewControllerAnimated:YES completion:nil];
+        });
+    }
     completion(result,urls);
 }
 - (void)documentPicker:(UIDocumentPickerViewController *)picker didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {

@@ -28,6 +28,14 @@ NSData *AresFixtureWave(void);
 
 UIViewController *AresMakeRegressionRoot(void){return [AresDeferredPickerPresenter new];}
 
+static void WaitForCompletedPickerToClose(UIDocumentPickerViewController *picker,unsigned attempts,void (^closed)(BOOL)){
+    if(!picker.presentingViewController){closed(YES);return;}
+    if(!attempts){closed(NO);return;}
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+        WaitForCompletedPickerToClose(picker,attempts-1,closed);
+    });
+}
+
 NSDictionary *RunFixtureFiles(UIViewController *presenter){
     assert(!NSThread.isMainThread && !AresVerifiedHost());
     NSFileManager *fm=NSFileManager.defaultManager;
@@ -63,10 +71,14 @@ NSDictionary *RunFixtureFiles(UIViewController *presenter){
             [delegate documentPickerWasCancelled:picker];
             assert(callbacks==1);
             AresFixturePhase(@"files.dismiss");
-            [picker dismissViewControllerAnimated:NO completion:^{
-                dismissed=picker.presentingViewController==nil;
+            // The helper must close a completed picker even when the provider
+            // delivers its final callback without dismissing its remote UI.
+            // The fixture deliberately does not dismiss the controller itself.
+            WaitForCompletedPickerToClose(picker,100,^(BOOL closed){
+                dismissed=closed;
+                assert(!picker.delegate && !presenter.presentedViewController);
                 dispatch_semaphore_signal(done);
-            }];
+            });
         };
         AresPresentDocumentPicker(presenter,picker,^(AresDocumentPickerResult result,NSArray<NSURL *> *urls){
             assert(result==AresDocumentCancelled && !urls.count);
@@ -82,6 +94,6 @@ NSDictionary *RunFixtureFiles(UIViewController *presenter){
     dispatch_sync(dispatch_get_main_queue(),^{assert(!AresMakeAudioExportPicker(staged));});
     assert([fm removeItemAtURL:root error:nil]);
     // This regression sends the cancellation delegate directly. XCUITest drives the real picker controls.
-    return @{@"presented":@YES,@"programmatically_dismissed":@YES,@"user_save_tested":@NO,@"unattached_rejected":@YES,
+    return @{@"presented":@YES,@"programmatically_dismissed":@YES,@"completed_picker_closed_by_helper":@YES,@"user_save_tested":@NO,@"unattached_rejected":@YES,
              @"source_preserved":@YES,@"cleanup":@YES,@"discarded_rejected":@YES,@"deferred_presentation":@YES};
 }
