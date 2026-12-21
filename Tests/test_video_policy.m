@@ -20,7 +20,14 @@ static BOOL Probe(NSURL *url){
     fprintf(stderr,"Video probe: %s\n",url.lastPathComponent.UTF8String);fflush(stderr);
     dispatch_semaphore_t done=dispatch_semaphore_create(0);
     __block BOOL result=NO;
-    AresProbeVideoFile(url,^(BOOL playable){
+    AresProbeVideoFileWithDiagnostics(url,^(BOOL playable,NSDictionary *diagnostics){
+        assert([diagnostics[@"accepted"] boolValue]==playable && diagnostics[@"reason"] && diagnostics[@"elapsed_ms"]);
+        NSSet *allowed=[NSSet setWithArray:@[@"accepted",@"elapsed_ms",@"deadline_exceeded",@"reason",@"key",@"status",@"error_domain",@"error_code",@"playable",@"protected",@"duration_finite",@"duration_positive",@"video_tracks",@"file_structure"]];
+        assert([[NSSet setWithArray:diagnostics.allKeys] isSubsetOfSet:allowed]);
+        if(!playable){
+            NSData *data=[NSJSONSerialization dataWithJSONObject:diagnostics options:NSJSONWritingSortedKeys error:nil];
+            fprintf(stderr,"Video probe rejected fixture: %.*s\n",(int)data.length,(const char *)data.bytes);fflush(stderr);
+        }
         assert(!NSThread.isMainThread);result=playable;dispatch_semaphore_signal(done);
     });
     assert(WaitForVideoSemaphore(done,15)==0);

@@ -122,10 +122,30 @@ void AresRunVideoProbeDeadline(NSTimeInterval seconds,AresVideoProbeWork work,vo
              ^(dispatch_block_t cleanup){[gate registerCleanup:cleanup];});
     });
 }
-void AresProbeVideoFile(NSURL *url,void (^completion)(BOOL)){
+@interface AresVideoProbeObservation:NSObject
+@property(nonatomic,copy) NSDictionary<NSString *,id> *values;
+- (void)record:(NSDictionary<NSString *,id> *)values;
+- (NSDictionary<NSString *,id> *)snapshot:(BOOL)result started:(NSTimeInterval)started;
+@end
+@implementation AresVideoProbeObservation
+- (void)record:(NSDictionary<NSString *,id> *)values{@synchronized(self){self.values=values;}}
+- (NSDictionary<NSString *,id> *)snapshot:(BOOL)result started:(NSTimeInterval)started{
+    NSMutableDictionary *report;
+    @synchronized(self){report=[self.values mutableCopy]?:[NSMutableDictionary dictionaryWithObject:@"deadline" forKey:@"reason"];}
+    NSTimeInterval elapsed=NSProcessInfo.processInfo.systemUptime-started;
+    report[@"accepted"]=@(result);report[@"elapsed_ms"]=@(elapsed*1000);report[@"deadline_exceeded"]=@(elapsed>=10);
+    return [report copy];
+}
+@end
+void AresProbeVideoFileWithDiagnostics(NSURL *url,void (^completion)(BOOL,NSDictionary<NSString *,id> *)){
     if(!completion)return;
+    AresVideoProbeObservation *observation=[AresVideoProbeObservation new];
+    NSTimeInterval started=NSProcessInfo.processInfo.systemUptime;
     AresRunVideoProbeDeadline(10,^(BOOL (^pending)(void),void (^deliver)(BOOL),void (^registerCleanup)(dispatch_block_t)){
-        if(!AresVideoFileStructureAllowed(url) || !pending()){deliver(NO);return;}
+        if(!AresVideoFileStructureAllowed(url)){
+            [observation record:@{@"reason":@"file_structure"}];deliver(NO);return;
+        }
+        if(!pending()){deliver(NO);return;}
         AVURLAsset *asset=[AVURLAsset URLAssetWithURL:url options:@{
             AVURLAssetPreferPreciseDurationAndTimingKey:@NO
         }];
@@ -137,15 +157,28 @@ void AresProbeVideoFile(NSURL *url,void (^completion)(BOOL)){
         [asset loadValuesAsynchronouslyForKeys:keys completionHandler:^{
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
                 if(!pending())return;
-                for(NSString *key in keys)
-                    if([asset statusOfValueForKey:key error:nil]!=AVKeyValueStatusLoaded){deliver(NO);return;}
+                for(NSString *key in keys){
+                    NSError *error=nil;AVKeyValueStatus status=[asset statusOfValueForKey:key error:&error];
+                    if(status!=AVKeyValueStatusLoaded){
+                        NSString *domain=error.domain?:@"";
+                        if(![@[@"",@"AVFoundationErrorDomain",@"NSOSStatusErrorDomain",@"NSCocoaErrorDomain",@"NSURLErrorDomain"] containsObject:domain])domain=@"other";
+                        [observation record:@{@"reason":@"key_status",@"key":key,@"status":@(status),@"error_domain":domain,@"error_code":@(error.code)}];
+                        deliver(NO);return;
+                    }
+                }
                 double duration=CMTimeGetSeconds(asset.duration);
-                BOOL valid=asset.playable && !asset.hasProtectedContent &&
-                    isfinite(duration) && duration>0 && [asset tracksWithMediaType:AVMediaTypeVideo].count>0 &&
-                    AresVideoFileStructureAllowed(url);
+                BOOL playable=asset.playable,protectedContent=asset.hasProtectedContent;
+                NSUInteger tracks=[asset tracksWithMediaType:AVMediaTypeVideo].count;
+                BOOL structure=AresVideoFileStructureAllowed(url);
+                BOOL valid=playable && !protectedContent && isfinite(duration) && duration>0 && tracks>0 && structure;
+                [observation record:@{@"reason":@"metadata",@"playable":@(playable),@"protected":@(protectedContent),
+                    @"duration_finite":@(isfinite(duration)),@"duration_positive":@(duration>0),@"video_tracks":@(tracks),@"file_structure":@(structure)}];
                 deliver(valid);
             });
         }];
 #pragma clang diagnostic pop
-    },completion);
+    },^(BOOL result){completion(result,[observation snapshot:result started:started]);});
+}
+void AresProbeVideoFile(NSURL *url,void (^completion)(BOOL)){
+    if(completion)AresProbeVideoFileWithDiagnostics(url,^(BOOL value,NSDictionary *__unused diagnostics){completion(value);});
 }

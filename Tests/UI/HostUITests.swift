@@ -274,8 +274,15 @@ final class HostUITests: XCTestCase {
         XCTAssertEqual(selected, .completed, "The dedicated local fixture directory was not selected")
     }
 
-    private func waitForFilesToClose(_ picker: XCUIElement, in app: XCUIApplication) {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: picker)
+    private func waitForFilesToClose(in app: XCUIApplication) {
+        // The remote picker element can retain its previous snapshot after the
+        // system sheet is gone. Query the application anew on every poll and
+        // require the real host action to be reachable as well.
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let current = app.otherElements["Browse View (Picker)"].firstMatch
+            let verify = app.buttons["row.verify_export"]
+            return !current.exists && verify.exists && verify.isEnabled && verify.isHittable
+        }, object: app)
         let closed = XCTWaiter.wait(for: [expectation], timeout: 20)
         if closed != .completed { evidence(app, "files-dismiss") }
         XCTAssertEqual(closed, .completed, "Files remained open")
@@ -302,7 +309,7 @@ final class HostUITests: XCTestCase {
         guard actionable == .completed else { return }
         evidence(app, "files-save-actionable")
         save.tap()
-        waitForFilesToClose(picker, in: app)
+        waitForFilesToClose(in: app)
         status("Export verified", app)
         tap("row.verify_export", app)
         status("Saved WAV bytes verified", app)
@@ -334,7 +341,7 @@ final class HostUITests: XCTestCase {
         for _ in 0..<2 {
             let picker = openFiles(app)
             cancelFiles(picker, in: app)
-            waitForFilesToClose(picker, in: app)
+            waitForFilesToClose(in: app)
             status("Export cancelled", app)
         }
         tap("row.verify_export", app)

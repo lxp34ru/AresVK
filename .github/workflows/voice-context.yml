@@ -76,6 +76,7 @@ jobs:
             -fobjc-arc -ISources -Xanalyzer -analyzer-output=text \
             Sources/AresHostVoiceExport.m Sources/AresRuntime.m Sources/AresScreenshotPrivacy.m Sources/AresScreenshotPolicy.m \
             Sources/AresHostChatTranslation.m Sources/AresHostExtras.m Sources/AresDocumentPicker.m \
+            Sources/AresVideoFilePolicy.m \
             2>&1 | tee build/validation/voice-analyzer.log
       - name: Retain the checked production ARM64 library
         if: ${{ success() }}
