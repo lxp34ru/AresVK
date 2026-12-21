@@ -62,6 +62,7 @@ jobs:
         run: |
           set -o pipefail
           python3 Tests/test_ipa_preflight.py 2>&1 | tee build/validation/ipa-preflight-tests.log
+          python3 Tests/test_package_authorized_host.py 2>&1 | tee build/validation/package-assembly-tests.log
       - name: Test Host Xcode project structural preflight
         run: |
           python3 Tests/test_ui_project.py
