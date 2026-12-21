@@ -121,7 +121,7 @@ static void Attach(UIViewController *vc){
 }
 AresState AresRequestMusicDownload(BOOL on){
     if(!NSThread.isMainThread)return AresRequest(ARES_INIT_FAILED,false);
-    if(!on){enabled=NO;buttonEnabled=NO;RemoveAll();AresCancelDirectAudioDownloads();return AresRequest(AresMusicDownloadStatus(),false);}
+    if(!on){enabled=NO;buttonEnabled=NO;RemoveAll();AresCancelDirectAudioKind(AresAudioKindMusic);return AresRequest(AresMusicDownloadStatus(),false);}
     AresStatus s=AresMusicDownloadStatus();if(s!=ARES_READY)return AresRequest(s,true);
     if(!layoutReplacement){
         Method m=NULL;s=AresOwnMethod(Controller,@"viewDidLoad",@"v16@0:8",UIViewController.class,&m);

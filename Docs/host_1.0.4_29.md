@@ -1,16 +1,54 @@
 # Hvosty 1.0.4 (29) — host mapping
+
+## Native own voice context
+
+The main image owns `_TtC8EDFalcon31HistoryCollectionViewController` and its exact collection callbacks `collectionView:contextMenuConfigurationForItemAtIndexPath:point:` (`@48@0:8@16@24{CGPoint=dd}32`), `collectionView:willDisplayContextMenuWithConfiguration:animator:` and `collectionView:willEndContextMenuInteractionWithConfiguration:animator:` (both `v40@0:8@16@24@32`). The original configuration and actions are retained. The UIKit interaction updates its visible menu after the native animator completes. Starting a chosen export waits for native dismissal.
+
+`_TtC8EDFalcon23VoiceMessageContentView` owns `layoutSubviews` (`v16@0:8`) and stores optional `model` and `services`. Verified Swift field metadata names the model `EDFalcon.V92RxLgs9lmfLzg6BBe8We9MbynSst5q.Model` and services `EDFalcon.XI9XTzVFiAvedgdtMvHa2tmP8lDPFsrk`. The model has `duration`, `isOutgoing` and a private Source enum. The remote case carries `audioMessage`, `rootUMID`, `messageUMID` and `attachmentIndex`; the local case is excluded. Source is matched by its active case label, not a guessed integer representation. Services supplies `host`.
+
+The supplied `GWFalconCobalt.framework/GWFalconCobalt` is ARM64, 14,382,320 bytes, UUID `393216bd-3c23-33ec-822d-4d7cc4f662ca`, SHA256 `00240f3a75ec7ad9a8f2e1b81a2421718173fa89c4165dcb5ae9455bed8c013d`. Its `GWFalconCobalt.Domain.AudioMessage` contains `id`, `owner_id`, `duration`, `link_ogg` and other fields. Only those four are selected for the scalar snapshot. Shallow Mirror iteration can transiently box other stored fields; these values are not inspected, serialized, logged or retained beyond the read. The identity type `GWFalconCobalt.U5nykitbUYy6ULNIobOVw8iVaT7tiPvm` contains `peer` and `cmid`. Model callbacks are not invoked. The partial adapter accepts only ordinary own outgoing models with no root identity and matching positive owner/host and duration. Runtime type names, native hierarchy, current-menu timing and real export require physical acceptance. Static field metadata does not establish runtime success.
+
 Local inspection of the supplied main executable; SHA256 ac7be5ccca37347695620d69c035333455bb28b3566a76968162ceaed7027e36. Extracted copy hash verified against original IPA entry. Parsed 27,411 Objective-C class records from main executable (no parse failures in that class-list scan). Only factual class/selector/ABI metadata retained here, no binary or credentials.
+
+## Direct native video sources
+
+Read-only inspection on 2026-12-16 reverified the main SHA256 above and KUCedar SHA256 `3a1b498c27ea0c1d2feca3554c0d63fa891b5ea73cfd6796a4b566dddf2568b5`, UUID `f98257a7-47f3-35d5-84bf-1b90c447cb59`. The framework scan read 809 class records with zero failures.
+
+| Owner | Own selectors and ABI | Use |
+| --- | --- | --- |
+| VideoPlayerActionsView | layoutSubviews `v16@0:8`, loadButton `@16@0:8`, loadVisibility `B16@0:8` | Exact owner and currently visible native control |
+| VKVideoLoadStatusButtonNew | containedVideoObject `@16@0:8` | Current model identity |
+| VKVideoPlayerItem | video `@16@0:8` | Optional exact loaded-model wrapper |
+| _TtC7KUCedar7VKVideo | download, files, restriction `@16@0:8` | Existing device-export permission, provided sources and restrictions |
+| _TtC7KUCedar7VKVideo | canPlay, content_restricted, isRestrictedDonutVideo, isLive, processing, converting, isAds, isClipsAds, isStory, isClip, isInteractive, isInteractiveVideoChapter, hasMP4File `B16@0:8` | Loaded media classification and eligibility |
+| VKVideoDownload | canDownloadToDevice `B16@0:8` | Explicit right to save to device |
+
+The adapter accepts only a bounded native NSDictionary with an existing valid HTTPS MP4 under one of the known `mp4_1080` through `mp4_144` keys. Other runtime shapes produce no export action. The MP4 address is never constructed. The native layout, model changes, available gesture and actual file transfer still require a Hvosty device run.
+
+## Feed title, published polls, player progress and image preview
+
+| Class | Selector and encoding | Partial scope |
+|---|---|---|
+| VKMMainController | viewDidLayoutSubviews `v16@0:8` | Shared layout callback for message badges and the visible brand title in the exact MainFeedHeaderView. The title must match the stock label and fit its existing bounds. |
+| OVPollAttachmentView | updateWithPoll: `v24@0:8@16` | Current loaded and closed nonanonymous VKPoll in KUCedar. Each returned percentage must match a visible label paired with the current answer inside OVAttachmentPollAnswersView. |
+| VKVideoLoadStatusButtonNew | receiveVideoLoadStatusInfo: `v24@0:8@16`, progressView and containedVideoObject `@16@0:8` | Published percentage on the current video and confirmed player control. VideoPlayerActionsView owns the button through loadButton `@16@0:8` and loadVisibility `B16@0:8`. The exact ring's progress and VKVideoLoadStatusInfo.completePercent both use `d16@0:8`. |
+| VKAPLegoGraffitiPreviewController | initWithImage:onSend: `@32@0:8@16@?24`, viewDidLoad `v16@0:8` | User-selected image opens a replacement native preview with the existing image-send block. The native preview retains the Send decision. |
+
+These are source adapters with runtime guards. Confirm layout, visual behavior, cancellation, and receiver reuse on the physical device. [VK poll fields](https://github.com/VKCOM/vk-api-schema/blob/master/polls/objects.json) · [Apple system photo picker](https://developer.apple.com/documentation/photokit/selecting-photos-and-videos-in-ios)
 
 | Class | Selector | ABI | Scope |
 |---|---|---|---|
-| _TtC14GEFrostMistral32UserSettingsScreenViewController | viewDidAppear: | v20@0:8B16 | Experimental settings navigation button; original called first |
+| _TtC14GEFrostMistral32UserSettingsScreenViewController | viewDidAppear: | v20@0:8B16 | Settings entry on the exact controller after the original appearance callback |
+| _TtC14GEFrostMistral29Component5TableViewController | tableView:cellForRowAtIndexPath: | @32@0:8@16@24 | Verified immediate superclass and table data-source method, checked at installation |
 | ChatController | callInviteViewController:didSelectStartCallForPeerId:userIds:video: | v44@0:8@16q24@32B40 | Partial call confirmation; audio/video distinguished by boolean |
 | ChatController | actionHistoryDownloadPhotoWithCMID: | v24@0:8@16 | Native media action candidate, no hook |
 | ChatController | actionHistoryDownloadVideoWithCMID: | v24@0:8@16 | Native media action candidate, no hook |
-| ChatController | actionHistoryTranslateMessageWithCmid:peer:text: | v40@0:8q16q24@32 | Native translation candidate, no hook |
+| ChatController | actionHistoryTranslateMessageWithCmid:peer:text: | v40@0:8q16q24@32 | Partial native user-chosen text translation hook; see chat_translation.md |
 | ChatController | navigationItemDidUpdate | v16@0:8 | UI candidate, no hook |
 
-Exact static method metadata does not establish semantic compatibility or runtime presence. Settings screen may use custom navigation, so the button can be absent; fallback gesture remains. Call callback covers only invitation flow and may not be used by every call route. Feature is off by default, activation is explicit and session-only. No claim of device verification. No authentication, access control, network or DRM modifications.
+The settings entry appears in the footer or header of the screen's single visible, controller-owned UIKit table when a slot is free. The UIKit navigation bar provides a route when the table cannot take the control. With both surfaces unavailable, the two-finger gesture remains available. The runtime adapter checks the exact superclass and data-source ABI. Visibility and navigation still require a physical Hvosty run.
+
+The call callback covers the invitation flow and is off by default. Activation is explicit and session-only.
 
 Main executable LC_UUID: 1fb9605646003aad97c14d93bdb85ebe. The source IPA and inspected executable SHA256 matched. Core 0.4 requires this UUID in addition to bundle ID and version.
 
@@ -70,7 +108,7 @@ Rechecked the existing extracted 27,411-class metadata:
 NoTyping is explicit opt-in and limited to positive-length reports of the user's own typing, preserving zero/negative reports, message sending and cancelActivity. Camera suppression requires exact manager identity from the main controller, a pan recognizer and an attached view in the main controller. The peer-banner adapter only hides the exact non-important push promotion view within the exact peer-list cell; it does not remove models or warnings. These are session-only prototypes, not device-verified. Screenshot listener metadata alone does not distinguish chat notifications from other screenshot functionality; no blanket screenshot listener suppression was installed.
 
 ## Chat screenshot subscriptions (experimental, partial)
-The decrypted Hvosty 1.0.4 main image defines ViewScreenshotProtector (NSObject): subscribeForScreenshotNotificationsWithView: (v24@0:8@16), protectWithoutNotificationsWithView: (v24@0:8@16), and ChatController viewScreenshotProtector (@16@0:8). The opt-in NoSsDetection prototype checks the exact active chat, its actual protector identity and an attached descendant view, then delegates to the host's native withoutNotifications path. All other screenshot handling is untouched. Already registered observers and other screenshot paths are not affected. Metadata does NOT establish that the server receives no events or that the other person sees no notification. Device testing is required; this must not be presented as complete privacy protection.
+The old ViewScreenshotProtector prototype has been replaced: its two registration methods do not establish outgoing notification suppression. The new opt-in NoSsDetection adapter scopes the native VKClient perform/process pair to the exact outgoing screenshot service action and delivers a native cancellation result on the request's processing queue. It preserves UIKit observers and capture protections. [Exact framework identities, own-method contracts, tests and remaining physical acceptance](screenshot_privacy.md). No actual partner-side notification result is established.
 
 ## Stories banner safety correction
 The prototype originally hid the root view of StoryFeedPreviewViewController when isTopLevelStoriesFeedController returned true. That could hide an entire stories page. The guard now requires an embedded parent, attached superview and compact size (height no more than 40% of window height, view width 20–110% of window width). Full-screen stories screens stay visible; unknown layouts fail closed. Pure C regression tests cover geometry and invalid values.

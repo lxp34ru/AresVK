@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <math.h>
+#include <limits.h>
 
 @interface AresFixtureBase:NSObject
 - (BOOL)flag;
@@ -60,8 +61,29 @@ void TestRuntimePolicy(void){
     assert(!AresTranslatablePostText(@"Перевод",NO));
     assert(!AresTranslatablePostText([@"" stringByPaddingToLength:12001 withString:@"x" startingAtIndex:0],YES));
     assert(!AresTranslatablePostText(@42,YES));
+    assert([AresChatTranslationText(@"Привет\nHello",1,2000000001,YES) isEqualToString:@"Привет\nHello"]);
+    assert(AresChatTranslationText(@"Hello",LLONG_MAX,-123,YES));
+    assert(!AresChatTranslationText(@"Hello",0,123,YES));
+    assert(!AresChatTranslationText(@"Hello",-1,123,YES));
+    assert(!AresChatTranslationText(@"Hello",1,0,YES));
+    assert(!AresChatTranslationText(@"Hello",1,123,NO));
+    assert(!AresChatTranslationText(nil,1,123,YES));
+    assert(!AresChatTranslationText(@42,1,123,YES));
+    assert(!AresChatTranslationText(@" \n",1,123,YES));
+    assert(!AresChatTranslationText([NSString stringWithFormat:@"a%Cb",(unichar)0],1,123,YES));
+    NSString *limit=[@"" stringByPaddingToLength:12000 withString:@"x" startingAtIndex:0];
+    assert(AresChatTranslationText(limit,1,123,YES));
+    assert(!AresChatTranslationText([limit stringByAppendingString:@"x"],1,123,YES));
+    NSMutableString *mutable=[@"Исходный текст" mutableCopy];
+    NSString *snapshot=AresChatTranslationText(mutable,1,123,YES);
+    [mutable setString:@"Другой текст"];
+    assert([snapshot isEqualToString:@"Исходный текст"]);
+    puts("PASS: native chat translation identities, visible bounded source and immutable snapshot");
     puts("PASS: visible bounded translation source");
     puts("PASS: visible repost text and expand-fade/attachment rejection");
     puts("PASS: bounded visible post image dimensions");
     puts("PASS: own method identity, inheritance, ABI checks, visible post snapshot and stale text rejection");
 }
+#ifdef ARES_RUNTIME_POLICY_STANDALONE
+int main(void){@autoreleasepool{TestRuntimePolicy();}return 0;}
+#endif

@@ -1,8 +1,9 @@
 #import "AresAudioExport.h"
 #import "AresAudioExportFile.h"
+#import "AresDocumentPicker.h"
 #import "AresRuntime.h"
 #import <objc/runtime.h>
-static char SessionKey,PickerSessionKey;
+static char SessionKey;
 static NSError *ExportError(NSString *message){return [NSError errorWithDomain:@"AresVK.AudioExport" code:5 userInfo:@{NSLocalizedDescriptionKey:message}];}
 UIDocumentPickerViewController *AresMakeAudioExportPicker(AresAudioExportFile *staged){
     if(!NSThread.isMainThread || ![staged isKindOfClass:AresAudioExportFile.class])return nil;
@@ -13,13 +14,12 @@ UIDocumentPickerViewController *AresMakeAudioExportPicker(AresAudioExportFile *s
        size.unsignedLongLongValue>AresDirectAudioLimit())return nil;
     return [[UIDocumentPickerViewController alloc] initForExportingURLs:@[url] asCopy:YES];
 }
-@interface AresAudioExportSession : NSObject <UIDocumentPickerDelegate,UIAdaptivePresentationControllerDelegate>
+@interface AresAudioExportSession : NSObject
 @property(nonatomic,weak) UIViewController *presenter;
-@property(nonatomic,weak) UIDocumentPickerViewController *picker;
 @property(nonatomic,strong) AresAudioExportFile *staged;
 @property(nonatomic,copy) AresAudioExportCompletion completion;
 @property(nonatomic,copy) BOOL (^eligible)(void);
-@property(nonatomic) BOOL finished;
+@property(nonatomic) BOOL finished,pickerStarted;
 @property(nonatomic,strong) NSProgress *progress;
 - (void)finish:(BOOL)saved error:(NSError *)error;
 @end
@@ -28,27 +28,10 @@ UIDocumentPickerViewController *AresMakeAudioExportPicker(AresAudioExportFile *s
     if(self.finished)return;self.finished=YES;
     [self.staged discard];self.staged=nil;
     AresAudioExportCompletion completion=self.completion;self.completion=nil;self.eligible=nil;
-    UIDocumentPickerViewController *picker=self.picker;
     __attribute__((objc_precise_lifetime)) AresAudioExportSession *retained=self;
-    if(picker && objc_getAssociatedObject(picker,&PickerSessionKey)==retained)objc_setAssociatedObject(picker,&PickerSessionKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     UIViewController *presenter=self.presenter;
-    if(presenter && objc_getAssociatedObject(presenter,&SessionKey)==self)objc_setAssociatedObject(presenter,&SessionKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if(presenter && objc_getAssociatedObject(presenter,&SessionKey)==retained)objc_setAssociatedObject(presenter,&SessionKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if(completion)completion(saved,error);
-}
-- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller{
-    if(controller==self.picker)[self finish:NO error:nil];
-}
-- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls{
-    if(controller==self.picker)[self finish:urls.count>0 error:urls.count?nil:ExportError(@"Не удалось сохранить аудиофайл.")];
-}
-- (void)presentationControllerDidDismiss:(UIPresentationController *)controller{
-    UIViewController *picker=controller.presentedViewController;
-    if(!picker || picker!=self.picker)return;
-    // Dismissal may precede the document delegate. Give that callback a
-    // bounded opportunity to complete before removing its staged source.
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        if(!self.finished && picker==self.picker)[self finish:NO error:nil];
-    });
 }
 @end
 void AresPresentAuthorizedAudioExport(UIViewController *presenter,NSURL *fileURL,NSString *trackName,AresAudioKind kind,BOOL (^stillEligible)(void),AresAudioExportCompletion completion){
@@ -77,9 +60,17 @@ void AresPresentAuthorizedAudioExport(UIViewController *presenter,NSURL *fileURL
             }
             UIDocumentPickerViewController *picker=AresMakeAudioExportPicker(staged);
             if(!picker){[session finish:NO error:ExportError(@"Подготовленный файл недоступен.")];return;}
-            picker.delegate=session;session.picker=picker;picker.presentationController.delegate=session;
-            objc_setAssociatedObject(picker,&PickerSessionKey,session,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            [p presentViewController:picker animated:YES completion:^{picker.presentationController.delegate=session;}];
+            session.pickerStarted=YES;
+            AresPresentDocumentPicker(p,picker,^(AresDocumentPickerResult result,NSArray<NSURL *> *urls){
+                if(result==AresDocumentPicked){
+                    BOOL saved=urls.count==1 && urls.firstObject.isFileURL;
+                    [session finish:saved error:saved?nil:ExportError(@"Не удалось сохранить аудиофайл.")];
+                }else if(result==AresDocumentUnavailable){
+                    [session finish:NO error:ExportError(@"Не удалось открыть выбор папки.")];
+                }else{
+                    [session finish:NO error:nil];
+                }
+            });
         });
     });
 }
@@ -87,5 +78,5 @@ void AresPresentAuthorizedAudioExport(UIViewController *presenter,NSURL *fileURL
 void AresCancelPendingAudioExport(UIViewController *presenter){
     if(!NSThread.isMainThread || !presenter)return;
     AresAudioExportSession *session=objc_getAssociatedObject(presenter,&SessionKey);
-    if(session && !session.finished && !session.picker)[session.progress cancel];
+    if(session && !session.finished && !session.pickerStarted)[session.progress cancel];
 }

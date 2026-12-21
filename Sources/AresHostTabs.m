@@ -1,5 +1,6 @@
 #import "AresHost.h"
 #import "AresHostProbe.h"
+#import "AresHostBrand.h"
 #import "AresRuntime.h"
 #import "AresTabPolicy.h"
 #import <objc/runtime.h>
@@ -19,13 +20,24 @@ static int Kind(NSString *key){return [key isEqualToString:@"StartupTab"]?0:[key
 BOOL AresHostTabSetting(NSString *key){return Kind(key)>=0;}
 static BOOL Exact(id obj,NSString *name){return obj && object_getClass(obj)==objc_lookUpClass(name.UTF8String);}
 static AresStatus Own(NSString *cls,NSString *sel,NSString *abi,Class base,Method *out){return AresOwnMethod(cls,sel,abi,base,out);}
+static AresStatus CheckMainLayout(Method *out){
+    if(quarantined[1])return ARES_QUARANTINED;
+    Method m=NULL;
+    AresStatus status=Own(Main,@"viewDidLayoutSubviews",@"v16@0:8",UIViewController.class,&m);
+    if(status!=ARES_READY)return status;
+    if(hooks[1] && method_getImplementation(m)!=hooks[1])return ARES_QUARANTINED;
+    if(out)*out=m;
+    return ARES_READY;
+}
+AresStatus AresMainLayoutStatus(void){return CheckMainLayout(NULL);}
 static AresStatus Check(int kind,Method *out){
     if(kind<0)return ARES_UNIMPLEMENTED;
     if(kind==2)return CustomStatus();
     if(!NSThread.isMainThread)return ARES_INIT_FAILED;
     if(quarantined[kind])return ARES_QUARANTINED;
     if(!AresVerifiedHost())return ARES_HOST_CHANGED;
-    Method m=NULL;AresStatus s=Own(Main,kind==0?@"viewDidAppear:":@"viewDidLayoutSubviews",kind==0?@"v20@0:8B16":@"v16@0:8",UIViewController.class,&m);
+    Method m=NULL;
+    AresStatus s=kind==0?Own(Main,@"viewDidAppear:",@"v20@0:8B16",UIViewController.class,&m):CheckMainLayout(&m);
     if(s!=ARES_READY)return s;
     if(hooks[kind] && method_getImplementation(m)!=hooks[kind])return ARES_QUARANTINED;
     for(NSString *sel in @[@"viewControllers",@"currentItems",@"selectedViewController"]){
@@ -118,9 +130,24 @@ static UIViewController *FindMain(UIViewController *presenter){
     }
     return match;
 }
+static BOOL ForegroundTabWindow(UIViewController *main){
+    UIWindow *window=main.viewIfLoaded.window;
+    return window.isKeyWindow && window.windowScene.activationState==UISceneActivationStateForegroundActive &&
+        UIApplication.sharedApplication.applicationState==UIApplicationStateActive;
+}
+static BOOL UnobstructedTabRoot(UIViewController *main,UIViewController *selected){
+    UIViewController *root=RootOf(selected);
+    if(!root || root.viewIfLoaded.window!=main.viewIfLoaded.window ||
+       selected.presentedViewController || root.presentedViewController ||
+       selected.transitionCoordinator || root.transitionCoordinator || selected.isBeingDismissed || root.isBeingDismissed)return NO;
+    // A containing controller may own the presentation even when the main screen does not.
+    for(UIViewController *owner=main;owner;owner=owner.parentViewController){
+        if(owner.presentedViewController || owner.transitionCoordinator || owner.isBeingDismissed)return NO;
+    }
+    return YES;
+}
 static void ApplyStartup(UIViewController *main){
-    if(startupAttempted || !NSThread.isMainThread || !Exact(main,Main) || !main.viewIfLoaded.window ||
-       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
+    if(startupAttempted || !NSThread.isMainThread || !Exact(main,Main) || !ForegroundTabWindow(main))return;
     startupAttempted=YES;
     NSString *wanted=AresTabIdentifier([NSUserDefaults.standardUserDefaults objectForKey:StartupKey]);
     if(!wanted || Check(0,NULL)!=ARES_READY)return;
@@ -133,14 +160,17 @@ static void ApplyStartup(UIViewController *main){
     if(![controllers isKindOfClass:NSArray.class] || ![selected isKindOfClass:UIViewController.class])return;
     UIViewController *vc=selected;
     BOOL atRoot=![vc isKindOfClass:UINavigationController.class] || ((UINavigationController *)vc).viewControllers.count==1;
-    UIViewController *root=RootOf(vc);
-    BOOL noModal=!main.presentedViewController && !vc.presentedViewController && !root.presentedViewController &&
-      !main.transitionCoordinator && !vc.transitionCoordinator && !root.transitionCoordinator && !main.isBeingDismissed;
-    if(!AresStartupMaySwitch([controllers firstObject]==selected,noModal,atRoot,target.target!=selected,YES))return;
+    if(!AresStartupMaySwitch([controllers firstObject]==selected,UnobstructedTabRoot(main,vc),atRoot,target.target!=selected,YES))return;
     Method allow=NULL,set=NULL;
     if(Own(Main,@"shouldSelectViewController:",@"B24@0:8@16",UIViewController.class,&allow)!=ARES_READY ||
        Own(Main,@"setSelectedViewController:",@"v24@0:8@16",UIViewController.class,&set)!=ARES_READY)return;
     if(!((BOOL(*)(id,SEL,id))method_getImplementation(allow))(main,method_getName(allow),target.target))return;
+    id current=Get(main,Main,@"viewControllers",UIViewController.class);
+    if(![current isKindOfClass:NSArray.class] || [current firstObject]!=selected ||
+       [current indexOfObjectIdenticalTo:target.target]==NSNotFound ||
+       Get(main,Main,@"selectedViewController",UIViewController.class)!=selected ||
+       ([vc isKindOfClass:UINavigationController.class] && ((UINavigationController *)vc).viewControllers.count!=1) ||
+       !ForegroundTabWindow(main) || !UnobstructedTabRoot(main,vc))return;
     ((void(*)(id,SEL,id))method_getImplementation(set))(main,method_getName(set),target.target);
 }
 @interface AresBadgeState:NSObject
@@ -207,21 +237,44 @@ static void ApplyBadge(UIViewController *main){
     }
     busy=NO;
 }
+AresStatus AresInstallMainLayout(void){
+    Method m=NULL;
+    AresStatus status=CheckMainLayout(&m);
+    if(status!=ARES_READY || hooks[1])return status;
+    IMP previous=method_getImplementation(m);
+    SEL selector=method_getName(m);
+    if(!previous)return ARES_INIT_FAILED;
+    IMP hook=imp_implementationWithBlock(^void(UIViewController *main){
+        ((void(*)(id,SEL))previous)(main,selector);
+        if(!NSThread.isMainThread || !Exact(main,Main))return;
+        if(badgeStates)ApplyBadge(main);
+        AresApplyHostBrand(main);
+    });
+    if(!hook)return ARES_INIT_FAILED;
+    if(!AresInstallIMP(m,previous,hook)){
+        imp_removeBlock(hook);quarantined[1]=YES;return ARES_QUARANTINED;
+    }
+    hooks[1]=hook;
+    return ARES_READY;
+}
 static AresStatus Install(int kind){
+    if(kind!=0 && kind!=1)return ARES_UNIMPLEMENTED;
     Method m=NULL;AresStatus s=Check(kind,&m);if(s!=ARES_READY)return s;
+    if(kind==1){
+        s=AresInstallMainLayout();
+        if(s==ARES_READY && !badgeStates)badgeStates=[NSMapTable weakToStrongObjectsMapTable];
+        return s;
+    }
     if(hooks[kind])return ARES_READY;
     IMP previous=method_getImplementation(m);SEL selector=method_getName(m);if(!previous)return ARES_INIT_FAILED;
-    IMP hook=kind==0?imp_implementationWithBlock(^void(UIViewController *main,BOOL animated){
+    IMP hook=imp_implementationWithBlock(^void(UIViewController *main,BOOL animated){
         ((void(*)(id,SEL,BOOL))previous)(main,selector,animated);
         ApplyStartup(main);
         TryRestoreCustomization(main);
-    }):imp_implementationWithBlock(^void(UIViewController *main){
-        ((void(*)(id,SEL))previous)(main,selector);ApplyBadge(main);
     });
     if(!hook)return ARES_INIT_FAILED;
     if(!AresInstallIMP(m,previous,hook)){imp_removeBlock(hook);quarantined[kind]=YES;return ARES_QUARANTINED;}
     hooks[kind]=hook;
-    if(kind==1 && !badgeStates)badgeStates=[NSMapTable weakToStrongObjectsMapTable];
     return ARES_READY;
 }
 static void Explain(UIViewController *p,NSString *title,NSString *message){
@@ -409,9 +462,7 @@ static NSArray *LiveItems(NSPointerArray *weak){
 
 static void TryRestoreCustomization(UIViewController *main){
     if(layoutRestoreAttempted || !NSThread.isMainThread || !Exact(main,Main) ||
-       UIApplication.sharedApplication.applicationState!=UIApplicationStateActive ||
-       !main.viewIfLoaded.window.isKeyWindow ||
-       main.viewIfLoaded.window.windowScene.activationState!=UISceneActivationStateForegroundActive)return;
+       !ForegroundTabWindow(main))return;
     NSDictionary *saved=AresReadTabLayout(NSUserDefaults.standardUserDefaults);
     if(!saved){layoutRestoreAttempted=YES;return;}
     NSString *startup=AresTabIdentifier([NSUserDefaults.standardUserDefaults objectForKey:StartupKey]);
@@ -429,22 +480,23 @@ static void TryRestoreCustomization(UIViewController *main){
     id controllers=Get(main,Main,@"viewControllers",UIViewController.class);
     id chosen=Get(main,Main,@"selectedViewController",UIViewController.class);
     if(![controllers isKindOfClass:NSArray.class] || ![chosen isKindOfClass:UIViewController.class])return;
-    UIViewController *vc=chosen,*root=RootOf(vc);
+    UIViewController *vc=chosen;
     BOOL atRoot=![vc isKindOfClass:UINavigationController.class] || ((UINavigationController *)vc).viewControllers.count==1;
-    if(!atRoot || !root || root.viewIfLoaded.window!=main.viewIfLoaded.window ||
-       vc.presentedViewController || root.presentedViewController ||
-       vc.transitionCoordinator || root.transitionCoordinator || vc.isBeingDismissed || root.isBeingDismissed)return;
+    if(!atRoot || !UnobstructedTabRoot(main,vc))return;
     if(startup ? ![startup isEqualToString:selected] : [controllers firstObject]!=chosen)return;
     NSDictionary *layout=AresTabLayoutForSource(saved,ids,selected);
     if(!layout)return;
     // Use only current native objects and do not write a preference on automatic restore.
     ApplyCustomization(main,current,current,layout[@"order"],[NSSet setWithArray:layout[@"hidden"]],selected,customRevision);
 }
-void AresRestoreHostTabLayoutIfReady(void){
-    if(layoutRestoreAttempted || !NSThread.isMainThread || !AresVerifiedHost())return;
+void AresRestoreHostTabsIfReady(void){
+    if((startupAttempted && layoutRestoreAttempted) || !NSThread.isMainThread || !AresVerifiedHost())return;
     UIViewController *presenter=AresVisiblePresenter();
     UIViewController *main=presenter?FindMain(presenter):nil;
-    if(main)TryRestoreCustomization(main);
+    if(main){
+        ApplyStartup(main);
+        TryRestoreCustomization(main);
+    }
 }
 
 @interface AresTabEditor:UITableViewController

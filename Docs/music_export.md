@@ -1,5 +1,7 @@
 # Music export: user-confirmed scope
 
+The inventory records MusicDownload, DownloadAudio and DownloadViaChips as partial. These adapters require an eligible direct audio file and the verified Hvosty build. The interactive Test Host and production audio export share the system document-picker callback handling. The stand uses a generated WAV to verify Files Save, Cancel, the chosen destination, and cleanup. The native Hvosty track route requires physical verification.
+
 Reference: OrwellVK 1.2 used a player/context action and document picker; old player class names are not reliable in Hvosty 1.0.4 (29). Preserve the interaction, not the old implementation. The user explicitly rejected the separate imported-audio library and standalone file import/export action.
 
 Expected behavior: native track action → retrieve a completed audio file that the host permits exporting → native Files destination picker → copy, then discard staging. On cancellation or error, discard only the staging copy. Preserve the source and account data. No permanent AresVK audio collection, duplicate player, or standalone local import. Existing user files are not deleted by the change.
@@ -48,6 +50,14 @@ Audio and video share the same bounded descriptor-copy routine, with per-kind st
 Direct audio, photo batch and local/remote video exports now acquire one shared media reservation on main, released after cleanup/dismissal. This prevents competing AresVK transfer dialogs and concurrent staging budgets across those routes. Native VK downloads and other unrelated native UI are not controlled. No new user setting.
 
 Voice-specific staging can validate and preserve ordinary single-stream Ogg Opus files independently of AVAudioPlayer's decoder. Portable bounded checks cover CRC, headers, packet framing, stream identity and completion. This is structural validation, not full decoding or a playback promise; other audio kinds retain existing decoder checks. Native voice adapter still unbound.
+
+## Current own voice adapter
+
+DownloadVoice now has an initial native menu adapter for an ordinary own outgoing remote voice. The exact HistoryCollectionViewController's original UICollectionView context-menu configuration is preserved. Its native willDisplay callback uses the existing interaction's public [updateVisibleMenu](https://developer.apple.com/documentation/uikit/uicontextmenuinteraction/updatevisiblemenu(_:)) API after presentation. The additional action retains the original menu children and waits for the native end animator before opening any download UI.
+
+The bound visible cell must contain exactly one verified VoiceMessageContentView. Public Swift Mirror selects named stored fields of the exact native model, services, Domain.AudioMessage and message identity types. It accepts the active remote case, no root message identity, isOutgoing, matching positive owner/host, duration and a concrete message/attachment identity. The existing native link_ogg must pass the shared HTTPS direct-file policy and have an Ogg/Opus suffix. No URL construction or playback-cache extraction occurs. Model callbacks and account JSON are unused. The reader rejects CustomReflectable objects and unexpected type names or field shapes. The GWFalconCobalt image UUID must match the inspected framework.
+
+The independent opt-in defaults off. Reused cells, changed snapshots, a newer native menu and a changed opt-in session invalidate a pending operation. Disable/reset cancels voice preparation only; disabling music no longer cancels an unrelated voice transfer. The existing 64 MiB limit, exact transfer/format checks, original Ogg staging and real document-picker delegate are reused. Incoming, forwarded and in-progress uploads are not covered. The new adapter is source-level partial and requires Apple CI and real Hvosty/iPhone acceptance. Earlier unbound-route notes above describe the previous stage.
 
 Common strict HTTPS request/session construction is shared by direct photo/audio/video. A separate local macOS HTTP fixture exercises real NSURLSession download callbacks and policy rejection without a VK account; the production request builder rejects the loopback HTTP URL. Actual native transfer integration and TLS endpoint behavior remain unverified.
 

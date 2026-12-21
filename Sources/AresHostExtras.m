@@ -43,7 +43,7 @@ static AresStatus Check(int k,Method *out){
     if(route==0){
         s=AresOwnMethod(PostView,@"text",@"@16@0:8",UITextView.class,NULL);if(s!=ARES_READY)return s;
     }
-    if(k==4 && !AresTranslationAvailable())return ARES_INIT_FAILED;
+    if(k==4){s=AresChatTranslationStatus();if(s!=ARES_READY)return s;}
     if(k==3){
         s=AresOwnMethod(@"PostListTableViewCell",@"contentView",@"@16@0:8",UITableViewCell.class,NULL);
         if(s!=ARES_READY)return s;
@@ -240,6 +240,7 @@ AresState AresRequestHostExtras(NSString *key,BOOL on){
         return AresRequest(Check(k,NULL),false);
     }
     Method m=NULL;AresStatus s=Check(k,&m);if(s!=ARES_READY)return AresRequest(s,true);
+    if(k==4){s=AresInstallChatTranslation();if(s!=ARES_READY)return AresRequest(s,true);}
     if(!routes[route].hook){
         IMP original=method_getImplementation(m);SEL selector=method_getName(m);if(!original)return AresRequest(ARES_INIT_FAILED,true);
         IMP replacement=NULL;

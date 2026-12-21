@@ -4,24 +4,58 @@
 #import "GeneratedVideoFixture.h"
 #include <assert.h>
 #include <stdio.h>
+static long WaitForVideoSemaphore(dispatch_semaphore_t signal,NSTimeInterval seconds){
+    if(!NSThread.isMainThread)
+        return dispatch_semaphore_wait(signal,dispatch_time(DISPATCH_TIME_NOW,(int64_t)(seconds*NSEC_PER_SEC)));
+    // The UIKit fixture runs these assertions on main. Keep its run loop alive
+    // while AVFoundation/File Provider performs asynchronous metadata work.
+    NSTimeInterval deadline=NSProcessInfo.processInfo.systemUptime+seconds;
+    for(;;){
+        if(dispatch_semaphore_wait(signal,DISPATCH_TIME_NOW)==0)return 0;
+        if(NSProcessInfo.processInfo.systemUptime>=deadline)return 1;
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+    }
+}
 static BOOL Probe(NSURL *url){
     fprintf(stderr,"Video probe: %s\n",url.lastPathComponent.UTF8String);fflush(stderr);
     dispatch_semaphore_t done=dispatch_semaphore_create(0);
     __block BOOL result=NO;
-    AresProbeVideoFile(url,^(BOOL playable){
+    AresProbeVideoFileWithDiagnostics(url,^(BOOL playable,NSDictionary *diagnostics){
+        assert([diagnostics[@"accepted"] boolValue]==playable && diagnostics[@"reason"] && diagnostics[@"elapsed_ms"]);
+        NSSet *allowed=[NSSet setWithArray:@[@"accepted",@"elapsed_ms",@"deadline_exceeded",@"reason",@"key",@"status",@"error_domain",@"error_code",@"playable",@"protected",@"duration_finite",@"duration_positive",@"video_tracks",@"file_structure"]];
+        assert([[NSSet setWithArray:diagnostics.allKeys] isSubsetOfSet:allowed]);
+        if(!playable){
+            NSData *data=[NSJSONSerialization dataWithJSONObject:diagnostics options:NSJSONWritingSortedKeys error:nil];
+            fprintf(stderr,"Video probe rejected fixture: %.*s\n",(int)data.length,(const char *)data.bytes);fflush(stderr);
+        }
         assert(!NSThread.isMainThread);result=playable;dispatch_semaphore_signal(done);
     });
-    assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC))==0);
+    assert(WaitForVideoSemaphore(done,15)==0);
     return result;
 }
 static AresVideoExportFile *Stage(NSURL *url,NSURL *root){
     fprintf(stderr,"Video stage: %s\n",url.lastPathComponent.UTF8String);fflush(stderr);
     dispatch_semaphore_t done=dispatch_semaphore_create(0);
     __block AresVideoExportFile *result=nil;
-    [AresVideoExportFile stageVideoAtURL:url temporaryRoot:root completion:^(AresVideoExportFile *file){
+    __block uint64_t copied=0,total=0;
+    NSTimeInterval started=NSProcessInfo.processInfo.systemUptime;
+    NSProgress *progress=[NSProgress progressWithTotalUnitCount:1];
+    [AresVideoExportFile stageVideoAtURL:url temporaryRoot:root progress:progress didCopy:^(uint64_t count,uint64_t length){
+        copied=count;total=length;
+    } completion:^(AresVideoExportFile *file){
+        if(!file){
+            NSNumber *capacity=nil;
+            [root getResourceValue:&capacity forKey:NSURLVolumeAvailableCapacityKey error:nil];
+            // Fixture-only diagnostics: no native paths, URLs or account data.
+            fprintf(stderr,"Video stage rejected fixture: elapsed_ms=%.1f copied=%llu total=%llu cancelled=%d root_writable=%d source_structure=%d capacity=%s\n",
+                    (NSProcessInfo.processInfo.systemUptime-started)*1000,
+                    (unsigned long long)copied,(unsigned long long)total,progress.cancelled,
+                    [NSFileManager.defaultManager isWritableFileAtPath:root.path],AresVideoFileStructureAllowed(url),
+                    capacity?capacity.stringValue.UTF8String:"unavailable");fflush(stderr);
+        }
         assert(!NSThread.isMainThread);result=file;dispatch_semaphore_signal(done);
     }];
-    assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC))==0);
+    assert(WaitForVideoSemaphore(done,15)==0);
     return result;
 }
 static void TestCancelledStage(NSURL *url,NSURL *root,BOOL preCancelled){
@@ -36,7 +70,7 @@ static void TestCancelledStage(NSURL *url,NSURL *root,BOOL preCancelled){
         assert(!NSThread.isMainThread && !file && progress.cancelled);
         dispatch_semaphore_signal(done);
     }];
-    assert(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC))==0);
+    assert(WaitForVideoSemaphore(done,15)==0);
     assert(chunks==(preCancelled?0:1));
 }
 static void TestProbeDeadline(void){
@@ -72,6 +106,17 @@ void TestVideoPolicy(void){
     NSURL *mp4=AresDirectVideoURL(@"https://example.test/clip.MP4?token=sample");
     NSURL *mov=AresDirectVideoURL(@"https://example.test/clip.mov");
     assert(mp4 && mov);
+    NSURL *low=AresDirectVideoURL(@"https://example.test/clip-360.mp4");
+    NSURL *high=AresDirectVideoURL(@"https://example.test/clip-1080.mp4");
+    assert([AresDirectVideoSourceFromFiles(@{@"mp4_360":low.absoluteString,@"mp4_1080":high.absoluteString}) isEqual:high]);
+    assert([AresDirectVideoSourceFromFiles(@{@"mp4_720":@"https://example.test/playlist.m3u8",@"mp4_360":low}) isEqual:low]);
+    for(id invalid in @[@[],@{},@"https://example.test/clip.mp4",@{@"hls":low},@{@"mp4_720":mov},
+                        @{@"mp4_1080":@42},@{@"mp4_720":@"http://example.test/clip.mp4"}])
+        assert(!AresDirectVideoSourceFromFiles(invalid));
+    NSMutableDictionary *oversized=[NSMutableDictionary dictionary];
+    for(NSUInteger i=0;i<33;i++)oversized[@(i).stringValue]=low;
+    oversized[@"mp4_720"]=high;
+    assert(!AresDirectVideoSourceFromFiles(oversized));
     assert(AresVideoReceivedLengthAllowed(1,-1));
     assert(AresVideoReceivedLengthAllowed(1024,1024));
     assert(AresVideoReceivedLengthAllowed(1073741824,1073741824));
@@ -128,7 +173,9 @@ void TestVideoPolicy(void){
     assert(!Probe(file)); // valid outer boxes but no playable video track
     assert(!Probe(bad));assert(!Probe(link));assert(!Probe(mp4));
     AresVideoExportFile *first=Stage(real,root),*second=Stage(real,root);
-    assert(first && second && ![first.fileURL isEqual:second.fileURL]);
+    assert(first && "First valid video stage must succeed");
+    assert(second && "Second valid video stage must succeed");
+    assert(![first.fileURL isEqual:second.fileURL] && "Staged videos must have unique paths");
     assert([[NSData dataWithContentsOfURL:first.fileURL] isEqualToData:movie]);
     assert([[NSData dataWithContentsOfURL:second.fileURL] isEqualToData:movie]);
     assert(!Stage(file,root));assert(!Stage(bad,root));assert(!Stage(link,root));

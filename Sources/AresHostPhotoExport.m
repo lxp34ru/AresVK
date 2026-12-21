@@ -190,12 +190,15 @@ static BOOL BatchMatches(UITableViewCell *cell,NSIndexPath *index,NSArray<AresPh
     }
     return YES;
 }
+static NSString *BatchTitle(NSUInteger count){
+    return [NSString stringWithFormat:@"Скачать все %d фото",(int)count];
+}
 static void SaveBatch(UIView *view,UITableViewCell *cell,NSIndexPath *index,NSArray<AresPhotoSnapshot *> *snapshot){
     if(saving || !view || !BatchMatches(cell,index,snapshot))return;
     UIViewController *p=AresVisiblePresenter();
     if(!p || p.presentedViewController || p.isBeingDismissed || p.transitionCoordinator || ![view isDescendantOfView:p.viewIfLoaded])return;
     __weak UITableViewCell *wc=cell;__weak UIViewController *wp=p;
-    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Скачать все фото"
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:BatchTitle(snapshot.count)
         message:[NSString stringWithFormat:@"Сохранить оригиналы %lu доступных фотографий из текущей ячейки публикации? Остальные части публикации не включены.",(unsigned long)snapshot.count]
         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Отмена" style:UIAlertActionStyleCancel handler:nil]];
@@ -237,7 +240,7 @@ static void SaveBatch(UIView *view,UITableViewCell *cell,NSIndexPath *index,NSAr
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW,350*NSEC_PER_MSEC),dispatch_get_main_queue(),^{Save(wv,wc,snapshot,wp,wi);});
         }];
         NSMutableArray<UIMenuElement *> *items=[NSMutableArray arrayWithArray:suggested?:@[]];[items addObject:a];
-        if(batch.count>=2)[items addObject:[UIAction actionWithTitle:@"Скачать все фото" image:[UIImage systemImageNamed:@"square.on.square"] identifier:@"AresVK.DownloadAllImages" handler:^(UIAction *action){
+        if(batch.count>=2)[items addObject:[UIAction actionWithTitle:BatchTitle(batch.count) image:[UIImage systemImageNamed:@"square.on.square"] identifier:@"AresVK.DownloadAllImages" handler:^(UIAction *action){
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW,350*NSEC_PER_MSEC),dispatch_get_main_queue(),^{SaveBatch(wv,wc,snapshot,batch);});
         }]];
         return [UIMenu menuWithTitle:@"" children:items];

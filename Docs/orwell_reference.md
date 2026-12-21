@@ -1,5 +1,5 @@
 # OrwellVK 1.2 interaction reference
-Verified from Russian localization in the supplied OrwellVK_1.2_LocalCleanup_TEST1.deb. Localization is evidence of advertised placement and intent, not full runtime proof. Do not copy upstream executable or blindly port old private class names.
+Behavior and placement research is based on the Russian localization in the supplied OrwellVK_1.2_LocalCleanup_TEST1.deb. The AresVK catalog was also checked against the public Russian strings from OrwellVK 1.2 by dvntm. The four settings with adjusted titles are FeedDownload, MusicDownload, ProfileInfo and ProfilePic. DownloadAllImages uses the original count-based title in the context menu. LocalDiagnostics has an AresVK-specific title. [OrwellVK 1.2 Russian strings](https://raw.githubusercontent.com/dayanch96/OrwellVK/v1.2/Localizations/ru.lproj/Localizable.strings)
 
 | Feature | Original interaction to preserve |
 |---|---|
@@ -27,11 +27,19 @@ Verified from Russian localization in the supplied OrwellVK_1.2_LocalCleanup_TES
 
 User override: no separate downloaded-music collection or import/player. AudioDeleteConfirmation is a localized message, not a standalone settings feature. Preserve existing exclusions and do not bypass access restrictions.
 
-## Four required planned entries — actual upstream description
-Russian localization rechecked: NoMusicRestricts removes music limits except regional ones; NoSsDetection suppresses the chat partner's screenshot notification; UnBlacklist allows seeing profiles of people who blocked the user; UnNSFW removes age restrictions. These are not verified cosmetic-only functions. The four remain explicitly tracked, not removed, without pretending that access or privacy bypass is implemented.
+## Direct native video export
+
+VideoDownload, ClipsDownload and their three contextual actions have a guarded current-player adapter. A long press on the exact native load button offers the original DownloadVideo, DownloadClip or DownloadChapter title according to the loaded model. The latter saves the already-playing episode. The existing clip overlay and an episode-selection panel remain unfinished. The native model must explicitly allow saving to the device and provide a direct MP4. The common bounded transfer, AVFoundation probe and add-only Photos writer handle the operation. Native menus take precedence and device acceptance is pending.
+
+## Remaining activity and receipt controls
+
+Original NoVoice and NoRecording suppress recording notifications. NoPicture, NoVideo and NoDocument suppress uploading notifications. SendActivity creates an outgoing activity explicitly. Their exact native activity values remain unconfirmed. The reflected Swift case order alone cannot define an Objective-C raw value. NoDmEye hides the mod's manual-read button, while NoStoriesEye hides its manual-view action in the story context menu. Those controls depend on the corresponding receipt and manual-action implementation. UserPlatform replaces a generic indicator with the other participant's device platform. The visible VKOnlineInfo mobile flag does not distinguish an operating system. [Original localization](https://raw.githubusercontent.com/dayanch96/OrwellVK/v1.2/Localizations/ru.lproj/Localizable.strings) · [Swift enum ABI](https://github.com/swiftlang/swift/blob/main/docs/ABIStabilityManifesto.md)
+
+## Four requested entries — actual upstream description
+Russian localization rechecked: NoMusicRestricts removes music limits except regional ones; NoSsDetection suppresses the chat partner's screenshot notification; UnBlacklist allows seeing profiles of people who blocked the user; UnNSFW removes age restrictions. These remain explicit inventory positions. A source adapter or fixture result does not establish the full upstream behavior.
 
 ## NoSsDetection implementation note
-A native chat-scoped protectWithoutNotificationsWithView: route has been introduced as a partial and device-unverified prototype. It is not proof of the full OrwellVK behavior or suppression of notifications to the other participant. All four entries are now planned at the user's request. The existing NoSsDetection prototype is retained but its full behavior is not established.
+The old protectWithoutNotificationsWithView: prototype has been replaced with a scoped outgoing messages.sendService/chat_screenshot cancellation adapter and the exact Orwell switch label. The source uses the native request/result/queue contracts and leaves screenshot observers and capture protections intact. Its [evidence, tests and physical acceptance matrix](screenshot_privacy.md) are tracked separately. Suppression as seen by the other participant is still unverified. NoMusicRestricts, UnBlacklist and UnNSFW remain planned.
 
 ## AutoCheckCb interaction
 The opt-in launch check is implemented with UIPasteboard pattern detection, then an explicit confirmation before reading a VK link. No automatic navigation or silent clipboard content reads. The on/off preference persists outside the schema-1 settings export; reset disables it. This is a deliberate privacy-preserving difference from older clipboard implementations; native host behavior is still device-unverified.
@@ -81,7 +89,7 @@ EcoGraffitiesDesc says compress graffiti for fast sending, useful for sticker im
 ## FeedDownload / DownloadImage / CopyLink
 The original strings describe media download and a «Скачать фото» action; the initial adapter saves an already-loaded editable photo only, not the original network file or all media. The reference label «Ссылка» is reused for a manual input fallback of «Перейти по ссылке» when the clipboard is invalid; exact original field placement was not established. No new settings categories or independent switches.
 
-DownloadAllImages uses the original catalog label «Скачать все фото» within FeedDownload. Current partial scope is the confirmed visible native cell only, not a whole arbitrary publication. No separate settings switch.
+DownloadAllImages uses the number of eligible photos in the current visible cell for the context action and confirmation titles. It is an action within FeedDownload.
 
 DownloadStoriesDesc in supplied OrwellVK: «Добавляет кнопку загрузки в контекстное меню историй». DownloadStory is «Скачать историю», DownloadAllStories is «Скачать все истории». The initial adaptation uses a preview context action inside the exact native context controller, not a proven replacement of the original menu-row placement. Only eligible editable photo stories; no video or batch story claim.
 
