@@ -36,3 +36,7 @@ NSString *AresTranslatablePostText(id value,BOOL visible){
     NSString *text=AresCopyablePostText(value,NO,visible);
     return text.length<=12000?text:nil;
 }
+NSString *AresChatTranslationText(id value,int64_t cmid,int64_t peer,BOOL visible){
+    if(cmid<=0 || !peer)return nil;
+    return AresTranslatablePostText(value,visible);
+}

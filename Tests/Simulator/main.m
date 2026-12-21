@@ -102,6 +102,8 @@ static void RunGuards(void){
     RequireInactive(AresRequestHostExtras(@"FeedCopy",YES));AresSetFeedContextActions(YES);AresSetFeedContextActions(NO);
     RequireInactive(AresRequestHostExtras(@"FeedPostAsImage",YES));
     RequireInactive(AresRequestHostExtras(@"FeedTranslate",YES));
+    assert(AresChatTranslationStatus()==ARES_HOST_CHANGED);
+    assert(AresInstallChatTranslation()==ARES_HOST_CHANGED);
     RequireInactive(AresRequestHostExtras(@"DisableMarusya",YES));
     RequireInactive(AresRequestWidgets(YES));
     RequireInactive(AresRequestTracking(YES));RequireInactive(AresRequestGraffiti(YES));RequireInactive(AresRequestPhotoExport(YES));RequireInactive(AresRequestStoryExport(YES));

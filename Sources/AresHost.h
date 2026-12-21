@@ -79,6 +79,8 @@ BOOL AresHostProfileEnabled(NSString *key);
 AresState AresRequestHostProfile(NSString *key,BOOL enabled);
 void AresResetHostProfile(void);
 BOOL AresHostExtrasFeature(NSString *key);
+AresStatus AresChatTranslationStatus(void);
+AresStatus AresInstallChatTranslation(void);
 AresStatus AresHostExtrasStatus(NSString *key);
 BOOL AresHostExtrasEnabled(NSString *key);
 AresState AresRequestHostExtras(NSString *key,BOOL enabled);

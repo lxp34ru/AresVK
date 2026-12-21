@@ -43,7 +43,7 @@ These are source adapters with runtime guards. Confirm layout, visual behavior, 
 | ChatController | callInviteViewController:didSelectStartCallForPeerId:userIds:video: | v44@0:8@16q24@32B40 | Partial call confirmation; audio/video distinguished by boolean |
 | ChatController | actionHistoryDownloadPhotoWithCMID: | v24@0:8@16 | Native media action candidate, no hook |
 | ChatController | actionHistoryDownloadVideoWithCMID: | v24@0:8@16 | Native media action candidate, no hook |
-| ChatController | actionHistoryTranslateMessageWithCmid:peer:text: | v40@0:8q16q24@32 | Native translation candidate, no hook |
+| ChatController | actionHistoryTranslateMessageWithCmid:peer:text: | v40@0:8q16q24@32 | Partial native user-chosen text translation hook; see chat_translation.md |
 | ChatController | navigationItemDidUpdate | v16@0:8 | UI candidate, no hook |
 
 The settings entry appears in the footer or header of the screen's single visible, controller-owned UIKit table when a slot is free. The UIKit navigation bar provides a route when the table cannot take the control. With both surfaces unavailable, the two-finger gesture remains available. The runtime adapter checks the exact superclass and data-source ABI. Visibility and navigation still require a physical Hvosty run.

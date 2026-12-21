@@ -74,6 +74,7 @@ jobs:
             -fobjc-arc -ISources -Xanalyzer -analyzer-output=text \
             Sources/AresPreferences.m Sources/AresDocumentPicker.m Sources/AresUI.m Sources/AresHostVoiceExport.m Sources/AresMediaStream.m \
             Sources/AresScreenshotPrivacy.m Sources/AresScreenshotPolicy.m \
+            Sources/AresHostChatTranslation.m Sources/AresHostExtras.m \
             2>&1 | tee build/validation/clang-analyzer.log
       - name: Build ARM64 iOS dylib
         run: sh build-ios.sh
